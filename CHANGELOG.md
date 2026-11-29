@@ -14,6 +14,7 @@ This release adds a generated file to every site and changes no action input or 
 ### Changed
 
 - **Images in Markdown follow renames, like links do.** An image path now drops any `?query` or `#fragment` and follows the rename map, so an image moved in git still shows. The generator uses the same rules, so Referenced by agrees with what a reader sees.
+- **DOMPurify is now 3.5.0.** The vendored sanitizer moves up from 3.4.18, and 3.4.x gets no further releases. The new version's security fixes and behavior changes cover `SAFE_FOR_TEMPLATES`, `IN_PLACE`, custom elements, hooks and DOM node input. repo-pages uses none of them, because the viewer passes a string with the default settings.
 
 ## [1.2.0] - 2026-11-24
 
