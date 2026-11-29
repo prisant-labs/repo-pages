@@ -5,7 +5,7 @@ Third-party scripts the site viewer loads from the site itself instead of a CDN.
 | File | Package | From the tarball | SHA-256 | License |
 |------|---------|------------------|---------|---------|
 | `marked-18.2.1.umd.js` | `marked@18.2.1` | `lib/marked.umd.js` | `bb95d4c15f1289f78486eaacebf3bb18688475ed58a040ef762ed49337090542` | MIT |
-| `purify-3.4.18.min.js` | `dompurify@3.4.18` | `dist/purify.min.js` | `8053ee2a6a09f9d50f7fcd6fb7f07072f52c7f3fa9aa12147cab4feaf65ee970` | Apache-2.0 or MPL-2.0 |
+| `purify-3.5.0.min.js` | `dompurify@3.5.0` | `dist/purify.min.js` | `f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67` | Apache-2.0 or MPL-2.0 |
 
 The viewer (`../index.html`) loads both on the first Markdown render and passes every `marked.parse` result through `DOMPurify.sanitize` before it reaches the page. If either file fails to load, Markdown shows as plain text.
 

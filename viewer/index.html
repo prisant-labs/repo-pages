@@ -800,8 +800,8 @@ function loadRefs() {
 /* ───────────── Markdown: pinned marked + DOMPurify, loaded on first use ───────────── */
 //   marked 18.2.1: lib/marked.umd.js, sha256 bb95d4c15f1289f78486eaacebf3bb18688475ed58a040ef762ed49337090542
 const MARKED_SRC = "_viewer/vendor/marked-18.2.1.umd.js";
-//   DOMPurify 3.4.18: dist/purify.min.js, sha256 8053ee2a6a09f9d50f7fcd6fb7f07072f52c7f3fa9aa12147cab4feaf65ee970
-const PURIFY_SRC = "_viewer/vendor/purify-3.4.18.min.js";
+//   DOMPurify 3.5.0: dist/purify.min.js, sha256 f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67
+const PURIFY_SRC = "_viewer/vendor/purify-3.5.0.min.js";
 let mdLibs = null;
 function loadScript(src) {
   return new Promise((resolve, reject) => { const s = document.createElement("script"); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error("Could not load " + src)); document.head.appendChild(s); });
