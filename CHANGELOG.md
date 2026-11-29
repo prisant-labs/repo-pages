@@ -2,9 +2,9 @@
 
 All notable changes to repo-pages are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The action's inputs and the keys in `.github/repo-pages.json` are the public contract.
 
-## [Unreleased]
+## [1.3.0] - 2026-11-29
 
-This release adds a generated file to every site and changes no action input or config key, so it is a minor release. No workflow or `repo-pages.json` needs editing.
+This release adds a generated file to every site and changes no action input or config key, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.3.0` tag points to.
 
 ### Added
 

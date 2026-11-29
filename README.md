@@ -17,7 +17,7 @@ repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tabl
 <p>
   <img src="https://img.shields.io/badge/status-active-success?style=flat-square" alt="Status: Active">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <a href="https://github.com/prisant-labs/repo-pages/releases"><img src="https://img.shields.io/badge/release-v1.2.0-blue?style=flat-square" alt="Latest release v1.2.0"></a>
+  <a href="https://github.com/prisant-labs/repo-pages/releases"><img src="https://img.shields.io/badge/release-v1.3.0-blue?style=flat-square" alt="Latest release v1.3.0"></a>
   <a href="https://projects.prisantlabs.com/repo-pages/"><img src="https://img.shields.io/badge/demo-live-success?style=flat-square" alt="Live demo"></a>
   <a href="https://github.com/prisant-labs/repo-pages/actions/workflows/demo.yml"><img src="https://github.com/prisant-labs/repo-pages/actions/workflows/demo.yml/badge.svg" alt="Demo workflow status"></a>
   <img src="https://img.shields.io/badge/server-none-brightgreen?style=flat-square" alt="Server: none">
@@ -204,7 +204,7 @@ The title defaults to the repository's name. `includeHidden` and `sandboxHtml` t
 
 The [setup page](https://projects.prisantlabs.com/repo-pages/setup/) writes both files from a form and checks each value with the generator's own rules.
 
-To preview a site on your own machine, build it from a clone of this repository, and do not commit `_site/`:
+To preview a site on your own machine, build it from a clone of this repository, and do not commit `_site/`. The clone follows `main`, which can be ahead of the latest release. Add `--branch v1` to the clone to preview what your published site runs:
 
 ```bash
 git clone --depth 1 https://github.com/prisant-labs/repo-pages /tmp/repo-pages
@@ -380,7 +380,7 @@ The `if:` skips the rebuild when the bot's run fails. A `workflow_run` run build
 
 |  |  |
 |---|---|
-| **Latest release** | [v1.2.0](https://github.com/prisant-labs/repo-pages/releases/tag/v1.2.0) |
+| **Latest release** | [v1.3.0](https://github.com/prisant-labs/repo-pages/releases/tag/v1.3.0) |
 | **Install** | One workflow file, using `prisant-labs/repo-pages@v1` |
 | **Live demo** | [projects.prisantlabs.com/repo-pages](https://projects.prisantlabs.com/repo-pages/), rebuilt from `main` |
 | **Setup page** | [projects.prisantlabs.com/repo-pages/setup](https://projects.prisantlabs.com/repo-pages/setup/), one HTML file published with the demo |
