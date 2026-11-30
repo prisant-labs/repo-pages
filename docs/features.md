@@ -25,6 +25,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 
 - Markdown rendered with vendored `marked`, with every result passed through vendored DOMPurify.
 - Front matter `description` and `tags`, shown under the title and fed to search.
+- Find and the search page also match the headings of Markdown files. A heading result shows the file and the heading, with the matched words marked, and opens the file at that heading, which gets a tint and the words marked. Names and paths rank first, and each file shows its three best headings. The heading index loads the first time a reader opens Find or the search page, not when the site opens. If it cannot load, a note says "Searching names only" and name search works as before. A heading that appears twice in a file lands on the right one.
 - An "On this page" outline, and reader controls for text size, width and document theme.
 - Views for CSV (sortable and filterable, with a chart), code, JSON, YAML, images, PDF and HTML, with download cards for other types.
 - Paired notes, in `hide` and `sidebar` modes.
@@ -73,7 +74,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 ### Build and checks
 
 - A generator with its own tests, and a rename map that makes links in docs and old `#/p/` links follow renames.
-- Hash routes in the form `#/p/path`, `#/f/folder` and `#/search?q=`. Each path segment is percent-encoded, so a name with `#`, `%`, `?` or a space opens.
+- Hash routes in the form `#/p/path`, `#/f/folder` and `#/search?q=`. Each path segment is percent-encoded, so a name with `#`, `%`, `?` or a space opens. A heading link looks like `#/p/path#h-slug?o=3&hl=words`, where `o` is the heading's number among the file's headings and `hl` is the words to mark.
 - A one-page demo built from the real viewer and generator.
 - Browser checks for settings behavior and Referenced by, which the runner counts on every run. One of them renders every Markdown file with `marked` and fails if the generator's links differ from the rendered ones.
 - A workflow that runs the tests and checks on every relevant change, and publishes the demo from `main`.
@@ -84,7 +85,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 - Notes modes `overlay` and `page`, and the `nav=` and `notes=` URL parameters.
 - Share with a direct-file link. Share copies the current URL today.
 - Mermaid rendering. Diagrams show as labelled source.
-- Full-text search. Search covers names, paths, descriptions and tags.
+- Full-text search of passages, CSV rows and code. Search covers names, paths, descriptions, tags and Markdown headings, and does not yet read the text under a heading.
 - `404.html` recovery of old paths and split data files.
 - An automated hash test for the vendored libraries. The hashes are recorded in [viewer/vendor/README.md](../viewer/vendor/README.md).
 - Browser checks beyond settings behavior, such as one per file type.

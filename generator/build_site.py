@@ -707,7 +707,10 @@ def collect_refs(repo: Path, files: list[str], renames: dict, tracked: list[str]
             mentions = found.setdefault(target, {}).setdefault(src, [])
             if len(mentions) < REFS_MENTIONS:
                 heading = scan["headings"][link["heading"]]["text"] if link["heading"] >= 0 else ""
-                mentions.append({"h": heading, "x": excerpt(link["block"], link["start"]), "a": frag, "k": "i" if link["image"] else "l"})
+                mention = {"h": heading, "x": excerpt(link["block"], link["start"]), "a": frag, "k": "i" if link["image"] else "l"}
+                if link["heading"] >= 0:
+                    mention["o"] = link["heading"]  # the heading's ordinal, so a repeated heading lands on the right one
+                mentions.append(mention)
     refs, more = {}, {}
     for target in sorted(found):
         sources = sorted(found[target])

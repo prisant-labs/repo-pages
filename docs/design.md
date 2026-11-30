@@ -221,7 +221,7 @@ Each size below is multiplied by its scale. All other font sizes in the viewer a
 | Header | Home button 0.7, site title 0.9, breadcrumb 0.76, search trigger 0.7, its key hint 0.6, Share 0.72, file counter 0.66, Browse 0.7, file name 0.82, info icon 0.6, source links 0.68, segmented buttons 0.64 |
 | Menus and info | Menu item 0.76, menu number 0.6, info popover 0.7, info code 0.66 |
 | Doc footer | Footer 0.64, buttons 0.66 |
-| Palette | Input 0.9, heading 0.66, result name 0.74, result path 0.6, result snippet 0.66, footer 0.6 |
+| Palette | Input 0.9, heading 0.66, result name 0.74, result path 0.6, result snippet 0.66, note under the list 0.64, footer 0.6 |
 | Type badges | 0.5, in the header row, menus and palette only. Page badges are content and keep this size unscaled |
 | Toast | 0.72 |
 

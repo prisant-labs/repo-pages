@@ -747,6 +747,173 @@ window.rpChecks = async function rpChecks() {
       check("the pressed segmented button reaches 4.5:1 in both themes", !segWeak.length, segWeak.join(", "));
     }
 
+    // Search, slice 1: headings. The index loads on first use, names rank first, and a result lands on its heading.
+    {
+      const until = async (test, ms = 4000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
+      const visit = async (hash, ready) => { location.hash = hash; return until(ready); };
+      // Each check runs alone, so one that cannot run (a build without the index) is a failure of that check only.
+      const attempt = async (name, fn) => { try { const r = await fn(); check(name, r === true, r === true ? undefined : String(r)); } catch (e) { check(name, false, e.message); } };
+      const tps = "handbook/policies/tps-reports.md", realOutputs = OUTPUTS.search.slice(), realFetch = window.fetch;
+      const calls = [];
+      const reset = (paths = realOutputs) => { searchLoad = null; SEARCH.state = "idle"; SEARCH.docs = []; OUTPUTS.search = paths; };
+      const closeAll = () => { closePalette(); };
+      if (realOutputs.length && BY_PATH[tps]) {
+        // Lazy load: nothing is fetched until Find opens, and the fetch skips the browser cache like refs.json.
+        try { reset(); } catch (e) { /* a viewer without the index: every check below then fails on its own */ }
+        window.fetch = (u, i) => { calls.push([String(u), i]); return realFetch(u, i); };
+        await wait(100);
+        const before = calls.length;
+        openPalette("");
+        await attempt("the search index loads on first use of Find, and skips the cache", async () => {
+          await until(() => SEARCH.state === "ready");
+          const shard = calls.filter(([u]) => realOutputs.includes(u));
+          return before === 0 && SEARCH.state === "ready" && shard.length === realOutputs.length && shard.every(([, i]) => i && i.cache === "no-cache") || JSON.stringify({ before, state: SEARCH.state, shard: shard.length });
+        });
+        window.fetch = realFetch; closeAll();
+
+        await attempt("a heading is found by its words, with the file", () => {
+          const hit = searchHeadings("required fields", "all", "all")[0];
+          return (hit && hit.f.path === tps && hit.h.text === "Required fields") || JSON.stringify(hit && [hit.f.path, hit.h.text]);
+        });
+        await attempt("a prefix and an accent-free spelling still find a heading", () => {
+          const prefix = searchHeadings("requ fiel", "all", "all").some(r => r.h.text === "Required fields");
+          const fake = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Über alles", 1]]]] });
+          const saved = SEARCH.docs; SEARCH.docs = fake; const accent = searchHeadings("uber", "all", "all").length === 1; SEARCH.docs = saved;
+          return (prefix && accent) || JSON.stringify({ prefix, accent });
+        });
+        await attempt("file name matches rank before heading matches in Find", () => {
+          const rows = paletteRows("tps").rows, firstHead = rows.findIndex(r => r.h), lastFile = rows.map(r => !r.h).lastIndexOf(true);
+          return (rows.length > 0 && rows[0].f.name.toLowerCase().includes("tps") && (firstHead < 0 || lastFile < firstHead)) || JSON.stringify(rows.map(r => (r.h ? "h:" : "f:") + r.f.name));
+        });
+        await attempt("a heading result is a link to the heading, with the ordinal and the words", () => {
+          const href = resultHref(searchHeadings("required fields", "all", "all")[0]);
+          return /^#\/p\/handbook\/policies\/tps-reports\.md#h-required-fields\?o=\d+&hl=required%20fields$/.test(href) || href;
+        });
+
+        // The heading result row: a real link on the search page, words marked, one status count.
+        await attempt("the search page lists heading results as links with the words marked", async () => {
+          if (!await visit("#/search?q=required%20fields", () => q("#searchResults .result"))) return "no results";
+          const link = qa("#searchResults a.result").find(a => /h-required-fields/.test(a.getAttribute("href")));
+          const status = q(".result-count");
+          return (link && link.querySelector(".result-snip mark") && status.getAttribute("role") === "status" && /heading/.test(status.textContent)) || (link ? status.textContent : "no heading link");
+        });
+        await attempt("a heading result in Find is an option that shows the heading text", () => {
+          openPalette("required fields");
+          const opt = qa("#paletteList .palette-item").find(o => o.querySelector(".snip mark"));
+          const ok = opt && /Required fields/.test(opt.textContent) && opt.getAttribute("role") === "option";
+          closeAll();
+          return ok || "no heading option";
+        });
+        await attempt("Find announces how many files and headings it found", async () => {
+          openPalette("tps"); await wait(900);
+          const said = q("#srStatus").textContent; closeAll();
+          return /\d+ files? .*found/.test(said) || JSON.stringify(said);
+        });
+
+        // Landing: the heading scrolls into view and is marked, and the words in it are marked.
+        await attempt("opening a heading result lands on the heading and marks it", async () => {
+          const href = resultHref(searchHeadings("required fields", "all", "all")[0]);
+          location.hash = "#/"; await wait(100);
+          if (!await visit(href, () => q(".md-body .hit"))) return "no marked heading";
+          const h = q(".md-body .hit"), r = h.getBoundingClientRect();
+          return (h.textContent.trim() === "Required fields" && /^h-required-fields/.test(h.id) && [...h.querySelectorAll("mark.hit-mark")].map(m => m.textContent.toLowerCase()).join(" ") === "required fields" && r.top >= 0 && r.bottom <= innerHeight)
+            || JSON.stringify({ text: h.textContent, id: h.id, top: r.top, bottom: r.bottom });
+        });
+        await attempt("landing on a new heading clears the mark from the old one", async () => {
+          const other = [...qa(".md-body h2")].find(h => !h.classList.contains("hit"));
+          scrollToAnchor(other.id, false, undefined, "x");
+          return qa(".md-body .hit").length === 1 && q(".md-body .hit") === other || qa(".md-body .hit").length;
+        });
+
+        // Two identical headings: the ordinal chooses, from a search result and from Referenced by.
+        await attempt("a repeated heading lands on the one the ordinal names, from search and from Referenced by", async () => {
+          // Long enough that the page must scroll, so the landing position says which heading was chosen.
+          const filler = Array.from({ length: 40 }, (_, i) => "Filler paragraph " + i + ".\n\n").join("");
+          const body = "# Title\n\n## Same\n\nfirst\n\n" + filler + "## Same\n\nsecond\n\n" + filler + "## Other\n\nx\n";
+          textCache.set(tps, Promise.resolve(body));
+          try {
+            const landed = async href => { location.hash = "#/"; await wait(100); await visit(href, () => q(".md-body .hit")); const h = q(".md-body .hit"); return h ? h.id + ":" + h.nextElementSibling.textContent : "none"; };
+            const second = await landed(pageHref(tps, "h-same", { o: 2, hl: "same" })), first = await landed(pageHref(tps, "h-same", { o: 1, hl: "same" }));
+            // An ordinal that names a heading with other text is stale, so the first heading with the right text wins.
+            const stale = await landed(pageHref(tps, "h-same", { o: 3, hl: "same" })), gone = await landed(pageHref(tps, "h-same", { o: 0, hl: "same" }));
+            // Referenced by builds its links with the same helper.
+            const entry = { rows: [{ src: tps, mentions: [{ h: "Same", x: "x", a: "", k: "l", o: 2 }] }], more: 0 };
+            location.hash = "#/"; await wait(100); showRefs(entry, q("#homeBtn") || document.body);
+            const refHref = q(".ref-mention").getAttribute("href"); closePopover();
+            location.hash = refHref; await until(() => state.route.ord === 2 && q(".md-body h2#h-same-1")); await wait(150);
+            const mainTop = q("#mainBody").getBoundingClientRect().top, second$ = q("#h-same-1").getBoundingClientRect().top - mainTop, first$ = q("#h-same").getBoundingClientRect().bottom - mainTop;
+            const ok = second === "h-same-1:second" && first === "h-same:first" && stale === "h-same:first" && gone === "h-same:first" && /\?o=2$/.test(refHref) && first$ <= 2 && second$ >= -2 && second$ < 150;
+            return ok || JSON.stringify({ second, first, stale, gone, refHref, firstBottom: first$, secondTop: second$ });
+          } finally { textCache.delete(tps); }
+        });
+        await attempt("a heading with no ordinal still lands by its id, as before", async () => {
+          location.hash = "#/"; await wait(100);
+          const ok = await visit("#/p/" + tps + "#" + encodeURIComponent("h-required-fields"), () => state.route.anchor === "h-required-fields");
+          await wait(200);
+          return (ok && state.route.ord === null && !q(".md-body .hit") && q("#h-required-fields").getBoundingClientRect().top < innerHeight / 2) || "no landing";
+        });
+        await attempt("a missing heading with an ordinal says so and opens the file", async () => {
+          location.hash = "#/"; await wait(100);
+          await visit(pageHref(tps, "h-no-such-heading", { o: 999, hl: "x" }), () => state.route.kind === "p" && q(".md-body h1, .md-body h2"));
+          await wait(200);
+          return (q("#toast").classList.contains("show") && /no longer/.test(q("#toast").textContent)) || q("#toast").textContent;
+        });
+        await attempt("routes read the ordinal and words, and an anchor with a question mark still works", () => {
+          const at = h => { location.hash = h; return parseRoute(); };
+          const one = at("#/p/" + tps + "#h-a?o=2&hl=foo%20bar"), two = at("#/p/" + tps + "#h-what%3F"), three = at("#/p/" + tps + "#h-a?o=x"), four = at("#/p/" + tps + "#h-b?hl=z");
+          return (one.anchor === "h-a" && one.ord === 2 && one.hl === "foo bar" && two.anchor === "h-what?" && two.ord === null && three.ord === null && three.anchor === "h-a" && four.ord === null && four.hl === "z") || JSON.stringify([one, two, three, four]);
+        });
+        await attempt("Referenced by keeps the heading ordinal and drops a bad one", () => {
+          const good = parseRefs({ refs: { [tps]: [["README.md", [{ h: "A", x: "x", a: "", k: "l", o: 4 }]]] } }), bad = parseRefs({ refs: { [tps]: [["README.md", [{ h: "A", x: "x", a: "", k: "l", o: -1 }]]] } });
+          return (good.get(tps) && good.get(tps).rows[0].mentions[0].o === 4 && !bad.size) || "ordinal not kept or not checked";
+        });
+
+        // Stored text is data. A hostile heading is escaped, and a malformed shard shows fewer results, not more.
+        await attempt("a heading with markup renders as text and runs nothing", async () => {
+          window.__pwned = 0;
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "<img src=x onerror=window.__pwned=1> Pwnable", 1]]]] });
+          openPalette("pwnable"); await wait(200);
+          const list = q("#paletteList"), shown = list.textContent.includes("<img src=x"), imgs = list.querySelectorAll("img").length;
+          closeAll();
+          const page = renderSearchPage("pwnable"), host = document.createElement("div"); host.innerHTML = page;
+          SEARCH.docs = saved; await wait(100);
+          return (shown && !imgs && !host.querySelector("img") && !window.__pwned) || JSON.stringify({ shown, imgs, pwned: window.__pwned });
+        });
+        await attempt("a shard row that is malformed, or names an unpublished file, is dropped", () => {
+          const docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Good", 2], ["p", 1, 0, "passage", 2], ["h", 1, -1, "Neg", 2], ["h", 1, 0, "", 2], ["h", 1, 0, "Deep", 9], ["h", 1, 0, 7, 2]]], ["not/published.md", [["h", 1, 0, "Ghost", 1]]], "junk"] });
+          return (docs.length === 1 && docs[0].rows.length === 1 && docs[0].rows[0].text === "Good" && parseShard({ v: 2, docs: [] }) === null) || JSON.stringify(docs);
+        });
+
+        // Fallback: with the index gone, the note shows and name search is unchanged.
+        await attempt("a query against a very large index answers fast", async () => {
+          // 100,000 headings across 2,000 files, the most the viewer keeps. A smoke test with a generous bound, not a benchmark.
+          const f = BY_PATH[tps], saved = SEARCH.docs, words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"];
+          const mk = (n, d) => { const text = words[n % 8] + " " + words[(n * 3 + d) % 8] + " section " + n; const norm$ = norm(text); return { ord: n, text, level: 2, norm: norm$, tokens: norm$.match(TOKEN) }; };
+          SEARCH.docs = Array.from({ length: 2000 }, (_, d) => ({ f, rows: Array.from({ length: 50 }, (_, n) => mk(n, d)) }));
+          const t0 = performance.now(); searchHeadings("alpha golf sect", "all", "all"); const ms = performance.now() - t0;
+          SEARCH.docs = saved;
+          return ms < 400 || ms.toFixed(0) + " ms";
+        });
+        await attempt("a failed index says names only and name search still works", async () => {
+          const named = searchFiles("tps", "all", "all").map(r => r.f.path).join();
+          reset(["_viewer/search/missing-shard.json"]);
+          await loadSearch(true);
+          const failed = SEARCH.state, page = renderSearchPage("tps"), host = document.createElement("div"); host.innerHTML = page;
+          openPalette("tps"); const note = q("#paletteNote").textContent, found = qa("#paletteList .palette-item").length; closeAll(); // opening Find tries the index again
+          return (failed === "failed" && /Searching names only/.test(host.textContent) && note === "Searching names only." && found > 0 && searchFiles("tps", "all", "all").map(r => r.f.path).join() === named) || JSON.stringify({ failed, note, found });
+        });
+        await attempt("when only some shards load, the note says so and the loaded headings stay searchable", async () => {
+          reset([realOutputs[0], "_viewer/search/missing-shard.json"]);
+          await loadSearch(true);
+          const ok = SEARCH.state === "partial" && searchHeadings("required fields", "all", "all").length > 0 && /Part of the heading index/.test(searchNote("x"));
+          return ok || SEARCH.state;
+        });
+      } else skip("search headings: this site has no search shards or no sample file");
+      window.fetch = realFetch;
+      try { reset(); await loadSearch(true); } catch (e) { /* as above */ }
+    }
+
     // Reveal off leaves the tree alone
     const target = FILES.find(f => f.dir.includes("/") && "#/p/" + f.path !== savedHash);
     if (target) {
