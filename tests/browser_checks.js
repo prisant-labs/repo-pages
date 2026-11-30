@@ -1303,9 +1303,26 @@ window.rpChecks = async function rpChecks() {
         return box;
       };
       const diagram = async src => (await fixture("```mermaid\n" + src + "\n```\n")).querySelector(".mermaid-block");
-      // Requests that reached the network for another host. The runner records them through request routing, so a
-      // load the frame's policy blocked is not counted. A manual run falls back to resource timing.
+      // Requests that reached the network for another host. The runner records page-level requests through routing and
+      // the diagram fixtures' requests on its beacon server, which sees a frame running in its own process, as in Edge.
+      // A load the frame's policy blocked is not counted. A manual run falls back to resource timing.
       const offOrigin = async () => typeof window.rpOffOrigin === "function" ? window.rpOffOrigin() : performance.getEntriesByType("resource").map(e => e.name).filter(u => !u.startsWith(location.origin));
+      // The fixtures' addresses. Every one holds "rp-beacon", so a check can look for an address left in a drawing.
+      const BEACON = typeof window.rpBeacon === "string" && window.rpBeacon ? window.rpBeacon : "https://rp-beacon.invalid/";
+      const B = n => BEACON.replace(/^https?:/, "") + n, H = n => BEACON + n;
+      // A positive control: a frame sandboxed like the diagram frame but without its policy must reach the beacon, or
+      // the fixtures' silence proves nothing. It also flushes, since it starts after them and is waited for.
+      const reachesBeacon = async () => {
+        const id = "control-" + Math.random().toString(36).slice(2), before = (await offOrigin()).length;
+        const f = document.createElement("iframe");
+        f.setAttribute("sandbox", "allow-scripts"); f.style.cssText = "position:absolute;left:-99999px;width:40px;height:40px";
+        f.srcdoc = `<!doctype html><img src="${H(id + "-img")}"><div style="width:9px;height:9px;background:url(${B(id + "-css")})"></div>`;
+        document.body.append(f);
+        let got = [];
+        for (let t = 0; t < 50 && got.length < 2; t++) { await wait(100); got = (await offOrigin()).slice(before).filter(u => u.includes(id)); }
+        f.remove();
+        return got.length === 2;
+      };
       const leftovers = () => qa('[id^="rp-mm-"], [id^="drp-mm-"], [id^="irp-mm-"]').filter(e => !e.closest(".mermaid-block") && !hosts.some(h => h.contains(e))).length;
       // Mermaid's own raw output from the frame, with the viewer's settings, for what DOMPurify would hide.
       const raw = (src, theme = "light") => renderInFrame(src, theme).then(r => r.svg, e => "ERROR " + String(e && e.message || e));
@@ -1479,7 +1496,6 @@ window.rpChecks = async function rpChecks() {
         // Every known route by which a diagram reached another host: the style and image routes found with the first
         // guard off, the reviewer's dropped-semicolon and $$...$$ routes, and YAML spellings of the image key.
         // None may reach the network. An image shape shows its source as not supported.
-        const B = n => "//rp-beacon.invalid/" + n, H = n => "https://rp-beacon.invalid/" + n;
         const K = html => `sequenceDiagram\n  A->>B: $$x$$ ${html}`;
         const IMAGE = {
           "flowchart image shape": `flowchart TD\n  A --> C@{ img: "${H("fc-img.png")}", label: "c", pos: "t", w: 40, h: 40, constraint: "off" }`,
@@ -1540,6 +1556,8 @@ window.rpChecks = async function rpChecks() {
           await wait(500);
           const fetched = (await offOrigin()).slice(before);
           if (fetched.length) bad.push("reached " + fetched.slice(0, 3).join(" "));
+          if (!window.rpBeacon) skip("the beacon control: no beacon server, so a diagram frame in its own process is not observed");
+          else if (!(await reachesBeacon())) bad.push("vacuous: a frame without the policy did not reach the beacon either");
           return (!bad.length && qa("iframe.mermaid-frame").length === 1) || bad.join("; ") || "the frame was replaced";
         });
         await attempt("an SVG shown as an image loads nothing, though the same SVG drawn inline does", async () => {
@@ -1561,7 +1579,7 @@ window.rpChecks = async function rpChecks() {
           // The demo takes its inert copy once, at boot; an ordinary site never reads the library from the page.
           dropMermaidFrame(); mermaidText = null;
           const before = (await offOrigin()).length;
-          const box = await fixture('<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 9 9\'><title>FAKE</title></svg>" }) }; setTimeout(() => { location.href = "https://rp-beacon.invalid/poison"; }, 50);</pre>\n\n```mermaid\nflowchart TD\n  P --> Q\n```\n');
+          const box = await fixture('<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 9 9\'><title>FAKE</title></svg>" }) }; setTimeout(() => { location.href = "' + H("poison") + '"; }, 50);</pre>\n\n```mermaid\nflowchart TD\n  P --> Q\n```\n');
           await wait(400);
           const b = box.querySelector(".mermaid-block"), svg = await parsed(b), reached = (await offOrigin()).slice(before);
           return (b.dataset.status === "drawn" && svg && !svg.querySelector("title") && svg.textContent.includes("P") && !reached.length && !document.getElementById("rp-mermaid-lib").matches("script")) || JSON.stringify({ status: b.dataset.status, fake: !!(svg && svg.querySelector("title")), reached });
