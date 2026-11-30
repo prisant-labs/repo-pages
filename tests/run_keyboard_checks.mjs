@@ -3,6 +3,7 @@
 
    tests/browser_checks.js runs inside the page, so it can only send synthetic events and cannot Tab.
    These checks press real keys through Playwright: skip links, the hidden panel, the phone drawer,
+   the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, outline focus,
    the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
    and visible focus rings in light, dark and forced-colors modes. docs/settings-spec.md has the rules.
 
@@ -244,6 +245,386 @@ try {
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Enter"); await page.waitForTimeout(80); }
   await page.evaluate(() => { mdTextScale = 1; save(KEYS.mdTextScale, 1); applyMdReaderPrefs(); renderFooters(); });
 
+  // The file tree: one Tab stop, the arrow keys, Enter and Space, and focus kept across rebuilds.
+  {
+    const tree = () => page.evaluate(() => {
+      const pathOf = r => r ? (r.dataset.file !== undefined ? r.dataset.file : r.dataset.folder) : null;
+      const rows = [...document.querySelectorAll("#navView .tree-folder, #navView .tree-file")], el = document.activeElement;
+      return {
+        focus: pathOf(el && el.closest("#navView .tree-folder, #navView .tree-file")), id: el.id, rows: rows.length,
+        zero: rows.filter(r => r.tabIndex === 0).map(pathOf), shown: rows.filter(r => r.offsetParent).map(pathOf),
+        kind: state.route && state.route.kind, path: state.route && state.route.path,
+        open: [...state.open].sort(), stored: JSON.parse(localStorage.getItem(KEYS.open) || "[]").sort()
+      };
+    });
+    const press = async (key, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(key); await page.waitForTimeout(120); return tree(); };
+    const focusRow = (p, kind = "file") => keyFocus(page, `#navView [data-${kind}="${p}"]`);
+    const showOnly = dir => page.evaluate(d => { state.open.clear(); d.split("/").forEach((_, i, a) => state.open.add(a.slice(0, i + 1).join("/"))); saveOpen(); renderSidebar(); }, dir);
+    const t = await page.evaluate(() => {
+      const by = {}; FILES.forEach(f => { if (f.dir.includes("/")) (by[f.dir] = by[f.dir] || []).push(f); });
+      const dir = Object.keys(by).sort().find(d => by[d].length >= 3), sib = siblings(by[dir][0]);
+      const other = sib.find(f => f !== sib[1] && !sib[1].path.toLowerCase().includes(f.name.toLowerCase()));
+      return { dir, top: dir.split("/")[0], parent: dir.slice(0, dir.lastIndexOf("/")), first: sib[0].path, mid: sib[1].path, other: other.path, otherName: other.name };
+    });
+
+    // One Tab stop: the open file's row, else the last focused row, else the first row.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await page.evaluate(() => document.getElementById("expandAll").click());
+    let s = await tree();
+    check("the open file's row is the one Tab stop in the tree", s.rows >= 20 && s.zero.length === 1 && s.zero[0] === t.mid, `${s.rows} rows, ${s.zero.length} stops`);
+    await keyFocus(page, "#collapseAll");
+    const into = await press("Tab"), past = await press("Tab");
+    check("Tab passes the tree in one stop", into.focus === t.mid && past.focus === null, `${into.focus}, then ${past.focus}`);
+    await open(page, "#/", () => state.route && state.route.kind === "home");
+    await keyFocus(page, "#navView .tree-folder");
+    const last = (await press("ArrowDown", 2)).focus;
+    await keyFocus(page, "#settingsBtn");
+    await page.evaluate(() => renderSidebar());
+    s = await tree();
+    check("with no open file, the last focused row is the Tab stop", !!last && s.zero.length === 1 && s.zero[0] === last, `${last}: ${s.zero.slice(0, 3).join()}`);
+    const fresh = await ctx.newPage();
+    await fresh.goto(base + "#/");
+    await fresh.waitForFunction(() => typeof state !== "undefined" && state.route && document.querySelector("#navView .tree-folder, #navView .tree-file"), null, { timeout: 15000 });
+    check("on a first visit to home, the first row is the Tab stop", await fresh.evaluate(() => { const rows = [...document.querySelectorAll("#navView .tree-folder, #navView .tree-file")]; return rows[0].tabIndex === 0 && rows.filter(r => r.tabIndex === 0).length === 1; }));
+    await fresh.close();
+
+    // Right opens a closed folder, then moves to its first child; Down and Up skip closed folders; Home and End.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await page.evaluate(() => document.getElementById("collapseAll").click());
+    await focusRow(t.top, "folder");
+    s = await press("ArrowRight");
+    check("Right opens a closed folder and keeps focus", s.focus === t.top && s.open.includes(t.top) && s.zero.join() === t.top, JSON.stringify([s.focus, s.zero.length]));
+    const shownOpen = s.shown;
+    s = await press("ArrowRight");
+    check("Right on an open folder moves to its first child", s.focus === shownOpen[shownOpen.indexOf(t.top) + 1], s.focus);
+    const at = s.shown.indexOf(s.focus);
+    const down = await press("ArrowDown", 3), up = await press("ArrowUp", 2);
+    check("Down and Up move through the shown rows", down.focus === s.shown[at + 3] && up.focus === s.shown[at + 1], `${down.focus}, ${up.focus}`);
+    const end = await press("End"), endDown = await press("ArrowDown"), home = await press("Home"), homeUp = await press("ArrowUp");
+    check("End and Home reach the last and first rows, without wrapping", end.focus === s.shown[s.shown.length - 1] && endDown.focus === end.focus && home.focus === s.shown[0] && homeUp.focus === home.focus, [end.focus, endDown.focus, home.focus, homeUp.focus].join());
+
+    // Right on a file does nothing; Left goes up, closing open folders on the way; Left on a closed top-level folder does nothing.
+    await showOnly(t.dir);
+    await focusRow(t.mid);
+    s = await press("ArrowRight");
+    check("Right on a file does nothing and does not step files", s.focus === t.mid && s.path === t.mid, `${s.focus}, route ${s.path}`);
+    const toParent = await press("ArrowLeft"), closes = await press("ArrowLeft"), upAgain = await press("ArrowLeft");
+    check("Left on a file moves to its folder, and Left on an open folder closes it", toParent.focus === t.dir && closes.focus === t.dir && !closes.open.includes(t.dir), `${toParent.focus}, ${closes.focus}`);
+    check("Left on a closed folder moves to its parent", upAgain.focus === t.parent, upAgain.focus);
+    await focusRow(t.top, "folder");
+    await press("ArrowLeft"); // closes it
+    s = await press("ArrowLeft");
+    check("Left on a closed top-level folder does nothing and does not step files", s.focus === t.top && !s.open.includes(t.top) && s.path === t.mid, `${s.focus}, route ${s.path}`);
+
+    // A key toggle changes state.open and its stored copy exactly as a chevron click does, and keeps focus on the row.
+    const clicked = [];
+    for (let i = 0; i < 2; i++) { await page.click(`#navView [data-folder="${t.top}"] .chev`); await page.waitForTimeout(120); const c = await tree(); clicked.push(c.open.join() + "|" + c.stored.join()); }
+    const keyed = [];
+    await focusRow(t.top, "folder");
+    for (let i = 0; i < 2; i++) { const k = await press("Space"); keyed.push(k.open.join() + "|" + k.stored.join()); if (k.focus !== t.top || k.zero.join() !== t.top) keyed.push("focus " + k.focus); }
+    check("Space toggles a folder like a click and keeps focus on it", JSON.stringify(keyed) === JSON.stringify(clicked), keyed.filter(k => k.startsWith("focus")).join() || "state differs");
+    s = await press("ArrowRight"); const rOpen = s.open.includes(t.top) && s.stored.includes(t.top) && s.focus === t.top;
+    s = await press("ArrowLeft"); const lClosed = !s.open.includes(t.top) && !s.stored.includes(t.top) && s.focus === t.top;
+    check("Right and Left update the open folders and their stored copy, and keep focus", rOpen && lClosed);
+
+    // Enter opens and moves focus to the content; Space opens a file and keeps focus on its row.
+    await showOnly(t.dir);
+    await focusRow(t.other);
+    s = await press("Enter"); await page.waitForTimeout(200); s = await tree();
+    check("Enter on a file opens it and moves focus to the content", s.path === t.other && s.id === "mainBody", `${s.path}, ${s.id}`);
+    await focusRow(t.dir, "folder");
+    await press("Enter"); await page.waitForTimeout(200); s = await tree();
+    check("Enter on a folder opens its folder page and moves focus to the content", s.kind === "f" && s.path === t.dir && s.id === "mainBody", `${s.kind}:${s.path}, ${s.id}`);
+    await focusRow(t.mid);
+    await press("Space"); await page.waitForTimeout(200); s = await tree();
+    check("Space on a file opens it and keeps focus on its row", s.path === t.mid && s.focus === t.mid && s.zero.join() === t.mid, `${s.path}, ${s.focus}`);
+
+    // A Sort or filter change keeps focus on the same path, or on the nearest shown folder above it.
+    await page.evaluate(() => { PREFS.sort = "updated"; applyPrefs(); });
+    const sorted = await tree();
+    await page.evaluate(() => { PREFS.sort = "name"; applyPrefs(); });
+    check("a Sort change keeps focus on the same row", sorted.focus === t.mid && (await tree()).focus === t.mid, sorted.focus);
+    await page.evaluate(q => { state.filter = q; renderSidebar(); }, t.otherName.toLowerCase());
+    const filtered = await tree();
+    await page.evaluate(() => { state.filter = ""; renderSidebar(); });
+    check("a filter that hides the row moves focus to its folder", filtered.focus === t.dir, filtered.focus);
+
+    // A real mouse click opens a file, makes it the roving row and leaves focus out of the tree, so Right still steps files.
+    await showOnly(t.dir);
+    await page.click(`#navView [data-file="${t.first}"] .tree-name`); await page.waitForTimeout(250);
+    const byMouse = await tree();
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+    s = await tree();
+    check("a mouse click makes the row the Tab stop, and Right still steps files", byMouse.path === t.first && byMouse.focus === null && byMouse.zero.join() === t.first && s.path === t.mid, `${byMouse.focus}, ${byMouse.zero.length} stops, then ${s.path}`);
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
+
+    // A chevron click on the row that already has keyboard focus is still a pointer action: focus leaves the tree.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await showOnly(t.dir);
+    await focusRow(t.top, "folder");
+    await page.click(`#navView [data-folder="${t.top}"] .chev`); await page.waitForTimeout(150);
+    const afterChev = await tree();
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+    s = await tree();
+    check("a chevron click on the focused row leaves the tree, so Right still steps files", afterChev.focus === null && s.path !== t.mid, `${afterChev.focus}, route ${s.path}`);
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
+
+    // Keys with a modifier pass through: Shift+Down does not move tree focus, and Shift+Right does not move between tabs.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await focusRow(t.mid);
+    s = await press("Shift+ArrowDown");
+    const tabWas = await page.evaluate(() => state.view);
+    await keyFocus(page, '.nav-tab[data-view="folders"]');
+    await page.keyboard.press("Shift+ArrowRight"); await page.waitForTimeout(100);
+    const tabNow = await page.evaluate(() => ({ view: state.view, focus: document.activeElement.dataset.view }));
+    check("Shift with an arrow key passes through the tree and the tabs", s.focus === t.mid && tabNow.view === tabWas && tabNow.focus === "folders", `${s.focus}, ${tabNow.view}/${tabNow.focus}`);
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+
+    // Rebuilds add no listeners: after five rebuilds, one Down still moves one row.
+    await focusRow(t.mid);
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) renderSidebar(); });
+    const before5 = await tree(), after5 = await press("ArrowDown");
+    check("one Down moves one row after five rebuilds", after5.focus === before5.shown[before5.shown.indexOf(t.mid) + 1], after5.focus);
+
+    // With Reveal on, a route change while a row has focus keeps that row in view, not the newly opened file.
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
+    const far = await page.evaluate(() => [...document.querySelectorAll("#navView .tree-file")].pop().dataset.file);
+    await keyFocus(page, "#navView .tree-folder");
+    await page.evaluate(h => { location.hash = h; }, "#/p/" + far); await page.waitForTimeout(400);
+    const inView = await page.evaluate(() => { const v = document.getElementById("navView").getBoundingClientRect(), a = document.activeElement, r = a.getBoundingClientRect(); return !!a.closest("#navView .tree-folder") && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; });
+    check("a route change keeps the focused tree row in view", inView);
+
+    // The accessibility tree puts a folder's rows under the folder.
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    await cdp.detach();
+    const byId = new Map(nodes.map(n => [n.nodeId, n]));
+    const leaf = nodes.find(n => n.role && n.role.value === "treeitem" && n.name && n.name.value === t.mid.split("/").pop());
+    const chain = []; for (let n = leaf && byId.get(leaf.parentId); n && chain.length < 6; n = byId.get(n.parentId)) chain.push((n.role && n.role.value) + ":" + (n.name ? n.name.value : ""));
+    check("screen readers find a file's row under its folder rows", chain[0] === "group:" && chain[1] === "treeitem:" + t.dir.split("/").pop(), chain.join(" < "));
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
+  }
+
+  // The sidebar tabs, list links, CSV sort buttons and outline links.
+  {
+    const here = () => page.evaluate(() => { const a = document.activeElement; return { view: state.view, path: state.route && state.route.path, focusView: a.dataset.view || null, file: a.dataset.file || null, id: a.id, hash: location.hash }; });
+    await open(page, "#/p/" + sample.first, () => document.getElementById("nextBtn"));
+
+    // Tabs: Left and Right wrap, Home and End reach the ends, each move selects, and Tab leaves the list in one stop.
+    await keyFocus(page, '.nav-tab[data-view="folders"]');
+    const seq = [];
+    for (const k of ["ArrowRight", "ArrowRight", "End", "ArrowRight", "ArrowLeft", "Home"]) { await page.keyboard.press(k); await page.waitForTimeout(100); const h = await here(); seq.push(`${h.focusView}/${h.view}/${h.path === sample.first}`); }
+    const want = ["added", "updated", "history", "folders", "history", "folders"].map(v => `${v}/${v}/true`);
+    check("arrow keys, Home and End move between the sidebar tabs and select them", JSON.stringify(seq) === JSON.stringify(want), seq.join(" "));
+    await page.keyboard.press("Tab");
+    check("Tab leaves the tab list in one stop", (await here()).id === "filterInput", (await here()).id);
+
+    // List links: Space does not follow one, Enter does and moves focus to the content, and Ctrl-click and middle-click open a new tab.
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="history"]').click());
+    const others = await page.evaluate(() => [...document.querySelectorAll("#navView .recent-item")].map(r => r.dataset.file).filter(p => p !== state.route.path).slice(0, 2));
+    if (others.length === 2) {
+      const sel = p => `#navView .recent-item[data-file="${p}"]`;
+      await keyFocus(page, sel(others[0]));
+      await page.keyboard.press("Space"); await page.waitForTimeout(250);
+      let h = await here();
+      check("Space does not follow a list link", h.path === sample.first && h.file === others[0], `${h.path}, focus ${h.file}`);
+      for (const how of [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
+        const popupWait = ctx.waitForEvent("page", { timeout: 4000 }).catch(() => null);
+        await page.click(sel(others[1]), how);
+        const popup = await popupWait;
+        const opened = popup ? await popup.waitForFunction(() => typeof state !== "undefined" && state.route && state.route.kind === "p" && document.title, null, { timeout: 10000 }).then(() => popup.evaluate(() => state.route.path)).catch(() => "did not render") : "no new tab";
+        h = await here();
+        if (popup) await popup.close();
+        check(`${how.button ? "middle-click" : "Ctrl-click"} on a list link opens it in a new tab and leaves this page alone`, opened === others[1] && h.path === sample.first, `${opened}, route ${h.path}`);
+      }
+      await keyFocus(page, sel(others[0]));
+      await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+      h = await here();
+      check("Enter on a list link opens it and moves focus to the content", h.path === others[0] && h.id === "mainBody", `${h.path}, ${h.id}`);
+    } else res.skip.push("list links: History holds fewer than two other files");
+    // A link in the content, on the home page, does the same, though the content is redrawn after the route changes.
+    await open(page, "#/", () => document.querySelector(".home-file"));
+    const homeLink = await page.evaluate(() => document.querySelector(".home-file").dataset.file);
+    await keyFocus(page, ".home-file");
+    await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+    const fromHome = await here();
+    check("Enter on a home page link opens it and moves focus to the content", fromHome.path === homeLink && fromHome.id === "mainBody", `${fromHome.path}, ${fromHome.id}`);
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+
+    // CSV: Enter on a column's button sorts, aria-sort follows, and focus stays on that column after the redraw.
+    if (sample.csv) {
+      await open(page, "#/p/" + sample.csv, () => document.querySelector("#csvTable thead"));
+      const sorted = [], orders = [];
+      await keyFocus(page, '#csvTable .csv-sort[data-col="0"]');
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press("Enter"); await page.waitForTimeout(100);
+        sorted.push(await page.evaluate(() => { const a = document.activeElement, th = a.closest("th"); return `${a.dataset.col}:${th && th.getAttribute("aria-sort")}:${document.querySelectorAll("#csvTable th[aria-sort]").length}`; }));
+        orders.push(await page.evaluate(() => [...document.querySelectorAll("#csvTable tbody tr")].map(r => r.children[1].getAttribute("title"))));
+      }
+      const cmp = (a, b) => (a !== "" && b !== "" && !isNaN(+a) && !isNaN(+b)) ? +a - +b : String(a).localeCompare(String(b));
+      const inOrder = (list, dir) => list.length > 1 && list.every((v, i) => !i || dir * cmp(list[i - 1], v) <= 0) && cmp(list[0], list[list.length - 1]) !== 0;
+      const rowsOk = orders.length === 2 && inOrder(orders[0], 1) && inOrder(orders[1], -1);
+      check("Enter sorts a CSV column, the rows follow, aria-sort follows, and focus stays on the column", sorted.join() === "0:ascending:1,0:descending:1" && rowsOk, `${sorted.join()} rows ${rowsOk}`);
+    } else res.skip.push("CSV sort: no CSV in the sample");
+
+    // Outline links and in-document anchors move focus to the heading and leave the route alone.
+    await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-body h2, .md-body h3"));
+    await page.waitForTimeout(300);
+    const toc = await page.evaluate(() => { const a = document.querySelectorAll(".toc a")[1]; return a ? { id: a.dataset.anchor, href: a.getAttribute("href") } : null; });
+    if (toc) {
+      check("outline links carry the section's route", toc.href === "#/p/handbook/policies/tps-reports.md#" + toc.id, toc.href);
+      const before = await here();
+      await keyFocus(page, `.toc a[data-anchor="${toc.id}"]`);
+      await page.keyboard.press("Enter"); await page.waitForTimeout(200);
+      const h = await here();
+      check("an outline link moves focus to its heading and leaves the route alone", h.id === toc.id && h.hash === before.hash, `${h.id}, ${h.hash}`);
+    } else res.skip.push("outline: tps-reports.md has fewer than two sections");
+    const jump = await page.evaluate(async () => {
+      const head = [...document.querySelectorAll(".md-body h2, .md-body h3")].pop(); if (!head) return null;
+      const r = await renderMd(`[Jump](#${head.id.slice(2)})`, ""); const a = r.node.querySelector("a"); a.id = "kbJump";
+      document.querySelector(".md-body").prepend(a); return head.id;
+    });
+    if (jump) {
+      const before = await here();
+      await keyFocus(page, "#kbJump");
+      await page.keyboard.press("Enter"); await page.waitForTimeout(200);
+      const h = await here();
+      check("an in-document anchor moves focus to its heading and leaves the route alone", h.id === jump && h.hash === before.hash, `${h.id}, ${h.hash}`);
+      // The same file's own name with a section, such as tps-reports.md#setup, becomes a route link; following it focuses the heading.
+      await page.evaluate(async id => { const r = await renderMd(`[Again](tps-reports.md#${id.slice(2)})`, "handbook/policies"); const a = r.node.querySelector("a"); a.id = "kbSame"; document.querySelector(".md-body").prepend(a); }, jump);
+      await keyFocus(page, "#kbSame");
+      await page.keyboard.press("Enter"); await page.waitForTimeout(400);
+      const same = await here();
+      check("a same-file link with a section moves focus to its heading", same.id === jump && same.path === "handbook/policies/tps-reports.md", `${same.id}, ${same.path}`);
+    }
+  }
+
+  // The palette, Left and Right scoping, the t key and the Single-key shortcuts switch.
+  {
+    const st = () => page.evaluate(() => { const a = document.activeElement, row = a.closest && a.closest("#navView .tree-folder, #navView .tree-file"); return { id: a.id, tag: a.tagName, path: state.route && state.route.path, pal: document.getElementById("paletteBackdrop").classList.contains("show"), inPal: !!a.closest("#paletteBackdrop"), row: row ? (row.dataset.file || row.dataset.folder) : null, view: state.view, floating: document.getElementById("navPanel").classList.contains("floating") }; });
+    const mid = await page.evaluate(() => { const by = {}; FILES.forEach(f => (by[f.dir] = by[f.dir] || []).push(f)); const d = Object.keys(by).filter(k => k).sort().find(k => by[k].length >= 3); return siblings(by[d][0])[1].path; });
+
+    // Palette: Tab stays inside, Esc and a backdrop click return focus to the opener, and a result moves focus to the content.
+    await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+    await keyFocus(page, "#homeBtn");
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.keyboard.type("tps"); await page.waitForTimeout(100);
+    const inside = [];
+    for (const k of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) { await page.keyboard.press(k); inside.push((await st()).inPal); }
+    check("Tab and Shift+Tab stay inside the palette", inside.every(Boolean), inside.join());
+    await page.evaluate(() => document.getElementById("paletteInput").focus());
+    await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+    let s = await st();
+    check("Esc closes the palette and returns focus to its opener", !s.pal && s.id === "homeBtn", s.id);
+    await keyFocus(page, "#shareBtn");
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.mouse.click(5, 450); await page.waitForTimeout(100);
+    s = await st();
+    check("a backdrop click closes the palette and returns focus to its opener", !s.pal && s.id === "shareBtn", s.id);
+    // From See all results, t stays in the palette and Esc still returns focus to the opener.
+    await keyFocus(page, "#shareBtn");
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.keyboard.type("tps"); await page.waitForTimeout(100);
+    await page.keyboard.press("Tab");
+    const onLink = (await page.evaluate(() => document.activeElement.id)) === "palAllLink";
+    await page.keyboard.press("t"); await page.waitForTimeout(100);
+    const tStays = (await st()).inPal;
+    await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+    s = await st();
+    // Find is modal: opening it closes Settings and a popover, so Esc closes only Find.
+    await page.evaluate(() => document.getElementById("settingsBtn").click()); await page.waitForTimeout(150);
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    const overSettings = await page.evaluate(() => !document.getElementById("settingsBackdrop").classList.contains("open"));
+    await page.keyboard.type("tps"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    const afterSettings = await st();
+    await page.evaluate(() => document.getElementById("infoBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    const overPopover = await page.evaluate(() => !document.getElementById("infoPopover").classList.contains("show"));
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    const afterPopover = await st();
+    check("opening Find closes Settings and a popover, and Esc then closes only Find", overSettings && !afterSettings.pal && afterSettings.id === "settingsBtn" && overPopover && !afterPopover.pal && afterPopover.id === "infoBtn", JSON.stringify({ overSettings, a: afterSettings.id, overPopover, b: afterPopover.id }));
+    // The floating panel does not stay above Find, and the page behind Find is inert.
+    await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
+    await page.keyboard.press("t"); await page.waitForTimeout(300);
+    const panelBox = await page.evaluate(() => { const r = document.getElementById("navPanel").getBoundingClientRect(); return [r.left + 40, r.top + 200]; });
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(150);
+    const cover = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return { find: !!(el && el.closest("#paletteBackdrop")), inert: document.querySelector(".layout").inert }; }, panelBox);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    const restored = await page.evaluate(() => !document.querySelector(".layout").inert);
+    check("Find covers the floating panel and makes the page behind it inert until it closes", cover.find && cover.inert && restored, JSON.stringify({ ...cover, restored }));
+    await page.evaluate(() => { document.activeElement.blur(); if (document.getElementById("navPanel").classList.contains("floating")) setFloating(false); });
+    await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
+    check("from See all results, t stays in the palette and Esc returns focus to the opener", onLink && tStays && !s.pal && s.id === "shareBtn", JSON.stringify({ onLink, tStays, id: s.id }));
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.keyboard.type("tps"); await page.waitForTimeout(100);
+    const pick = await page.evaluate(() => palRes[0] && palRes[0].f.path);
+    await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+    s = await st();
+    check("a palette result opens and moves focus to the content", !s.pal && s.path === pick && s.id === "mainBody", `${s.path}, ${s.id}`);
+
+    // Left and Right step files from the body and the content only.
+    await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+    const stepFrom = async (label, focus) => {
+      await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+      if (focus) await focus(); else await page.evaluate(() => document.activeElement.blur());
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+      const moved = (await st()).path !== mid;
+      await page.keyboard.press("Escape"); await page.waitForTimeout(80);
+      return [label, moved];
+    };
+    const outcomes = [
+      await stepFrom("body"),
+      await stepFrom("content", () => page.evaluate(() => document.getElementById("mainBody").focus())),
+      await stepFrom("settings dialog", async () => { await page.evaluate(() => document.getElementById("settingsBtn").click()); await page.waitForTimeout(100); await keyFocus(page, "#settingsBody .indent-opt:not(.selected)"); }),
+      await stepFrom("popover", async () => { await page.evaluate(() => document.getElementById("infoBtn").click()); await page.waitForTimeout(100); await keyFocus(page, "#infoPopover a[href]"); }),
+      await stepFrom("header button", () => keyFocus(page, "#shareBtn")),
+      await stepFrom("panel button", () => keyFocus(page, "#expandAll"))
+    ];
+    const csvMid = await page.evaluate(() => (FILES.find(f => f.ext === "csv" && siblings(f).indexOf(f) < siblings(f).length - 1) || {}).path);
+    const jsonMid = await page.evaluate(() => (FILES.find(f => f.ext === "json" && siblings(f).indexOf(f) < siblings(f).length - 1) || {}).path);
+    const stepOn = async (label, route, sel) => {
+      await open(page, "#/p/" + route, () => document.getElementById("nextBtn")); await page.waitForTimeout(300);
+      const got = await keyFocus(page, sel);
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+      return [label, got ? (await st()).path !== route : "not focused"];
+    };
+    if (csvMid) outcomes.push(await stepOn("CSV sort button", csvMid, "#csvTable .csv-sort"));
+    if (jsonMid) outcomes.push(await stepOn("JSON summary", jsonMid, ".json-view summary"));
+    outcomes.push(await stepOn("document link", "projects/rounding-incident/postmortem.md", ".md-body a[href]"));
+    const wantMoved = { body: true, content: true };
+    const wrong = outcomes.filter(([label, moved]) => moved !== !!wantMoved[label]).map(([label, moved]) => `${label} ${moved ? "stepped" : "did not step"}`);
+    check("Left and Right step files from the body and the content only", !wrong.length, wrong.join("; "));
+
+    // t: opens the panel if needed and focuses the tree's Tab stop, switching to the Folders tab.
+    await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+    await page.evaluate(() => { document.querySelector('.nav-tab[data-view="history"]').click(); document.getElementById("mainBody").focus(); });
+    await page.keyboard.press("t"); await page.waitForTimeout(150);
+    s = await st();
+    check("t focuses the open file's tree row, from another tab", s.row === mid && s.view === "folders", `${s.row}, ${s.view}`);
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+    await page.evaluate(() => document.getElementById("mainBody").focus());
+    await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
+    await page.keyboard.press("t"); await page.waitForTimeout(300);
+    s = await st();
+    check("t opens a collapsed panel as the Browse panel and focuses the tree", s.floating && s.row === mid, `${s.floating}, ${s.row}`);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
+
+    // With the switch off, real presses of /, ?, [ and t do nothing, and Ctrl+K still opens Find.
+    await page.evaluate(() => { PREFS.singleKeys = false; });
+    await page.evaluate(() => document.getElementById("mainBody").focus());
+    const was = await page.evaluate(() => document.getElementById("navPanel").className);
+    for (const k of ["Slash", "Shift+Slash", "BracketLeft", "t"]) { await page.keyboard.press(k); await page.waitForTimeout(80); }
+    s = await st();
+    const quiet = !s.pal && s.id === "mainBody" && (await page.evaluate(() => !document.getElementById("menu").classList.contains("show"))) && (await page.evaluate(() => document.getElementById("navPanel").className)) === was;
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    const chord = (await st()).pal;
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { PREFS.singleKeys = true; });
+    check("with Single-key shortcuts off, real presses of /, ?, [ and t do nothing, and Ctrl+K works", quiet && chord, JSON.stringify({ quiet, chord }));
+  }
+
   // Visible focus for one control of each kind, in light and dark.
   const kinds = async () => {
     const out = [];
@@ -264,7 +645,7 @@ try {
     await ring("doc footer button", ".md-footer button:not([disabled])");
     const image = await page.evaluate(() => (FILES.find(f => IMAGE_EXT.has(f.ext)) || {}).path);
     if (image) { await open(page, "#/p/" + image, () => document.querySelector("[data-zoom]")); await ring("segmented button", ".media-view .seg button:not(.active)"); await ring("pressed segmented button", ".media-view .seg button.active"); }
-    if (sample.csv) { await open(page, "#/p/" + sample.csv, () => document.querySelector(".csv-bar input")); await ring("CSV filter input", ".csv-bar input"); }
+    if (sample.csv) { await open(page, "#/p/" + sample.csv, () => document.querySelector(".csv-bar input")); await ring("CSV filter input", ".csv-bar input"); await ring("CSV sort button", "#csvTable .csv-sort"); }
     await ring("palette input", "#paletteInput", async () => { await page.evaluate(() => openPalette()); });
     await page.keyboard.press("Escape");
     // The width handle shows a stripe, not an outline.
@@ -304,6 +685,38 @@ try {
   await page.keyboard.press("Escape"); await page.waitForTimeout(350);
   a = await active(page);
   check("Esc closes the drawer and returns focus to its opener", a.id === "navReopen" && (await page.evaluate(() => !document.getElementById("navPanel").classList.contains("mobile-open"))), a.id);
+  // In the drawer, Space opens a file and leaves the drawer open; Enter opens one, closes the drawer and moves to the content.
+  const drawer = () => page.evaluate(() => { const el = document.activeElement; return { open: document.getElementById("navPanel").classList.contains("mobile-open"), file: el.dataset.file || null, id: el.id, path: state.route && state.route.path }; });
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const pick = await page.evaluate(() => [...document.querySelectorAll("#navView .tree-file:not(.active)")].slice(0, 2).map(r => r.dataset.file));
+  await keyFocus(page, `#navView [data-file="${pick[0]}"]`);
+  await page.keyboard.press("Space"); await page.waitForTimeout(350);
+  const spaced = await drawer();
+  check("Space in the drawer opens a file and keeps the drawer open with focus on the row", spaced.open && spaced.path === pick[0] && spaced.file === pick[0], JSON.stringify(spaced));
+  await keyFocus(page, `#navView [data-file="${pick[1]}"]`);
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const entered = await drawer();
+  check("Enter in the drawer opens a file, closes the drawer and moves focus to the content", !entered.open && entered.path === pick[1] && entered.id === "mainBody", JSON.stringify(entered));
+  // Enter on the open file's own row: a same-page route rebuilds the tree at once, and the drawer still closes.
+  await page.evaluate(() => document.getElementById("navReopen").focus());
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const own = await page.evaluate(() => state.route.path);
+  await keyFocus(page, `#navView [data-file="${own}"]`);
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const ownRow = await drawer();
+  check("Enter on the open file's row in the drawer closes the drawer and moves focus to the content", !ownRow.open && ownRow.path === own && ownRow.id === "mainBody", JSON.stringify(ownRow));
+  // A list link in the drawer: Enter closes the drawer and moves focus to the content.
+  await page.evaluate(() => document.getElementById("navReopen").focus());
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  await page.evaluate(() => document.querySelector('.nav-tab[data-view="history"]').click());
+  const listPick = await page.evaluate(() => (([...document.querySelectorAll("#navView .recent-item")].find(r => r.dataset.file !== state.route.path)) || {}).dataset);
+  if (listPick && listPick.file) {
+    await keyFocus(page, `#navView .recent-item[data-file="${listPick.file}"]`);
+    await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+    const listed = await drawer();
+    check("Enter on a list link in the drawer closes the drawer and moves focus to the content", !listed.open && listed.path === listPick.file && listed.id === "mainBody", JSON.stringify(listed));
+  } else res.skip.push("drawer list link: History holds no other file");
+  await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
   await ctx.close();
 } catch (e) {
   res.fail.push("checks stopped early: " + e.message.split("\n")[0]);

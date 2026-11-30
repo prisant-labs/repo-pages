@@ -67,7 +67,7 @@ Every idea here draws plain SVG in the viewer, so none of them loads anything fr
 | **Pinned files** | A short list of starred files at the top of the sidebar, kept in the browser | One more stored list, validated like History |
 | **Cache-busting by commit** | A reader never sees a stale file after a rebuild | Add the build SHA to file URLs |
 | **Split the viewer into modules** | Faster edits and reviews; no change for readers | Static ES modules served as they are, still no build step |
-| **Keyboard and screen-reader support** (in progress) | Every file reachable without a mouse, and every control named for a screen reader | Tree roles, focus order and visible focus. The decided spec ships in two pull requests: accessibility fixes first, then tree keys and real links for list rows |
+| **Keyboard and screen-reader support** (built) | Every file reachable without a mouse, and every control named for a screen reader | Built in two pull requests: accessibility fixes first, then the tree keys, a tab list, real links for list rows, a combobox palette and a switch for single-key shortcuts. A manual pass with a screen reader is still worth doing |
 | **Slack post on publish** | The team hears about new and changed docs | A workflow step after deploy that posts the recent list |
 | **GitHub Marketplace listing** | Adopters can find the Action by searching the Marketplace. The Action already works without a listing | The maintainer accepts the Marketplace Developer Agreement and ticks the publish box on a release. Undecided: list it when the project is announced, or treat listing as the announcement. If it ships, add the box to the release steps in `AGENTS.md` |
 

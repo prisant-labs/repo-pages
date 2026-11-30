@@ -27,10 +27,10 @@ window.rpChecks = async function rpChecks() {
 
     // Layout and registry
     check("footer order", [...q(".nav-footer").children].map(e => e.id || e.className).join() === "settingsBtn,buildStamp,themeToggle");
-    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0 };
+    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0, singleKeys: true };
     check("defaults", JSON.stringify(Object.keys(want).map(k => defaults[k])) === JSON.stringify(Object.values(want)), Object.keys(want).filter(k => defaults[k] !== want[k]).join());
-    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99 };
-    check("stored values validated", Object.entries(bad).every(([k, v]) => !PREF_SPEC[k][1](v)));
+    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99, singleKeys: "off" };
+    check("stored values validated", Object.entries(bad).every(([k, v]) => PREF_SPEC[k] && !PREF_SPEC[k][1](v)));
 
     // Tree geometry at every size, icons on and off
     let geoBad = [], geoSeen = false;
@@ -338,6 +338,150 @@ window.rpChecks = async function rpChecks() {
       location.hash = savedHash || "#/"; await wait(250);
     }
 
+    // The file tree is a WAI-ARIA tree, and the mouse works on it as before (docs/settings-spec.md, Keyboard and screen readers)
+    {
+      const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
+      const pathOf = r => r.dataset.file !== undefined ? r.dataset.file : r.dataset.folder;
+      const rowsNow = () => qa("#navView .tree-folder, #navView .tree-file");
+      const rowFor = p => rowsNow().find(r => pathOf(r) === p);
+      const roving = () => rowsNow().filter(r => r.tabIndex === 0).map(pathOf);
+      const stored = () => JSON.parse(localStorage.getItem(KEYS.open) || "[]");
+      state.view = "folders"; syncNavTabs(); state.filter = ""; state.group = "all";
+      const doc = FILES.find(f => f.ext === "md" && f.dir.includes("/"));
+      if (doc) location.hash = "#/p/" + doc.path;
+      if (doc && await until(() => state.route && state.route.path === doc.path && document.title.startsWith(doc.name))) {
+        const top = doc.dir.split("/")[0], closedTop = [...DIRS].find(d => !d.includes("/") && d !== top);
+        DIRS.forEach(d => state.open.add(d)); if (closedTop) state.open.delete(closedTop); renderSidebar();
+        const view = q('#navView > [role="tree"]'), rows = rowsNow(), groups = qa("#navView .tree-children");
+        const treeOk = !!view && !!view.getAttribute("aria-label") && rows.length > 0 && rows.every(r => view.contains(r)) && rows.every(r => r.getAttribute("role") === "treeitem")
+          && groups.length > 0 && groups.every(g => g.getAttribute("role") === "group" && !!g.id && g.previousElementSibling && g.previousElementSibling.matches(".tree-folder") && g.previousElementSibling.getAttribute("aria-owns") === g.id);
+        state.view = "added"; renderSidebar(); const listIsTree = !!q('#navView [role="tree"]');
+        state.view = "folders"; renderSidebar();
+        check("the Folders tab is a named tree, and each folder owns its group", treeOk && !listIsTree);
+
+        const structureBad = () => {
+          const bad = rowsNow().filter(r => +r.getAttribute("aria-level") !== pathOf(r).split("/").length).map(r => "level " + pathOf(r));
+          [q('#navView [role="tree"]'), ...qa("#navView .tree-children")].filter(Boolean).forEach(box => {
+            const kids = [...box.children].filter(c => c.matches(".tree-folder, .tree-file"));
+            kids.forEach((r, i) => { if (+r.getAttribute("aria-setsize") !== kids.length || +r.getAttribute("aria-posinset") !== i + 1) bad.push("place " + pathOf(r)); });
+          });
+          if (!q('#navView [role="tree"]')) bad.push("no tree");
+          return bad;
+        };
+        const levelBad = structureBad();
+        check("tree rows give their level and place among siblings", !levelBad.length, levelBad.slice(0, 3).join());
+        const variants = [];
+        for (const [sort, filter] of [["updated", ""], ["name", doc.name.slice(0, 3).toLowerCase()], ["updated", "re"]]) {
+          PREFS.sort = sort; state.filter = filter; renderSidebar();
+          const bad = structureBad(), stops = roving().length;
+          if (bad.length || stops !== 1) variants.push(`${sort}/${filter || "-"}: ${bad.slice(0, 2).join()} ${stops} stops`);
+        }
+        PREFS.sort = "name"; state.filter = ""; renderSidebar();
+        check("level, place and one Tab stop hold under Recently updated and a filter", !variants.length, variants.join("; "));
+
+        const folders = qa("#navView .tree-folder"), currentOn = () => qa('#navView [aria-current="page"]').map(pathOf);
+        const expandedOk = folders.some(r => !r.classList.contains("open")) && folders.every(r => r.getAttribute("aria-expanded") === String(r.classList.contains("open"))) && !qa("#navView .tree-file[aria-expanded]").length;
+        const onFile = currentOn();
+        check("tree rows mark the open state and the open file", expandedOk && onFile.length === 1 && onFile[0] === doc.path, onFile.join());
+
+        const unnamed = rowsNow().filter(r => r.getAttribute("aria-label") !== r.querySelector(".tree-name").textContent
+          || [...r.querySelectorAll(".tbadge, .count-badge, .pair-dot, svg")].some(b => b.getAttribute("aria-hidden") !== "true")).map(pathOf);
+        check("a tree row is named by its name alone", !unnamed.length, unnamed.slice(0, 3).join());
+        const undescribed = folders.filter(r => {
+          const d = document.getElementById(r.getAttribute("aria-describedby") || "-"), n = FILES.filter(f => f.path.startsWith(pathOf(r) + "/")).length;
+          return !d || d !== r.querySelector(".count-badge") || d.textContent !== `${n} ${n === 1 ? "file" : "files"}`;
+        }).map(pathOf);
+        check("a folder's file count is its description", !undescribed.length, undescribed.slice(0, 3).join());
+
+        // Mouse: the chevron toggles and the name opens the folder page, as before. A clicked folder outside the open
+        // file's branch becomes the roving row, though the open file's row is still shown.
+        const routeWas = JSON.stringify(state.route), chevOf = p => rowFor(p).querySelector(".chev");
+        let chevOk = false, rovingAfterChev = [];
+        if (closedTop) {
+          chevOf(closedTop).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          const opened = state.open.has(closedTop) && stored().includes(closedTop) && rowFor(closedTop).getAttribute("aria-expanded") === "true" && JSON.stringify(state.route) === routeWas && !!rowFor(doc.path);
+          rovingAfterChev = roving();
+          chevOf(closedTop).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          chevOk = opened && !state.open.has(closedTop) && !stored().includes(closedTop) && rovingAfterChev.length === 1 && rovingAfterChev[0] === closedTop;
+          check("a chevron click toggles the folder and makes it the roving row", chevOk, `${rovingAfterChev.length} stops: ${rovingAfterChev.slice(0, 2).join()}`);
+        } else skip("chevron click: the sample has one top-level folder");
+        rowFor(doc.dir).querySelector(".tree-name").click();
+        const onFolder = await until(() => state.route && state.route.kind === "f" && state.route.path === doc.dir) && currentOn();
+        check("a name click opens the folder page and marks its row", onFolder && onFolder.length === 1 && onFolder[0] === doc.dir && roving().join() === doc.dir, `${onFolder && onFolder.join()} / ${roving().length} stops`);
+      } else skip("tree semantics: no nested Markdown file");
+      location.hash = savedHash || "#/"; await wait(250);
+    }
+
+    // Routes survive any file name: build with pageHref or folderHref, parse with parseRoute, and get the same path back.
+    {
+      const hashWas = location.hash, names = ["docs/notes#v2.txt", "docs/literal%20.txt", "docs/a b.md", "docs/what?.md", "docs/\u00fcn\u00efcode \u6587.md", "docs/.dotted.md", "stuff#1/in%side.md"];
+      const dirs = ["stuff#1", "per%cent", "d\u00e9j\u00e0 vu"], added = [];
+      names.forEach(n => { if (!BY_PATH[n]) { BY_PATH[n] = { path: n }; added.push(n); } });
+      const dirsAdded = dirs.filter(d => !DIRS.has(d)); dirsAdded.forEach(d => DIRS.add(d));
+      const parse = h => { history.replaceState(null, "", h); return parseRoute(); };
+      const bad = [];
+      try {
+        names.forEach(n => {
+          const r = parse(pageHref(n)); if (r.kind !== "p" || r.path !== n || r.anchor !== null) bad.push(`page ${n} -> ${r.kind}:${r.path}`);
+          const a = pageHref.length > 1 ? parse(pageHref(n, "h-setup")) : { path: "no anchor argument" }; if (a.path !== n || a.anchor !== "h-setup") bad.push(`section ${n} -> ${a.path}#${a.anchor}`);
+        });
+        dirs.forEach(d => { const r = parse(folderHref(d)); if (r.kind !== "f" || r.path !== d) bad.push(`folder ${d} -> ${r.path}`); });
+        const lit = parse("#/p/docs/literal%20.txt"); if (lit.path !== "docs/literal%20.txt") bad.push(`raw literal -> ${lit.path}`);
+        for (const qText of ["50% off", "a#b", "what? now", "\u00fcber"]) { const r = parse("#/search?q=" + encodeURIComponent(qText)); if (r.q !== qText) bad.push(`search ${qText} -> ${r.q}`); }
+        const link = document.createElement("a"); link.setAttribute("href", "notes%23v2.txt#Setup"); rewriteLink(link, "docs");
+        const fromDoc = parse(link.getAttribute("href")); if (fromDoc.path !== "docs/notes#v2.txt" || fromDoc.anchor !== "h-setup") bad.push(`document link -> ${fromDoc.path}#${fromDoc.anchor}`);
+      } finally {
+        added.forEach(n => delete BY_PATH[n]); dirsAdded.forEach(d => DIRS.delete(d));
+        history.replaceState(null, "", hashWas || "#/");
+      }
+      check("routes keep names with #, %, ?, spaces, Unicode and a leading dot", !bad.length, bad.slice(0, 3).join("; "));
+
+      // An Enter or a / that is part of an IME composition does nothing.
+      openPalette("tps"); const routeWas = JSON.stringify(state.route);
+      q("#paletteInput").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: true, bubbles: true, cancelable: true }));
+      const stillOpen = q("#paletteBackdrop").classList.contains("show") && JSON.stringify(state.route) === routeWas;
+      closePalette(); document.activeElement && document.activeElement.blur();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "/", isComposing: true, bubbles: true, cancelable: true }));
+      const slashQuiet = !q("#paletteBackdrop").classList.contains("show"); closePalette();
+      check("keys in an IME composition do not pick a result or fire a shortcut", stillOpen && slashQuiet, JSON.stringify({ stillOpen, slashQuiet }));
+    }
+
+    // Single-key shortcuts and the palette (docs/settings-spec.md, Keyboard shortcuts)
+    {
+      const press = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...opts }));
+      document.activeElement && document.activeElement.blur();
+      const before = () => ({ pal: q("#paletteBackdrop").classList.contains("show"), nav: q("#navPanel").className, menu: q("#menu").classList.contains("show"), focus: document.activeElement });
+      // The switch lives in Appearance, validates, defaults on and returns on Reset.
+      q("#settingsBtn").click();
+      const sections = qa("#settingsBody > *"), at = sections.findIndex(el => el.textContent === "Appearance"), next = sections.findIndex((el, i) => i > at && el.matches(".settings-modal-section"));
+      const toggle = q('#settingsBody [data-toggle="singleKeys"]'), inAppearance = !!toggle && sections.slice(at, next).some(el => el.contains(toggle));
+      const hint = toggle && toggle.closest(".settings-toggle-row").nextElementSibling;
+      const hintKeys = hint && hint.matches(".settings-hint") ? [...hint.querySelectorAll("kbd")].map(k => k.textContent) : [];
+      check("Single-key shortcuts is a switch in Appearance", inAppearance && toggle.getAttribute("role") === "switch" && PREF_SPEC.singleKeys && PREF_SPEC.singleKeys[2] === true && !PREF_SPEC.singleKeys[1]("off"));
+      check("the Single-key shortcuts hint lists every key it turns off, and Ctrl+K", typeof SINGLE_KEYS !== "undefined" && hintKeys.join() === [...SINGLE_KEYS].join() && /Ctrl\+K/.test(hint.textContent), hintKeys.join());
+      if (toggle) toggle.click();
+      const offStored = localStorage.getItem(KEYS.singleKeys || "-");
+      closeSettings();
+      // Off: /, ?, [ and t do nothing. Ctrl+K still opens Find.
+      const was = before(); ["/", "?", "[", "t"].forEach(k => press(k)); const now = before();
+      const offOk = PREFS.singleKeys === false && offStored === "false" && !now.pal && now.nav === was.nav && !now.menu && now.focus === was.focus;
+      press("k", { ctrlKey: true }); const chordOk = q("#paletteBackdrop").classList.contains("show"); closePalette();
+      check("with Single-key shortcuts off, /, ?, [ and t do nothing and Ctrl+K still works", offOk && chordOk, JSON.stringify({ offOk, chordOk }));
+      q("#settingsBtn").click(); q("#settingsReset").click(); closeSettings();
+      press("/"); const onAgain = q("#paletteBackdrop").classList.contains("show"); closePalette();
+      check("Reset turns Single-key shortcuts back on", PREFS.singleKeys === true && onAgain);
+
+      // The palette is a modal dialog: a combobox input, a listbox of options, and the highlighted option as the active descendant.
+      openPalette("tps");
+      const inp = q("#paletteInput"), list = q("#paletteList"), opts = qa("#paletteList .palette-item");
+      inp.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      const optsNow = qa("#paletteList .palette-item"), sel = optsNow.filter(o => o.getAttribute("aria-selected") === "true");
+      check("the palette is a modal combobox with a listbox of options", q(".palette").getAttribute("aria-modal") === "true" && inp.getAttribute("role") === "combobox" && inp.getAttribute("aria-controls") === "paletteList"
+        && list.getAttribute("role") === "listbox" && !!list.getAttribute("aria-label") && opts.length > 1 && optsNow.every(o => o.getAttribute("role") === "option" && o.id)
+        && sel.length === 1 && sel[0] === optsNow[1] && inp.getAttribute("aria-activedescendant") === sel[0].id, `${opts.length} options, ${sel.length} selected`);
+      closePalette();
+    }
+
     // Keyboard and screen readers: landmarks, headings, names and states (docs/settings-spec.md, Keyboard and screen readers)
     {
       const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
@@ -393,7 +537,31 @@ window.rpChecks = async function rpChecks() {
       check("light and dark button says which is on", q("#themeToggle").getAttribute("aria-pressed") === String(isDarkUi()) && !!q("#themeToggle").getAttribute("aria-label"));
       const collapseNames = ["#navCollapseBtn", "#collapseAll"].map(s => q(s).getAttribute("aria-label") || q(s).textContent.trim());
       check("the two Collapse buttons have distinct names", collapseNames[0] !== collapseNames[1], collapseNames.join(" / "));
-      check("nav tabs say which is pressed", pressedMatches(qa(".nav-tab")));
+      const tabsOk = () => {
+        const list = q(".nav-tabs"), tabs = qa(".nav-tab"), sel = tabs.filter(t => t.getAttribute("aria-selected") === "true"), panel = q("#navView");
+        return list.getAttribute("role") === "tablist" && !!list.getAttribute("aria-label") && tabs.length === 5 && tabs.every(t => t.getAttribute("role") === "tab" && !t.hasAttribute("aria-pressed")
+          && t.getAttribute("aria-selected") === String(t.classList.contains("active")) && t.tabIndex === (t.classList.contains("active") ? 0 : -1) && t.getAttribute("aria-controls") === "navView")
+          && sel.length === 1 && sel[0].dataset.view === state.view && panel.getAttribute("role") === "tabpanel" && panel.getAttribute("aria-labelledby") === sel[0].id;
+      };
+      const tabsAtFolders = tabsOk();
+      q('.nav-tab[data-view="authors"]').click(); const tabsAtAuthors = tabsOk() && q("#navView").getAttribute("aria-labelledby") === q('.nav-tab[data-view="authors"]').id;
+      q('.nav-tab[data-view="folders"]').click();
+      check("the sidebar tabs are a tablist, and the panel is named by the selected tab", tabsAtFolders && tabsAtAuthors && tabsOk());
+
+      // Criterion 22: list rows hold real links in the route form, a table row is not a Tab stop, and no div acts as a link.
+      const linkBad = [];
+      const linkOf = (row, kind) => { const a = row.matches("a[href]") ? row : row.querySelector("a[href]"); const want = (kind === "f" ? "#/f/" : "#/p/") + (row.dataset.file || row.dataset.folder).split("/").map(encodeURIComponent).join("/"); if (!a || a.getAttribute("href") !== want) linkBad.push(`${row.className}: ${a ? a.getAttribute("href") : "no link"}`); };
+      for (const v of ["added", "updated", "authors", "history"]) { state.view = v; syncNavTabs(); renderSidebar(); qa("#navView [data-file]").slice(0, 5).forEach(r => linkOf(r, "p")); }
+      const listRows = qa("#navView [data-file]").length;
+      state.view = "folders"; syncNavTabs(); renderSidebar();
+      const home = document.createElement("div"); home.innerHTML = renderHome();
+      [...home.querySelectorAll(".home-file")].slice(0, 3).forEach(r => linkOf(r, "p")); [...home.querySelectorAll(".folder-card")].slice(0, 3).forEach(r => linkOf(r, "f"));
+      const found = document.createElement("div"); found.innerHTML = renderSearchPage("tps"); [...found.querySelectorAll(".result")].slice(0, 3).forEach(r => linkOf(r, "p"));
+      const page = document.createElement("div"); page.innerHTML = renderFolder(FILES.find(f => f.dir.includes("/")).dir.split("/")[0]);
+      const tableRows = [...page.querySelectorAll("tr.row")]; tableRows.forEach(r => linkOf(r, r.dataset.folder ? "f" : "p"));
+      const divLinks = [home, found, page, q("#navView")].flatMap(n => [...n.querySelectorAll('[role="link"]')]).length;
+      check("list rows hold real links to their routes", listRows > 0 && home.querySelector(".home-file") && found.querySelector(".result") && tableRows.length > 0 && !linkBad.length && !divLinks, linkBad.slice(0, 3).join("; ") || `${divLinks} role=link rows`);
+      check("folder page rows are not Tab stops", tableRows.length > 0 && tableRows.every(r => !r.hasAttribute("tabindex")));
       check("type filter says which is pressed", pressedMatches(qa(".type-filter-btn")));
       check("file count is a status", q("#fileCount").getAttribute("role") === "status");
       check("toast is a polite status", q("#toast").getAttribute("role") === "status" && q("#toast").getAttribute("aria-live") === "polite");

@@ -148,7 +148,7 @@
   .skip-link:focus { top: 8px; }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   #mainBody:focus { outline: none; } /* the skip target: the ring would frame the whole page */
-  .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .seg button.active:focus-visible, .type-filter-btn.active:focus-visible { outline-color: var(--surface); }
   .nav-toolbar input:focus-visible, .custom-indent-input-wrap input:focus-visible, .csv-bar input:focus-visible, .search-page .search-box input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (forced-colors: active) { .nav-panel .nav-resize:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } } /* beats the outline: none below */
@@ -246,6 +246,8 @@
   .commit-head:first-child { border-top: none; margin-top: 0; }
   .commit-msg { font-size: 0.72rem; font-weight: 600; line-height: 1.35; }
   .commit-meta { font-size: 0.6rem; color: var(--text-muted); font-family: var(--mono); }
+  a.recent-item, a.home-file, a.folder-card, a.result, .namecell a { color: inherit; text-decoration: none; } /* real links that keep the row look */
+  a.folder-card, a.result { display: block; }
   .recent-item { padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; display: flex; gap: 0.4rem; align-items: flex-start; }
   .recent-item:hover { background: var(--hover); }
   .recent-name { font-size: 0.74rem; line-height: 1.3; word-break: break-word; }
@@ -496,6 +498,8 @@
   table.grid { border-collapse: collapse; font-size: 0.74rem; min-width: 60%; }
   table.grid th { position: sticky; top: 0; background: var(--nav-bg); font-weight: 700; text-align: left; padding: 0.35rem 0.7rem; border: 1px solid var(--nav-border); cursor: pointer; white-space: nowrap; user-select: none; }
   table.grid th:hover { color: var(--accent); }
+  table.grid th.sortable { padding: 0; }
+  .csv-sort { display: block; width: 100%; padding: 0.35rem 0.7rem; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; white-space: nowrap; }
   table.grid td { padding: 0.3rem 0.7rem; border: 1px solid var(--nav-border); white-space: nowrap; max-width: 40rem; overflow: hidden; text-overflow: ellipsis; }
   table.grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
   table.grid tr:nth-child(even) td { background: var(--hover); }
@@ -530,7 +534,7 @@
   .text-view { font-family: var(--mono); font-size: 0.76rem; white-space: pre-wrap; padding: 1.2rem 1.5rem; word-break: break-word; }
 
   /* Search */
-  .palette-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+  .palette-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 200; align-items: flex-start; justify-content: center; padding-top: 12vh; }
   .palette-backdrop.show { display: flex; }
   .palette { width: min(640px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--nav-border); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); overflow: hidden; }
   .palette input { width: 100%; border: none; border-bottom: 1px solid var(--nav-border); padding: 0.85rem 1rem; font-size: calc(0.9rem * var(--ui-scale)); background: transparent; color: var(--text); outline: none; }
@@ -594,12 +598,12 @@
       <a class="nav-chip" id="ghChip" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.1.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02A9.58 9.58 0 0112 6.8c.85.004 1.71.115 2.51.34 1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.16.59.67.5A10.01 10.01 0 0022 12c0-5.52-4.48-10-10-10z"/></svg>GitHub</a>
       <button class="nav-chip" id="searchChip"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Find <kbd>/</kbd></button>
     </div>
-    <div class="nav-tabs">
-      <button class="nav-tab active" data-view="folders" aria-pressed="true">Folders</button>
-      <button class="nav-tab" data-view="added" aria-pressed="false">New</button>
-      <button class="nav-tab" data-view="updated" aria-pressed="false">Updated</button>
-      <button class="nav-tab" data-view="authors" aria-pressed="false">Authors</button>
-      <button class="nav-tab" data-view="history" aria-pressed="false">History</button>
+    <div class="nav-tabs" role="tablist" aria-label="File lists">
+      <button class="nav-tab active" id="tab-folders" data-view="folders" role="tab" aria-selected="true" aria-controls="navView">Folders</button>
+      <button class="nav-tab" id="tab-added" data-view="added" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">New</button>
+      <button class="nav-tab" id="tab-updated" data-view="updated" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">Updated</button>
+      <button class="nav-tab" id="tab-authors" data-view="authors" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">Authors</button>
+      <button class="nav-tab" id="tab-history" data-view="history" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">History</button>
     </div>
     <div class="nav-toolbar">
       <input type="text" id="filterInput" placeholder="Filter by name..." aria-label="Filter files by name" />
@@ -613,7 +617,7 @@
       </div>
       <div class="tree-actions" id="treeActions"><button class="tree-action" id="expandAll" aria-label="Expand all folders">Expand</button>|<button class="tree-action" id="collapseAll" aria-label="Collapse all folders">Collapse</button></div>
     </div>
-    <div class="nav-view" id="navView"></div>
+    <div class="nav-view" id="navView" role="tabpanel" aria-labelledby="tab-folders"></div>
     <div class="nav-footer">
       <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsDialog"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
       <span class="build-stamp" id="buildStamp"></span>
@@ -647,9 +651,9 @@
 </div>
 
 <div class="palette-backdrop" id="paletteBackdrop">
-  <div class="palette" role="dialog" aria-label="Find files">
-    <input id="paletteInput" placeholder="Find a file by name, folder, description or tag..." autocomplete="off" aria-label="Find files" />
-    <div class="palette-list" id="paletteList"></div>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Find files">
+    <input id="paletteInput" placeholder="Find a file by name, folder, description or tag..." autocomplete="off" aria-label="Find files" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" />
+    <div class="palette-list" id="paletteList" role="listbox" aria-label="Files"></div>
     <div class="palette-foot"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> move &middot; <kbd>&crarr;</kbd> open &middot; <kbd>esc</kbd> close</span><span id="paletteAll"></span></div>
   </div>
 </div>
@@ -667,7 +671,7 @@ const KEYS = {
   uiScale: "rp.ui.scale", treeScale: "rp.tree.scale", density: "rp.tree.density", sort: "rp.tree.sort", zebra: "rp.tree.zebra",
   zebraSpan: "rp.tree.zebraSpan", zebraStrength: "rp.tree.zebraStrength", folderIcons: "rp.tree.folderIcons", iconStyle: "rp.tree.iconStyle",
   iconColor: "rp.tree.iconColor", typeBadges: "rp.tree.typeBadges", folderCounts: "rp.tree.folderCounts", wrapNames: "rp.tree.wrapNames",
-  reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays"
+  reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays", singleKeys: "rp.keys.single"
 };
 function load(key, valid, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v !== null && valid(v) ? v : fallback; } catch (e) { return fallback; }
@@ -693,7 +697,8 @@ const PREF_SPEC = { // name: [storage key, validator, default]
   typeBadges: [KEYS.typeBadges, isBool, true], folderCounts: [KEYS.folderCounts, isBool, true],
   wrapNames: [KEYS.wrapNames, isBool, false], reveal: [KEYS.reveal, isBool, true],
   defaultTab: [KEYS.defaultTab, oneOf(["folders", "added", "updated", "authors", "history"]), "folders"],
-  recentDays: [KEYS.recentDays, oneOf([0, 7, 30, 90]), 0] // 0: the latest 40 commits
+  recentDays: [KEYS.recentDays, oneOf([0, 7, 30, 90]), 0], // 0: the latest 40 commits
+  singleKeys: [KEYS.singleKeys, isBool, true] // /, ?, [ and t; off for WCAG 2.1.4. Ctrl+K and Cmd+K always work
 };
 const PREFS = Object.fromEntries(Object.entries(PREF_SPEC).map(([k, [key, valid, fallback]]) => [k, load(key, valid, fallback)]));
 const savePref = k => save(PREF_SPEC[k][0], PREFS[k]);
@@ -752,11 +757,15 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: d > 300 ? "numeric" : undefined });
 }
 const fmtDate = iso => iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "-";
-const tbadge = f => `<span class="tbadge g-${f.group}">${esc(f.label)}</span>`;
+const tbadge = (f, hidden) => `<span class="tbadge g-${f.group}"${hidden ? ' aria-hidden="true"' : ""}>${esc(f.label)}</span>`;
 const fileUrl = p => p.split("/").map(encodeURIComponent).join("/"); // the file itself, deployed beside the viewer
+// The viewer route of a file or folder page, for a real link's href: new tab and copy link work on it.
+const routePart = p => p.split("/").map(encodeURIComponent).join("/"); // not fileUrl, which the demo build replaces
+// Every route is built here, so a name with #, %, ? or a space survives: parseRoute splits first and decodes each part once.
+const pageHref = (p, anchor) => "#/p/" + routePart(p) + (anchor ? "#" + encodeURIComponent(anchor) : ""), folderHref = p => "#/f/" + routePart(p);
 const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;
 const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
-const CHEV = `<svg class="chev" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
+const CHEV = `<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
 // Tree folder icons (Settings > Folder icons). Outline is stroked; filled opens to a faded back and a solid front flap.
 const FOLDER_CLOSED_PATH = `<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>`;
 const FOLDER_OPEN_PATH = {
@@ -842,8 +851,8 @@ function rewriteLink(a, base) {
   let frg = frag; try { frg = decodeURIComponent(frag); } catch (e) { /* keep as written */ }
   if (!pathPart) { a.dataset.anchor = "h-" + slugify(frg); a.setAttribute("href", "#"); return; }
   const target = linkTarget(base, pathPart);
-  if (BY_PATH[target]) a.setAttribute("href", "#/p/" + target + (frg ? "#h-" + slugify(frg) : ""));
-  else if (DIRS.has(target.replace(/\/$/, ""))) a.setAttribute("href", "#/f/" + target.replace(/\/$/, ""));
+  if (BY_PATH[target]) a.setAttribute("href", pageHref(target, frg && "h-" + slugify(frg)));
+  else if (DIRS.has(target.replace(/\/$/, ""))) a.setAttribute("href", folderHref(target.replace(/\/$/, "")));
   else if (target === "") a.setAttribute("href", "#/");
   else { a.setAttribute("href", ghUrl("blob", target)); a.target = "_blank"; a.rel = "noopener"; }
 }
@@ -944,8 +953,10 @@ function wireCsv(text, sep) {
     if (sortCol >= 0) list = list.slice().sort((a, b) => (numeric[sortCol] ? (+(a[sortCol] || 0) - +(b[sortCol] || 0)) : String(a[sortCol] || "").localeCompare(String(b[sortCol] || ""))) * dir);
     const shown = list.slice(0, MAX_CSV_ROWS);
     $("#csvCount").textContent = `${list.length.toLocaleString()} of ${body.length.toLocaleString()} rows · ${head.length} columns` + (list.length > MAX_CSV_ROWS ? ` · showing the first ${MAX_CSV_ROWS.toLocaleString()}` : "");
-    $("#csvTable").innerHTML = `<thead><tr><th class="rownum">#</th>${head.map((h, c) => `<th data-col="${c}">${esc(h)}${c === sortCol ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>${shown.map((r, n) => `<tr><td class="rownum">${n + 1}</td>${head.map((_, c) => { const v = r[c] === undefined ? "" : r[c]; return `<td class="${numeric[c] ? "num" : ""}" title="${esc(v)}">${esc(numeric[c] && v !== "" ? (+v).toLocaleString() : v)}</td>`; }).join("")}</tr>`).join("")}</tbody>`;
-    $("#csvTable").querySelectorAll("th[data-col]").forEach(th => th.onclick = () => { const c = +th.dataset.col; dir = sortCol === c ? -dir : 1; sortCol = c; draw(); });
+    const a = document.activeElement, keep = a && a.matches && a.matches("#csvTable .csv-sort") ? a.dataset.col : null;
+    $("#csvTable").innerHTML = `<thead><tr><th class="rownum">#</th>${head.map((h, c) => `<th class="sortable"${c === sortCol ? ` aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}><button class="csv-sort" data-col="${c}">${esc(h)}${c === sortCol ? `<span aria-hidden="true">${dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`).join("")}</tr></thead><tbody>${shown.map((r, n) => `<tr><td class="rownum">${n + 1}</td>${head.map((_, c) => { const v = r[c] === undefined ? "" : r[c]; return `<td class="${numeric[c] ? "num" : ""}" title="${esc(v)}">${esc(numeric[c] && v !== "" ? (+v).toLocaleString() : v)}</td>`; }).join("")}</tr>`).join("")}</tbody>`;
+    $("#csvTable").querySelectorAll(".csv-sort").forEach(b => b.onclick = () => { const c = +b.dataset.col; dir = sortCol === c ? -dir : 1; sortCol = c; draw(); });
+    if (keep !== null) { const b = $(`#csvTable .csv-sort[data-col="${keep}"]`); if (b) b.focus({ preventScroll: true }); }
   };
   $("#csvFilter").oninput = draw; draw();
 }
@@ -1017,18 +1028,27 @@ function newestIn(node) {
   if (node.newest === undefined) node.newest = Math.max(0, ...node.files.map(fileTime), ...Object.values(node.dirs).map(newestIn));
   return node.newest;
 }
-function renderTreeNode(node, forceOpen) {
+// The tree is a WAI-ARIA tree inside the tab panel, with a flat layout: each children box is a group beside its folder row,
+// which owns it through aria-owns, so a screen reader finds the group's rows under the folder. aria-level and
+// aria-setsize and aria-posinset also give the structure, and the guide-line geometry is untouched.
+// A row is named by its name alone. Badges are hidden, and a folder's file count is its description.
+// Every row starts at tabindex -1; syncTreeRoving gives exactly one row tabindex 0.
+let treeDescId = 0;
+function renderTreeNode(node, forceOpen, level = 1) {
   let h = "";
-  Object.keys(node.dirs).sort(folderCmp(name => newestIn(node.dirs[name]))).forEach(name => {
-    const d = node.dirs[name], open = forceOpen || state.open.has(d.path);
+  const dirs = Object.keys(node.dirs).sort(folderCmp(name => newestIn(node.dirs[name]))), files = node.files.slice().sort(fileCmp);
+  const size = dirs.length + files.length; let pos = 0;
+  const item = (name, current) => `role="treeitem" aria-level="${level}" aria-setsize="${size}" aria-posinset="${++pos}" aria-label="${esc(name)}"${current ? ' aria-current="page"' : ""}`;
+  dirs.forEach(name => {
+    const d = node.dirs[name], open = forceOpen || state.open.has(d.path), n = countFiles(d), id = "tdesc" + ++treeDescId, gid = "tgroup" + treeDescId;
     const active = state.route && state.route.kind === "f" && state.route.path === d.path;
-    h += `<div class="tree-folder ${open ? "open" : ""} ${active ? "active" : ""}" data-folder="${esc(d.path)}" tabindex="0" role="button" aria-expanded="${open}">${CHEV}${PREFS.folderIcons ? folderIcons() : ""}<span class="tree-name">${esc(name)}</span><span class="count-badge">${countFiles(d)}</span></div>`;
-    h += `<div class="tree-children ${open ? "" : "closed"}">${open ? renderTreeNode(d, forceOpen) : ""}</div>`;
+    h += `<div class="tree-folder ${open ? "open" : ""} ${active ? "active" : ""}" data-folder="${esc(d.path)}" tabindex="-1" ${item(name, active)} aria-expanded="${open}" aria-owns="${gid}" aria-describedby="${id}">${CHEV}${PREFS.folderIcons ? folderIcons() : ""}<span class="tree-name">${esc(name)}</span><span class="count-badge" id="${id}" aria-hidden="true">${n}<span class="sr-only"> ${n === 1 ? "file" : "files"}</span></span></div>`;
+    h += `<div class="tree-children ${open ? "" : "closed"}" role="group" id="${gid}">${open ? renderTreeNode(d, forceOpen, level + 1) : ""}</div>`;
   });
-  node.files.slice().sort(fileCmp).forEach(f => {
-    const active = state.route && state.route.kind === "p" && state.route.path === f.path;
-    const pair = f.pair ? `<span class="pair-dot" title="Has paired notes">+notes</span>` : "";
-    h += `<div class="tree-file ${active ? "active" : ""}" data-file="${esc(f.path)}" title="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<span class="tree-name">${esc(f.name)}</span>${pair}</div>`;
+  files.forEach(f => {
+    const active = state.route && state.route.kind === "p" && state.route.path === f.path, id = "tdesc" + ++treeDescId;
+    const pair = f.pair ? `<span class="pair-dot" title="Has paired notes" aria-hidden="true">+notes</span><span class="sr-only" id="${id}" aria-hidden="true">Has paired notes</span>` : "";
+    h += `<div class="tree-file ${active ? "active" : ""}" data-file="${esc(f.path)}" title="${esc(f.path)}" tabindex="-1" ${item(f.name, active)}${f.pair ? ` aria-describedby="${id}"` : ""}>${tbadge(f, true)}<span class="tree-name">${esc(f.name)}</span>${pair}</div>`;
   });
   return h;
 }
@@ -1037,16 +1057,69 @@ function revealActive() {
   const view = $("#navView"), act = view.querySelector(".active");
   if (act) { act.scrollIntoView({ block: "nearest" }); view.scrollLeft = 0; }
 }
+// Tree focus. One row, the roving row, has tabindex 0, so Tab passes the tree in one stop.
+// treeSpot is the path of the row that last had focus or was clicked. A pointer focus is not restored after a
+// rebuild, so a click leaves focus where it went before and Left and Right keep stepping files.
+let treeSpot = null, treeClicked = null, treePointerDown = false, treeFocusFromPointer = false;
+const treeRows = () => [...document.querySelectorAll('#navView [role="treeitem"]')];
+const rowPath = r => r.dataset.file !== undefined ? r.dataset.file : r.dataset.folder;
+function setRoving(row) { const old = $('#navView [role="treeitem"][tabindex="0"]'); if (old && old !== row) old.tabIndex = -1; row.tabIndex = 0; }
+// Focus a row without pulling a deep tree sideways, as revealActive does.
+function focusTreeRow(row) { const view = $("#navView"), x = view.scrollLeft; setRoving(row); row.focus({ preventScroll: true }); row.scrollIntoView({ block: "nearest" }); view.scrollLeft = x; }
+// After a rebuild: if a row had keyboard focus, the same path, or the nearest shown folder above it. After a
+// chevron click, the clicked folder. Otherwise the open row if shown, else the last focused or clicked row or the
+// nearest shown folder above it, else the first row.
+function syncTreeRoving(hadFocus) {
+  const rows = treeRows(), refocus = hadFocus && !treeFocusFromPointer, clicked = treeClicked; treeClicked = null;
+  if (!rows.length) { if (refocus) $("#filterInput").focus(); return; }
+  const byPath = new Map(rows.map(r => [rowPath(r), r]));
+  const near = p => { for (; p; p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "") if (byPath.has(p)) return byPath.get(p); return null; };
+  const open = rows.find(r => r.hasAttribute("aria-current"));
+  const row = (refocus && near(treeSpot)) || (clicked !== null && byPath.get(clicked)) || open || near(treeSpot) || rows[0];
+  row.tabIndex = 0;
+  if (refocus) focusTreeRow(row);
+}
+// Opening or closing a folder, the same way for a click and a key.
+function toggleFolder(path) { state.open.has(path) ? state.open.delete(path) : state.open.add(path); saveOpen(); renderSidebar(); }
+$("#navView").addEventListener("mousedown", e => { treePointerDown = true; if (e.target.closest('[role="treeitem"]')) treeFocusFromPointer = true; }, true);
+document.addEventListener("keydown", () => { treePointerDown = false; }, true);
+$("#navView").addEventListener("focusin", e => {
+  treeFocusFromPointer = treePointerDown; treePointerDown = false;
+  const r = e.target.closest('[role="treeitem"]'); if (r) { treeSpot = rowPath(r); setRoving(r); }
+});
+const TREE_KEYS = new Set(["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "Home", "End", "Enter", " "]);
+// The WAI-ARIA tree keys. Left and Right never reach the file stepping below, and there is no type-ahead,
+// so /, ? and [ still work from a row. Enter on a file or folder opens it and moves focus to the content;
+// Space opens a file and keeps focus on its row, and toggles a folder.
+$("#navView").addEventListener("keydown", e => {
+  if (!TREE_KEYS.has(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const row = e.target.closest('[role="treeitem"]');
+  if (!row) return;
+  treeFocusFromPointer = false;
+  const rows = treeRows(), i = rows.indexOf(row), folder = row.classList.contains("tree-folder"), open = folder && row.classList.contains("open");
+  const to = r => { if (r) focusTreeRow(r); };
+  const parent = () => { const g = row.parentElement.closest(".tree-children"); return g && g.previousElementSibling; };
+  if (e.key === "ArrowDown") to(rows[i + 1]);
+  else if (e.key === "ArrowUp") to(rows[i - 1]);
+  else if (e.key === "Home") to(rows[0]);
+  else if (e.key === "End") to(rows[rows.length - 1]);
+  else if (e.key === "ArrowRight") { if (folder && !open) toggleFolder(row.dataset.folder); else if (folder) to(row.nextElementSibling.querySelector('[role="treeitem"]')); }
+  else if (e.key === "ArrowLeft") { if (open && !state.filter) toggleFolder(row.dataset.folder); else to(parent()); } // a filter holds every folder open
+  else if (e.key === "Enter") { (folder ? row.querySelector(".tree-name") : row).click(); $("#mainBody").focus({ preventScroll: true }); }
+  else if (e.key === " ") { if (folder) toggleFolder(row.dataset.folder); else go(pageHref(row.dataset.file)); }
+  else return;
+  e.preventDefault(); e.stopPropagation();
+});
 function recentItem(f, action) {
-  return `<div class="recent-item" data-file="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")}</div></div>${action ? `<span class="act ${action}">${action}</span>` : ""}</div>`;
+  return `<a class="recent-item" href="${esc(pageHref(f.path))}" data-file="${esc(f.path)}">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")}</div></div>${action ? `<span class="act ${action}">${action}</span>` : ""}</a>`;
 }
 function renderSidebar() {
-  const files = visibleFiles();
+  const files = visibleFiles(); treeDescId = 0;
   $("#fileCount").textContent = state.filter || state.group !== "all" ? `${files.length} of ${FILES.length} files` : `${FILES.length} files`;
   $("#treeActions").style.display = state.view === "folders" ? "flex" : "none";
   let h = "";
   if (state.view === "folders") {
-    h = files.length ? renderTreeNode(buildTree(files), !!state.filter) : `<div class="empty-note">No files match.</div>`;
+    h = files.length ? `<div class="tree-root" role="tree" aria-label="File tree">${renderTreeNode(buildTree(files), !!state.filter)}</div>` : `<div class="empty-note">No files match.</div>`;
   } else if (state.view === "added" || state.view === "updated") {
     // Settings > New and Updated show: the latest 40 commits, or every commit in the last 7, 30 or 90 days.
     const want = state.view, since = PREFS.recentDays ? Date.now() - PREFS.recentDays * 86400e3 : 0; let shown = 0;
@@ -1069,7 +1142,9 @@ function renderSidebar() {
     const hist = load(KEYS.history, isStrList, []).filter(p => BY_PATH[p]);
     h = hist.length ? `<div class="group-head">Recently opened in this browser</div>` + hist.map(p => recentItem(BY_PATH[p])).join("") + `<div class="empty-note"><button class="tree-action" id="clearHistory">Clear history</button></div>` : `<div class="empty-note">Files you open appear here. The list stays in this browser.</div>`;
   }
-  $("#navView").innerHTML = h;
+  const view = $("#navView"), hadTreeFocus = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#navView [role="treeitem"]'));
+  view.innerHTML = h;
+  syncTreeRoving(hadTreeFocus);
   // Alternating rows count visible rows only (closed folders render no children), across all nesting levels.
   // Each commit or author group restarts the count, so every group opens on the same shade.
   if (PREFS.zebra) {
@@ -1170,12 +1245,12 @@ function renderHeader() {
       <div class="info-wrap"><button class="info-icon" id="infoBtn" title="File info" aria-label="File info" aria-haspopup="dialog" aria-controls="infoPopover" aria-expanded="false">i</button></div>
       <div class="row2-right">${right}</div>`;
     if (many) {
-      $("#prevBtn").onclick = () => prev && go("#/p/" + prev.path);
-      $("#nextBtn").onclick = () => next && go("#/p/" + next.path);
+      $("#prevBtn").onclick = () => prev && go(pageHref(prev.path));
+      $("#nextBtn").onclick = () => next && go(pageHref(next.path));
     }
     $("#infoBtn").onclick = e => { e.stopPropagation(); showInfo(f, e.currentTarget); };
     fillRefs(f);
-    row2.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go("#/p/" + b.dataset.go));
+    row2.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(pageHref(b.dataset.go)));
     const nm = $("#notesMode"); if (nm) nm.querySelectorAll("button").forEach(b => b.onclick = () => { state.notesMode = b.dataset.mode; save(KEYS.notesMode, state.notesMode); renderRoute(true); });
     const tt = $("#tocToggle"); if (tt) tt.onclick = () => { state.tocOn = !state.tocOn; const toc = $(".toc"); if (toc) toc.classList.toggle("hidden", !state.tocOn); tt.textContent = state.tocOn ? "Hide outline" : "Show outline"; };
   } else if (r.kind === "f") {
@@ -1228,7 +1303,7 @@ function fillRefs(f) {
 }
 function showRefs(entry, anchor) {
   // Each entry opens the referring file at the section that holds the link.
-  const to = (src, h) => "#/p/" + src + (h && slugify(h) ? "#h-" + slugify(h) : "");
+  const to = (src, h) => pageHref(src, h && slugify(h) ? "h-" + slugify(h) : "");
   const rows = entry.rows.map(({ src, mentions }) => {
     const s = BY_PATH[src];
     return `<div class="ref-item"><a class="ref-file" href="${esc(to(src, mentions[0].h))}">${tbadge(s)}<b>${esc(s.name)}</b><span class="ref-dir">${esc(s.dir || "/")}</span></a>`
@@ -1256,11 +1331,11 @@ function renderHome() {
   const tops = {}; FILES.forEach(f => { const t = f.path.includes("/") ? f.path.split("/")[0] : null; if (t) tops[t] = (tops[t] || 0) + 1; });
   const cards = Object.keys(tops).sort().map(t => {
     const latest = FILES.filter(f => f.path.startsWith(t + "/")).sort((a, b) => b.last.date.localeCompare(a.last.date))[0];
-    return `<div class="folder-card" data-folder="${esc(t)}" tabindex="0" role="link"><b>${FOLDER_SVG}${esc(t)}</b><span>${tops[t]} files · updated ${ago(latest.last.date)}</span></div>`;
+    return `<a class="folder-card" href="${esc(folderHref(t))}" data-folder="${esc(t)}"><b>${FOLDER_SVG}${esc(t)}</b><span>${tops[t]} files · updated ${ago(latest.last.date)}</span></a>`;
   }).join("");
   const added = FILES.slice().sort((a, b) => b.added.date.localeCompare(a.added.date)).slice(0, 8);
   const updated = FILES.filter(f => f.last !== f.added).sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 8);
-  const col = (title, list, key) => `<div class="home-col"><h3>${title}</h3>${list.length ? list.map(f => `<div class="home-file" data-file="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")} · ${esc(f[key].author)}</div></div><span class="when">${ago(f[key].date)}</span></div>`).join("") : `<div class="empty-note">None yet</div>`}</div>`;
+  const col = (title, list, key) => `<div class="home-col"><h3>${title}</h3>${list.length ? list.map(f => `<a class="home-file" href="${esc(pageHref(f.path))}" data-file="${esc(f.path)}">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")} · ${esc(f[key].author)}</div></div><span class="when">${ago(f[key].date)}</span></a>`).join("") : `<div class="empty-note">None yet</div>`}</div>`;
   return `<div class="page">
     <h1 class="home-title">${esc(CONFIG.title || "Home")}</h1>
     <div class="home-lede">${esc(CONFIG.description || "")}</div>
@@ -1280,10 +1355,10 @@ function renderFolder(path) {
   h += `<table class="files"><thead><tr><th>Name</th><th class="hide-sm">Last change</th><th class="num">Size</th><th class="num">Updated</th></tr></thead><tbody>`;
   subdirs.forEach(d => {
     const p = path + "/" + d, all = FILES.filter(f => f.path.startsWith(p + "/")), latest = all.sort((a, b) => b.last.date.localeCompare(a.last.date))[0];
-    h += `<tr class="row" data-folder="${esc(p)}" tabindex="0"><td><div class="namecell">${FOLDER_SVG}<b>${esc(d)}</b></div></td><td class="muted hide-sm">${esc(latest.last.msg)}</td><td class="num muted">${all.length} files</td><td class="num muted">${ago(latest.last.date)}</td></tr>`;
+    h += `<tr class="row" data-folder="${esc(p)}"><td><div class="namecell">${FOLDER_SVG}<a href="${esc(folderHref(p))}"><b>${esc(d)}</b></a></div></td><td class="muted hide-sm">${esc(latest.last.msg)}</td><td class="num muted">${all.length} files</td><td class="num muted">${ago(latest.last.date)}</td></tr>`;
   });
   inDir.sort(fileCmp).forEach(f => {
-    h += `<tr class="row" data-file="${esc(f.path)}" tabindex="0"><td><div class="namecell">${tbadge(f)}${esc(f.name)}</div></td><td class="muted hide-sm">${esc(f.last.msg)}</td><td class="num muted">${fmtBytes(f.bytes)}</td><td class="num muted">${ago(f.last.date)}</td></tr>`;
+    h += `<tr class="row" data-file="${esc(f.path)}"><td><div class="namecell">${tbadge(f)}<a href="${esc(pageHref(f.path))}">${esc(f.name)}</a></div></td><td class="muted hide-sm">${esc(f.last.msg)}</td><td class="num muted">${fmtBytes(f.bytes)}</td><td class="num muted">${ago(f.last.date)}</td></tr>`;
   });
   if (!subdirs.length && !inDir.length) h += `<tr><td colspan="4" class="muted">No published files in this folder.</td></tr>`;
   return h + `</tbody></table></div>`;
@@ -1341,7 +1416,7 @@ async function renderFile(f, body, token) {
   if (f.ext === "md" || f.ext === "markdown") {
     const r = await renderMd(src, f.dir);
     if (token !== routeToken) return;
-    const toc = r.toc.length > 1 ? `<nav class="toc ${state.tocOn ? "" : "hidden"}" aria-label="On this page"><div class="toc-head" aria-hidden="true">On this page</div>${r.toc.map(t => `<a class="l${t.lv}" href="#" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</nav>` : "";
+    const toc = r.toc.length > 1 ? `<nav class="toc ${state.tocOn ? "" : "hidden"}" aria-label="On this page"><div class="toc-head" aria-hidden="true">On this page</div>${r.toc.map(t => `<a class="l${t.lv}" href="${esc(pageHref(f.path))}#${t.id}" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</nav>` : "";
     body.innerHTML = `<div class="doc-page ${docThemeClass()}"><div class="doc-wrap"><article class="md-body">${docMeta(f)}</article>${toc}</div><div class="md-footer" data-full="1"></div></div>`;
     body.querySelector("article").append(...r.node.childNodes);
     renderFooters();
@@ -1349,7 +1424,7 @@ async function renderFile(f, body, token) {
     return;
   }
   if (f.ext === "csv" || f.ext === "tsv") {
-    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount"></span><span>Click a column to sort</span></div><div style="overflow:auto"><table class="grid" id="csvTable"></table></div></div>`;
+    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount"></span><span>Choose a column heading to sort</span></div><div style="overflow:auto"><table class="grid" id="csvTable"></table></div></div>`;
     wireCsv(src, f.ext === "tsv" ? "\t" : ",");
     return;
   }
@@ -1538,6 +1613,7 @@ const settingRow = (label, control, opts = {}) => {
 };
 const settingToggle = (k, label, hint) => `<div class="settings-toggle-row"><span class="settings-toggle-name" id="lbl-${k}">${label}</span><button class="settings-toggle ${PREFS[k] ? "on" : ""}" data-toggle="${k}" role="switch" aria-checked="${PREFS[k]}" aria-labelledby="lbl-${k}"></button></div>${hint ? `<div class="settings-hint">${hint}</div>` : ""}`;
 const settingSub = rows => `<div class="settings-sub">${rows}</div>`;
+const SINGLE_KEYS_HINT = "<kbd>/</kbd> finds files, <kbd>?</kbd> lists the files in this folder, <kbd>[</kbd> hides or shows the panel and <kbd>t</kbd> moves to the file tree. Ctrl+K and Cmd+K find files either way.";
 
 function renderSettings() {
   settingRowSeq = 0;
@@ -1545,6 +1621,7 @@ function renderSettings() {
     <div class="settings-modal-section">Appearance</div>
     ${settingRow("Theme", settingSeg("theme", [["light", "Light"], ["dark", "Dark"], ["system", "System"]]), { hint: "System follows your computer. The button beside the build stamp switches between light and dark." })}
     ${settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size below." })}
+    ${settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT)}
     <div class="settings-modal-section">Tree</div>
     ${settingRow("Tree text", settingSeg("treeScale", SIZE_CHOICES), { value: settingPct(PREFS.treeScale), hint: "The folder tree and the New, Updated, Authors and History lists." })}
     ${settingRow("Folder indentation", settingSeg("indent", [["compact", "Compact"], ["default", "Default"], ["custom", "Custom"]]) + (PREFS.indent === "custom" ? `<div class="custom-indent-row"><label class="custom-indent-label" for="customIndentInput">Indentation</label><div class="custom-indent-input-wrap"><input type="number" id="customIndentInput" min="0.5" max="4.0" step="0.05" value="${PREFS.indentCustom}" /><span class="custom-indent-unit">rem</span></div></div>` : ""))}
@@ -1646,52 +1723,85 @@ function renderSearchPage(q) {
     <div class="facets"><span class="facet-label">Type</span>${groups.map(g => facet(g, state.searchGroup, g === "all" ? "All" : GROUP_LABEL[g], "data-sg")).join("")}</div>
     <div class="facets"><span class="facet-label">Folder</span>${folders.map(g => facet(g, state.searchFolder, g === "all" ? "Anywhere" : g, "data-sf")).join("")}</div>
     <div class="result-count" role="status">${q ? `${res.length} file${res.length === 1 ? "" : "s"} match <b>${esc(q)}</b>` : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags. Searching inside files comes later."}</div>
-    ${res.slice(0, 200).map(r => `<div class="result" data-file="${esc(r.f.path)}" tabindex="0" role="link">
+    ${res.slice(0, 200).map(r => `<a class="result" href="${esc(pageHref(r.f.path))}" data-file="${esc(r.f.path)}">
       <div class="result-title">${tbadge(r.f)}${esc(r.f.name)}</div>
       <div class="result-path">${esc(r.f.path)}</div>
       ${r.snip ? `<div class="result-snip">${r.snip}</div>` : ""}
       <div class="result-meta">updated ${ago(r.f.last.date)} by ${esc(r.f.last.author)}</div>
-    </div>`).join("")}
+    </a>`).join("")}
   </div>`;
 }
 
 /* ───────────── Palette ───────────── */
-let palSel = 0, palRes = [];
+// palOpener: what had focus before the palette opened. Esc and a backdrop click give focus back to it.
+let palSel = 0, palRes = [], palOpener = null;
+// Find is modal: opening it closes Settings, a popover, a menu, the floating panel and the drawer first, so Esc
+// later closes only Find. Focus returns to whatever those hand it to, such as the gear. The rest of the page is inert.
+let palInert = [];
 function openPalette(q) {
-  $("#paletteBackdrop").classList.add("show");
+  const bd = $("#paletteBackdrop");
+  if (!bd.classList.contains("show")) {
+    if ($("#settingsBackdrop").classList.contains("open")) closeSettings(true);
+    if ($("#infoPopover").classList.contains("show")) closePopover(true);
+    if ($("#menu").classList.contains("show")) closeMenu(true);
+    if ($("#navPanel").classList.contains("floating")) setFloating(false);
+    closeDrawer(true);
+    palOpener = document.activeElement;
+    palInert = [...document.body.children].filter(el => el !== bd && !el.inert && !el.matches("script, #srStatus, #toast"));
+    palInert.forEach(el => { el.inert = true; });
+  }
+  bd.classList.add("show");
   const inp = $("#paletteInput"); inp.value = q || ""; palSel = 0; drawPalette(); inp.focus();
 }
-function closePalette() { $("#paletteBackdrop").classList.remove("show"); }
+function closePalette(restore) {
+  const bd = $("#paletteBackdrop"); if (!bd.classList.contains("show")) return;
+  bd.classList.remove("show");
+  palInert.forEach(el => { el.inert = false; }); palInert = [];
+  const back = palOpener; palOpener = null;
+  if (restore === "content") $("#mainBody").focus({ preventScroll: true });
+  else if (restore) { if (back && back !== document.body && back.isConnected) back.focus(); else $("#paletteInput").blur(); }
+}
+// A result opens its file and, as Enter on a tree row does, moves focus to the content.
+const pickPalette = i => { closePalette("content"); go(pageHref(palRes[i].f.path)); };
 function drawPalette() {
   const q = $("#paletteInput").value.trim();
   palRes = q ? searchFiles(q, "all", "all").slice(0, 10) : FILES.slice().sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 6).map(f => ({ f }));
   palSel = Math.min(palSel, Math.max(0, palRes.length - 1));
-  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note">No matches.</div>`);
+  $("#paletteList").setAttribute("aria-label", !palRes.length ? "No matching files" : q ? "Matching files" : "Recently updated");
+  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head" role="presentation" aria-hidden="true">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" id="palOpt${i}" role="option" aria-selected="${i === palSel}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note" role="presentation" aria-hidden="true">No matches.</div>`);
   $("#paletteAll").innerHTML = q ? `<a href="#/search?q=${encodeURIComponent(q)}" id="palAllLink">See all results</a>` : "";
-  const al = $("#palAllLink"); if (al) al.onclick = closePalette;
-  $("#paletteList").querySelectorAll(".palette-item").forEach(el => el.onclick = () => { closePalette(); go("#/p/" + palRes[+el.dataset.i].f.path); });
+  const al = $("#palAllLink"); if (al) al.onclick = () => closePalette(); // the search page takes focus
+  $("#paletteList").querySelectorAll(".palette-item").forEach(el => el.onclick = () => pickPalette(+el.dataset.i));
   const sel = $("#paletteList .sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
+  const inp = $("#paletteInput"); if (sel) inp.setAttribute("aria-activedescendant", sel.id); else inp.removeAttribute("aria-activedescendant");
 }
 
 /* ───────────── Routing ───────────── */
 let routeToken = 0;
+// Split the raw hash first, then decode each part once: an encoded # or % in a name stays part of the name.
+// A hand-typed route that names a file literally, such as #/p/docs/50%25.txt written as 50%.txt, still opens it.
+const decodePart = t => { try { return decodeURIComponent(t); } catch (e) { return t; } };
 function parseRoute() {
-  let h = location.hash || "#/";
-  try { h = decodeURIComponent(h); } catch (e) { /* keep the raw hash */ }
+  const h = location.hash || "#/";
   if (h.startsWith("#/p/")) {
-    const rest = h.slice(4), at = rest.indexOf("#");
-    let path = at < 0 ? rest : rest.slice(0, at);
-    const anchor = at < 0 ? null : rest.slice(at + 1);
-    if (!BY_PATH[path] && RENAMES[path]) path = RENAMES[path];
-    if (BY_PATH[path]) return { kind: "p", path, anchor };
-    return { kind: "missing", path };
+    const rest = h.slice(4), at = rest.indexOf("#"), raw = at < 0 ? rest : rest.slice(0, at);
+    const anchor = at < 0 ? null : decodePart(rest.slice(at + 1));
+    const known = p => BY_PATH[p] ? p : RENAMES[p] && BY_PATH[RENAMES[p]] ? RENAMES[p] : null;
+    const path = known(decodePart(raw)) || known(raw);
+    if (path) return { kind: "p", path, anchor };
+    return { kind: "missing", path: decodePart(raw) };
   }
-  if (h.startsWith("#/f/")) return { kind: "f", path: h.slice(4).replace(/\/$/, "") };
-  if (h.startsWith("#/search")) return { kind: "search", q: (h.split("?q=")[1] || "") };
+  if (h.startsWith("#/f/")) { const raw = h.slice(4).replace(/\/$/, ""), dec = decodePart(raw); return { kind: "f", path: DIRS.has(dec) || !DIRS.has(raw) ? dec : raw }; }
+  if (h.startsWith("#/search")) { const at = h.indexOf("?q="); return { kind: "search", q: at < 0 ? "" : decodePart(h.slice(at + 3)) }; }
   return { kind: "home" };
 }
 function go(h) { if (location.hash === h) renderRoute(true); else location.hash = h; }
-function scrollToAnchor(id) { const t = id && document.getElementById(id); if (t) t.scrollIntoView({ block: "start" }); }
+// focus: an outline link or in-document anchor was activated, so focus moves to the heading too. The route stays.
+function scrollToAnchor(id, focus) {
+  const t = id && document.getElementById(id); if (!t) return;
+  t.scrollIntoView({ block: "start" });
+  if (focus) { if (!t.hasAttribute("tabindex")) t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); }
+}
 // Where focus goes after a route change. The header row is rebuilt, so a focused control in it, such as Next,
 // is found again by id; Next that is now disabled hands focus to Previous or the counter. A choice in a menu
 // or the popover ends there, so focus moves to the content.
@@ -1713,7 +1823,7 @@ async function renderRoute(force) {
   closeMenu();
   if (prev && routeKey(prev) !== routeKey(r)) announce("Opened " + routeName(r));
   // Only the anchor changed: scroll, do not re-render.
-  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && r.anchor !== prev.anchor) { state.route = r; scrollToAnchor(r.anchor); return; }
+  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && r.anchor !== prev.anchor) { state.route = r; scrollToAnchor(r.anchor, true); return; }
   state.route = r;
   const token = ++routeToken;
   body.onscroll = null;
@@ -1729,7 +1839,7 @@ async function renderRoute(force) {
     return;
   }
   renderHeader(); renderSidebar(); placeFocusAfterRoute(was);
-  if (PREFS.reveal) revealActive();
+  if (PREFS.reveal && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#navView [role="treeitem"]'))) revealActive();
   body.scrollTop = 0;
   if (r.kind === "p") {
     const f = BY_PATH[r.path];
@@ -1757,7 +1867,11 @@ async function renderRoute(force) {
 
 /* ───────────── Events ───────────── */
 function syncTypeFilter() { document.querySelectorAll(".type-filter-btn").forEach(b => { b.classList.toggle("active", b.dataset.g === state.group); b.setAttribute("aria-pressed", b.dataset.g === state.group); }); }
-function syncNavTabs() { document.querySelectorAll(".nav-tab").forEach(t => { t.classList.toggle("active", t.dataset.view === state.view); t.setAttribute("aria-pressed", t.dataset.view === state.view); }); }
+// The sidebar tabs: the selected tab is the one Tab stop and names the panel.
+function syncNavTabs() {
+  document.querySelectorAll(".nav-tab").forEach(t => { const on = t.dataset.view === state.view; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; if (on) $("#navView").setAttribute("aria-labelledby", t.id); });
+}
+function selectNavTab(t) { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); }
 // A panel that is out of sight must not take focus: collapsed and not floating on a wide window, or a closed
 // drawer on a narrow one. If focus was inside, it moves to the control that brings the panel back.
 function syncPanelInert(returnTo) {
@@ -1769,7 +1883,8 @@ function syncPanelInert(returnTo) {
 }
 // The drawer remembers what opened it, so Esc can hand focus back.
 let panelOpener = null;
-function focusPanel() { const t = $("#navView .active[tabindex]") || $("#navView [tabindex='0']") || $("#filterInput"); if (t) t.focus(); }
+// The roving tree row, else the first link in a list, else the filter box. Skip to the file tree and the drawer use it.
+function focusPanel() { const t = $('#navView [role="treeitem"][tabindex="0"]') || $("#navView a[href], #navView button") || $("#filterInput"); if (!t) return; if (t.matches('[role="treeitem"]')) focusTreeRow(t); else t.focus(); }
 function closeDrawer(refocus) {
   const p = $("#navPanel");
   if (window.innerWidth > 860 || !p.classList.contains("mobile-open")) return false;
@@ -1820,7 +1935,7 @@ document.addEventListener("click", e => {
 }, true);
 document.addEventListener("click", e => {
   const anchor = e.target.closest("[data-anchor]");
-  if (anchor) { e.preventDefault(); scrollToAnchor(anchor.dataset.anchor); return; }
+  if (anchor) { if ((e.ctrlKey || e.metaKey || e.shiftKey || e.button) && anchor.getAttribute("href").startsWith("#/")) return; e.preventDefault(); scrollToAnchor(anchor.dataset.anchor, true); return; }
   const crumb = e.target.closest(".crumb");
   if (crumb) { openMenu(crumb, folderMenu(crumb.dataset.crumb)); return; }
   const counter = e.target.closest("#fileCounter");
@@ -1829,16 +1944,24 @@ document.addEventListener("click", e => {
   const file = e.target.closest("[data-file]"), folder = e.target.closest("[data-folder]");
   if (!e.target.closest(".info-wrap") && !e.target.closest("#infoPopover")) closePopover();
   // Picking from the panel closes the mobile drawer and the floating Browse panel.
-  const closePanel = el => { if (!el.closest("#navView")) return; setFloating(false); closeDrawer(false); };
-  if (file && !e.target.closest("a")) { go("#/p/" + file.dataset.file); closePanel(file); return; }
+  const fromPanel = !!e.target.closest("#navView"); // read now: a same-page go() rebuilds the panel and detaches the row
+  const closePanel = () => { if (!fromPanel) return; setFloating(false); closeDrawer(false); };
+  const row = e.target.closest('#navView [role="treeitem"]'); if (row) treeSpot = rowPath(row); // a clicked row becomes the roving row
+  const link = (file || folder) && e.target.closest('a[href^="#/"]');
+  if (link) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the browser's job
+    // Enter on a link, a click with no pointer, ends the browsing there, so focus moves to the content, as for a tree row.
+    e.preventDefault(); go(link.getAttribute("href")); closePanel(); if (e.detail === 0) $("#mainBody").focus({ preventScroll: true }); return;
+  }
+  if (file && !e.target.closest("a")) { go(pageHref(file.dataset.file)); closePanel(); return; }
   if (folder) {
     const p = folder.dataset.folder;
-    if (folder.classList.contains("tree-folder") && !e.target.closest(".tree-name")) { state.open.has(p) ? state.open.delete(p) : state.open.add(p); saveOpen(); renderSidebar(); return; }
-    go("#/f/" + p);
-    closePanel(folder);
+    if (folder.classList.contains("tree-folder") && !e.target.closest(".tree-name")) { treeClicked = p; toggleFolder(p); return; }
+    go(folderHref(p));
+    closePanel();
   }
 });
-// Menu keys: arrows move, Enter opens (the row handler below), Escape or Tab closes.
+// Menu keys: arrows move, Enter or Space opens, Escape or Tab closes.
 $("#menu").addEventListener("keydown", e => {
   const items = [...$("#menu").querySelectorAll(".menu-item")], i = items.indexOf(document.activeElement);
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -1848,20 +1971,21 @@ $("#menu").addEventListener("keydown", e => {
   } else if (e.key === "Home" || e.key === "End") { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
   else if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
   else if (e.key === "Enter" && document.activeElement.tagName === "A") { e.preventDefault(); document.activeElement.click(); }
+  else if ((e.key === "Enter" || e.key === " ") && document.activeElement.matches(".menu-item")) { e.preventDefault(); document.activeElement.click(); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
 });
 window.addEventListener("resize", () => { closeMenu(); syncPanelInert(); });
 window.addEventListener("blur", () => closeMenu()); // a click inside an HTML page's frame never reaches this document
 $("#mainBody").addEventListener("scroll", () => closeMenu(), { passive: true });
-// Rows that act as links or buttons open with Enter or Space too.
-document.addEventListener("keydown", e => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-file][tabindex], [data-folder][tabindex]")) {
-    e.preventDefault();
-    if (e.target.classList.contains("tree-folder")) { const p = e.target.dataset.folder; state.open.has(p) ? state.open.delete(p) : state.open.add(p); saveOpen(); renderSidebar(); const again = document.querySelector(`.tree-folder[data-folder="${CSS.escape(p)}"]`); if (again) again.focus(); }
-    else e.target.click();
-  }
+document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => selectNavTab(t));
+// Left and Right wrap, Home and End go to the ends, and a moved-to tab is selected at once. Left and Right never step files from here.
+document.querySelector(".nav-tabs").addEventListener("keydown", e => {
+  const tabs = [...document.querySelectorAll(".nav-tab")], i = tabs.indexOf(document.activeElement);
+  if (i < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const n = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+  if (n === undefined) return;
+  e.preventDefault(); e.stopPropagation(); tabs[n].focus(); selectNavTab(tabs[n]);
 });
-document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); });
 document.querySelectorAll(".type-filter-btn").forEach(b => b.onclick = () => { state.group = b.dataset.g; syncTypeFilter(); renderSidebar(); });
 $("#filterInput").oninput = e => { state.filter = e.target.value; renderSidebar(); };
 $("#expandAll").onclick = () => { DIRS.forEach(d => state.open.add(d)); saveOpen(); renderSidebar(); };
@@ -1871,12 +1995,20 @@ $("#navDockBtn").onclick = toggleNav;
 $("#navFloatClose").onclick = () => setFloating(false);
 // Skip links: buttons, not #anchors, because any unknown hash routes to home.
 $("#skipContent").onclick = () => $("#mainBody").focus();
-$("#skipTree").onclick = () => {
+// Show the panel if it is hidden (the phone drawer, or a collapsed panel as the Browse panel) and focus into it.
+function showPanelAndFocus(opener) {
   const p = $("#navPanel");
-  if (window.innerWidth <= 860) { if (!p.classList.contains("mobile-open")) { panelOpener = $("#skipTree"); p.classList.add("mobile-open"); } }
+  if (window.innerWidth <= 860) { if (!p.classList.contains("mobile-open")) { panelOpener = opener; p.classList.add("mobile-open"); } }
   else if (p.classList.contains("collapsed")) setFloating(true);
   syncPanelInert(); focusPanel();
-};
+}
+$("#skipTree").onclick = () => showPanelAndFocus($("#skipTree"));
+// The t key: the Folders tab, then the tree's Tab stop.
+function focusTree() {
+  const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  if (state.view !== "folders") selectNavTab($('.nav-tab[data-view="folders"]'));
+  showPanelAndFocus(opener);
+}
 $("#homeBtn").onclick = () => go("#/");
 $("#siteTitle").onclick = () => go("#/");
 $("#searchTrigger").onclick = () => openPalette();
@@ -1885,27 +2017,47 @@ $("#shareBtn").onclick = () => { const u = location.href; (navigator.clipboard ?
 $("#themeToggle").onclick = () => { PREFS.theme = isDarkUi() ? "light" : "dark"; savePref("theme"); applyTheme(); refreshSettings(); };
 // System theme: the CSS follows the OS by itself; the doc footer's theme buttons need redrawing.
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (PREFS.theme === "system") { applyDocTheme(); renderFooters(); $("#themeToggle").setAttribute("aria-pressed", isDarkUi()); } });
-$("#paletteBackdrop").onclick = e => { if (e.target.id === "paletteBackdrop") closePalette(); };
+$("#paletteBackdrop").onclick = e => { if (e.target.id === "paletteBackdrop") closePalette(true); };
+// Tab stays inside the palette: the input and, when shown, See all results.
+$("#paletteBackdrop").addEventListener("keydown", e => {
+  if (e.key !== "Tab") return;
+  const stops = [$("#paletteInput"), $("#palAllLink")].filter(Boolean), i = stops.indexOf(document.activeElement);
+  e.preventDefault(); stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+});
 $("#paletteInput").oninput = () => { palSel = 0; drawPalette(); };
+const composing = e => e.isComposing || e.keyCode === 229;
 $("#paletteInput").onkeydown = e => {
+  if (composing(e)) return;
   if (e.key === "ArrowDown") { palSel = Math.min(palSel + 1, palRes.length - 1); drawPalette(); e.preventDefault(); }
   else if (e.key === "ArrowUp") { palSel = Math.max(palSel - 1, 0); drawPalette(); e.preventDefault(); }
-  else if (e.key === "Enter" && palRes[palSel]) { closePalette(); go("#/p/" + palRes[palSel].f.path); }
-  else if (e.key === "Escape") closePalette();
+  else if (e.key === "Enter" && palRes[palSel]) { e.preventDefault(); pickPalette(palSel); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePalette(true); }
 };
+const SINGLE_KEYS = new Set(["/", "?", "[", "t"]);
+const CONTROL = 'a[href], button, input, select, textarea, summary, iframe, embed, object, audio, video, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="switch"], [role="tab"], [role="option"], [role="checkbox"], [role="menuitem"], [role="treeitem"]';
+const stepsFiles = a => !a || a === document.body || a === document.documentElement || (!!(a.closest && a.closest("#mainBody")) && !a.closest(CONTROL));
 document.addEventListener("keydown", e => {
+  if (composing(e)) return;
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
+  // While Find is open, no shortcut reaches the page behind it. Esc from See all results closes it and returns focus too.
+  if ($("#paletteBackdrop").classList.contains("show")) { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closePalette(true); } return; }
   if (e.key === "Escape" && $("#menu").classList.contains("show")) { closeMenu(true); return; }
   if (e.key === "Escape" && $("#infoPopover").classList.contains("show")) { closePopover(true); return; }
   // Esc closes the phone drawer or the floating Browse panel, even from the filter box, and returns focus to its opener.
   if (e.key === "Escape" && !e.target.closest("#paletteBackdrop") && (closeDrawer(true) || ($("#navPanel").contains(e.target) && $("#navPanel").classList.contains("floating") && (setFloating(false), true)))) return;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "/") { e.preventDefault(); openPalette(); }
-  else if (e.key === "?") { const c = $("#fileCounter"); if (c) { e.preventDefault(); c.click(); } }
-  else if (e.key === "[") toggleNav();
+  // Single-key shortcuts, unless Settings turns them off. A reserved key does nothing when they are off.
+  if (SINGLE_KEYS.has(e.key)) {
+    if (!PREFS.singleKeys) return;
+    if (e.key === "/") { e.preventDefault(); openPalette(); }
+    else if (e.key === "?") { const c = $("#fileCounter"); if (c) { e.preventDefault(); c.click(); } }
+    else if (e.key === "[") toggleNav();
+    else { e.preventDefault(); focusTree(); }
+  }
   else if (e.key === "Escape") { closePalette(); if (!$("#settingsBackdrop").classList.contains("open")) setFloating(false); }
-  else if (state.route && state.route.kind === "p" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const b = $(e.key === "ArrowRight" ? "#nextBtn" : "#prevBtn"); if (b && !b.disabled) b.click(); }
+  // Left and Right step files only from the page itself or the content, never from the tree, a tab, a menu, a dialog or a field.
+  else if (state.route && state.route.kind === "p" && (e.key === "ArrowRight" || e.key === "ArrowLeft") && stepsFiles(document.activeElement)) { const b = $(e.key === "ArrowRight" ? "#nextBtn" : "#prevBtn"); if (b && !b.disabled) b.click(); }
 });
 window.addEventListener("hashchange", () => renderRoute());
 // Icons are decoration: their buttons and links carry the names. An SVG inside a rendered document is the author's, so it is left alone.

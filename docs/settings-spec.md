@@ -24,6 +24,7 @@ Defaults are in bold. Every key uses the `rp.` prefix.
 |---|---|---|---|---|
 | Appearance | Theme | 3 options | Light, Dark, **System** | `rp.theme` |
 | Appearance | Interface text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.ui.scale` |
+| Appearance | Single-key shortcuts | Toggle | **On**, Off | `rp.keys.single` |
 | Tree | Tree text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.tree.scale` |
 | Tree | Folder indentation | 3 options | Compact, **Default**, Custom | `rp.tree.indent` |
 | Tree | Custom indentation | Number, shown for Custom | 0.5 to 4.0 rem, **1.25** | `rp.tree.indentCustom` |
@@ -97,6 +98,10 @@ One multiplier, `--ui-scale`, applies to the fixed font sizes of the interface. 
 - **Not changed:** icon buttons, header row heights and other pixel-sized controls keep their size.
 
 Do not change the root font size to do this. Document styles use `rem` as well, so that would scale the content too.
+
+### Single-key shortcuts
+
+WCAG 2.1.4 (Character Key Shortcuts) asks for a way to turn off shortcuts that use a single printable key. The switch covers `/`, `?`, `[` and `t`. It is on by default. When it is off, those keys do nothing at all, and Ctrl+K and Cmd+K still open Find. Reset turns it back on. The hint under the switch lists the keys, from the same list the code uses. [The decision record](internal/decisions/0001-single-key-shortcuts.md) gives the reasons.
 
 ## Tree
 
@@ -232,9 +237,26 @@ These preferences are not in the Settings popover. Reset does not touch them.
 
 These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real keys to test them, and `tests/browser_checks.js` tests the names and states.
 
+- **Find.** The palette is a modal dialog. Its input is a `combobox` that controls a `listbox`, each result is an `option`, and `aria-activedescendant` points at the highlighted one. Tab and Shift+Tab stay inside, between the input and See all results. Esc and a click on the backdrop close it and return focus to the control that had it before. Picking a result opens the file and moves focus to the content. Opening Find first closes Settings, a popover, a menu, the Browse panel and the phone drawer, and focus returns to whatever they hand it to, such as the gear. While Find is open, the page behind it is `inert` and no shortcut reaches it, so Esc closes only Find. Keys that are part of an IME composition never pick a result or fire a shortcut.
+- **Left and Right.** On a file page, Left and Right step to the previous and next file only while focus is on the page itself, on the content box, or on plain content in it, such as a focused heading. They do nothing from the tree, a tab, a menu, the settings dialog, the palette, a popover, a header or panel button, or a form field. Inside the content they do nothing from a link, a button, a field, a `summary`, a frame, an embed or editable text.
+- **The `t` key.** `t` switches to the Folders tab, opens a hidden panel the way Skip to the file tree does, and focuses the tree's Tab stop.
 - **Skip links.** "Skip to content" and "Skip to the file tree" are the first two Tab stops. They are buttons, not `#` links, because any unknown hash routes to home. Skip to the file tree opens a collapsed panel as the floating Browse panel, or opens the phone drawer.
 - **A hidden panel takes no focus.** A collapsed panel that is not floating, and a closed phone drawer, are `inert`. If focus was inside when the panel closed, it moves to the control that brings the panel back.
-- **The drawer and Browse panel.** Opening the drawer moves focus to the open file's row, or else the first row, or else the filter box. Esc closes the drawer or the Browse panel, even from the filter box, and returns focus to the control that opened it.
+- **The drawer and Browse panel.** Opening the drawer moves focus to the tree's Tab stop, or else the first row of a list, or else the filter box. Esc closes the drawer or the Browse panel, even from the filter box, and returns focus to the control that opened it.
+- **Sidebar tabs.** The five tabs are a `tablist`, and each tab is a `tab` with `aria-selected`. The selected tab is the one Tab stop. Left and Right move to the next and previous tab and wrap. Home and End move to the first and last tab. A tab is selected as soon as it gets focus. The list below the tabs is a `tabpanel` named by the selected tab. Left and Right never step files from a tab.
+- **List links.** Rows in New, Updated, Authors and History, home and search results, home folder cards and the folder-page name cell are real links. Each `href` is the route, such as `#/p/handbook/README.md`. A plain click or Enter opens the page in place and closes the drawer or Browse panel. A click with Ctrl, Cmd, Shift or Alt, or a middle-click, is left to the browser, so it opens a new tab or window. Space does not follow a link. A folder-page table row is not a Tab stop, but a click anywhere on it still opens it. Enter on a link moves focus to the content, in the docked panel, the drawer and the page alike.
+- **CSV sorting.** Each column heading holds a button. Enter, Space or a click sorts by that column, and a second press reverses it. The sorted heading carries `aria-sort`. Focus stays on the same column's button after the table redraws.
+- **Anchors.** An outline link or an in-document anchor scrolls to its heading and moves focus there, without changing the route. Outline links have the section's route as their `href`, so a new tab opens the same section. An in-document anchor keeps `href="#"`, so a click with a modifier still scrolls in place. A link to the same file with a section, such as `guide.md#setup` inside `guide.md`, changes only the route's section, and focus moves to the heading too.
+- **Routes.** Every route is built from the file or folder path with each segment percent-encoded, so `#`, `%`, `?`, spaces and Unicode survive. The viewer splits the route before it decodes each part once. A hand-typed route that names a file literally, such as one with `%20` in its real name, still opens that file.
+- **The file tree.** In the Folders tab, the tab panel holds a `tree` named "File tree". Each row is a `treeitem` with `aria-level`, `aria-setsize` and `aria-posinset`. Each children box is a `group` beside its folder row, so the markup order and the geometry do not change. The folder row owns its group through `aria-owns`, so a screen reader finds the group's rows under the folder. Folders carry `aria-expanded`. The open file or folder carries `aria-current="page"`. A row's name is its file or folder name, from `aria-label`. Type badges, the paired-notes mark, counts and the chevron are hidden from screen readers. A folder's count is its description, such as "4 files".
+- **One Tab stop in the tree.** Exactly one row has `tabindex="0"`. After a chevron click, it is the clicked folder. Otherwise it is the open file's or folder's row when that row is shown. Failing that, it is the row that last had focus or was clicked, or the nearest shown folder above it. The first row is the last fallback.
+- **Tree keys.** Down and Up move to the next and previous shown row, and do not wrap. Right opens a closed folder and moves into an open one. Right does nothing on a file. Left closes an open folder, and moves to the parent from a file or a closed folder. While a filter holds every folder open, Left moves to the parent. Home and End move to the first and last shown rows.
+- **Enter and Space in the tree.** Enter on a file opens it, and Enter on a folder opens its folder page. Both move focus to the content and close the phone drawer or the Browse panel. Space on a file opens it and keeps focus on its row, and the drawer or Browse panel stays open. Space on a folder opens or closes it.
+- **Keys the tree leaves alone.** There is no type-ahead, so `/`, `?` and `[` still work from a row. Left and Right never step files while a row has focus. Keys held with Shift, Alt, Ctrl or Cmd pass through to the browser untouched, in the tree and in the tab list. Alt+Left stays the browser's Back.
+- **Focus across rebuilds.** Opening or closing a folder by key changes the open folders and their stored copy exactly as a click does. A toggle, a route change, a Sort change or a filter change rebuilds the tree. If a row had keyboard focus, focus returns to the same path, or to the nearest shown folder above it. If the tree is left empty, focus moves to the filter box.
+- **The mouse in the tree.** A click does not leave focus in the tree, as before, so the arrow keys keep stepping files after a click. This holds when the clicked row already had keyboard focus too.
+- **Reveal and focus.** While a tree row has keyboard focus, a route change keeps that row in view. Otherwise Reveal the open file scrolls the open file's row into view.
+- **Picks from the panel.** Enter on the open file's own row closes the phone drawer and the Browse panel too, though the same-page route rebuilds the tree at once.
 - **Popovers.** The info and Referenced by popovers are dialogs named "File info" and "Referenced by N files". Opening one moves focus into it. Esc, or Tab past the last item, or Shift+Tab past the first, closes it and returns focus to its button.
 - **Focus after a route change.** The header row is rebuilt on every route, so a focused Next, Previous, counter or panel button is found again by its id. When Next becomes disabled, focus moves to Previous. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
 - **Settings.** The close button, Esc and a click on the backdrop each return focus to the gear. The panel is not modal, so Tab can leave it without closing it.
@@ -242,13 +264,28 @@ These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real ke
 - **Announcements.** A route change puts "Opened" and the page name in a hidden status region. The toast is a polite status, and error banners are alerts.
 - **Images.** A Markdown image with no `alt` attribute gets its file name. An empty `alt`, which `![](x)` gives, marks the image as decoration and is kept.
 
+## Keyboard shortcuts
+
+| Key | Does | Where it works | Single-key shortcuts off |
+|---|---|---|---|
+| Ctrl+K, Cmd+K | Opens Find | Everywhere, even in a text field | Still works |
+| `/` | Opens Find | Outside text fields | Does nothing |
+| `?` | Opens the jump list of files in this folder | On a file page outside text fields | Does nothing |
+| `[` | Hides or shows the panel | Outside text fields | Does nothing |
+| `t` | Moves to the file tree, opening the panel if needed | Outside text fields | Does nothing |
+| Left, Right | Previous or next file in the folder | On a file page, with focus on the page or in the content | Still works |
+| Esc | Closes the menu, popover, palette, drawer, Browse panel or settings | Everywhere | Still works |
+| Arrows, Home, End, Enter, Space | Move and act inside the tree, the tabs, menus, the palette and the width handle | While that control has focus | Still works |
+
+Reserved keys: `/`, `?`, `[` and `t`, and every chord with Ctrl, Cmd or Alt. The tree has no type-ahead, so a later type-ahead must not take these keys. Alt+Left and Alt+Right stay the browser's Back and Forward.
+
 ## Storage keys
 
 All keys come from the `KEYS` constant in the viewer. The prefix changes in one place if the project name changes.
 
 | Keys | Holds |
 |---|---|
-| `rp.theme`, `rp.ui.scale` | Appearance |
+| `rp.theme`, `rp.ui.scale`, `rp.keys.single` | Appearance |
 | `rp.tree.scale`, `rp.tree.indent`, `rp.tree.indentCustom`, `rp.tree.density`, `rp.tree.sort`, `rp.tree.guideLines` | Tree layout |
 | `rp.tree.zebra`, `rp.tree.zebraSpan`, `rp.tree.zebraStrength` | Alternating rows |
 | `rp.tree.folderIcons`, `rp.tree.iconStyle`, `rp.tree.iconColor` | Folder icons |
