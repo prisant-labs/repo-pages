@@ -34,8 +34,9 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 ### Keyboard and screen readers
 
 - "Skip to content" and "Skip to the file tree" are the first two Tab stops.
-- The file tree is a WAI-ARIA tree with one Tab stop. Up and Down move between rows, Right opens a folder or moves into it, Left closes a folder or moves to its parent, and Home and End reach the first and last rows. Enter opens a file or a folder page and moves focus to the content. Space opens a file and keeps focus on its row, and opens or closes a folder.
-- Each tree row is named by its file or folder name, a folder's file count is its description, and the open file or folder is marked as the current page. Focus stays on the same row when the tree is rebuilt.
+- The file tree is a WAI-ARIA tree with one Tab stop. Up and Down move between rows, and Home and End reach the first and last rows. Right opens a folder or moves into it. Left closes a folder or moves to its parent.
+- Enter opens a file or a folder page and moves focus to the content. Space opens a file and keeps focus on its row. Space also opens or closes a folder.
+- Each tree row is named by its file or folder name, and a folder's file count is its description. The open file or folder is marked as the current page. Focus stays on the same row when the tree is rebuilt.
 - A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus.
 - The info and Referenced by popovers are dialogs. Focus moves in when one opens, and Esc or a Tab past either end closes it and returns focus to its button.
 - Next and Previous keep focus as the page changes. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.

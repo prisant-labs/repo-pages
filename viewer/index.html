@@ -1048,21 +1048,22 @@ function revealActive() {
 // Tree focus. One row, the roving row, has tabindex 0, so Tab passes the tree in one stop.
 // treeSpot is the path of the row that last had focus or was clicked. A pointer focus is not restored after a
 // rebuild, so a click leaves focus where it went before and Left and Right keep stepping files.
-let treeSpot = null, treePointerDown = false, treeFocusFromPointer = false;
+let treeSpot = null, treeClicked = null, treePointerDown = false, treeFocusFromPointer = false;
 const treeRows = () => [...document.querySelectorAll('#navView [role="treeitem"]')];
 const rowPath = r => r.dataset.file !== undefined ? r.dataset.file : r.dataset.folder;
 function setRoving(row) { const old = $('#navView [role="treeitem"][tabindex="0"]'); if (old && old !== row) old.tabIndex = -1; row.tabIndex = 0; }
 // Focus a row without pulling a deep tree sideways, as revealActive does.
 function focusTreeRow(row) { const view = $("#navView"), x = view.scrollLeft; setRoving(row); row.focus({ preventScroll: true }); row.scrollIntoView({ block: "nearest" }); view.scrollLeft = x; }
-// After a rebuild: if a row had keyboard focus, the same path, or the nearest shown folder above it. Otherwise
-// the open row if shown, else the last focused or clicked row or the nearest shown folder above it, else the first row.
+// After a rebuild: if a row had keyboard focus, the same path, or the nearest shown folder above it. After a
+// chevron click, the clicked folder. Otherwise the open row if shown, else the last focused or clicked row or the
+// nearest shown folder above it, else the first row.
 function syncTreeRoving(hadFocus) {
-  const rows = treeRows(), refocus = hadFocus && !treeFocusFromPointer;
+  const rows = treeRows(), refocus = hadFocus && !treeFocusFromPointer, clicked = treeClicked; treeClicked = null;
   if (!rows.length) { if (refocus) $("#filterInput").focus(); return; }
   const byPath = new Map(rows.map(r => [rowPath(r), r]));
   const near = p => { for (; p; p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "") if (byPath.has(p)) return byPath.get(p); return null; };
   const open = rows.find(r => r.hasAttribute("aria-current"));
-  const row = (refocus && near(treeSpot)) || open || near(treeSpot) || rows[0];
+  const row = (refocus && near(treeSpot)) || (clicked !== null && byPath.get(clicked)) || open || near(treeSpot) || rows[0];
   row.tabIndex = 0;
   if (refocus) focusTreeRow(row);
 }
@@ -1897,7 +1898,7 @@ document.addEventListener("click", e => {
   if (file && !e.target.closest("a")) { go("#/p/" + file.dataset.file); closePanel(file); return; }
   if (folder) {
     const p = folder.dataset.folder;
-    if (folder.classList.contains("tree-folder") && !e.target.closest(".tree-name")) { toggleFolder(p); return; }
+    if (folder.classList.contains("tree-folder") && !e.target.closest(".tree-name")) { treeClicked = p; toggleFolder(p); return; }
     go("#/f/" + p);
     closePanel(folder);
   }

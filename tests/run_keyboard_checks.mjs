@@ -418,6 +418,18 @@ try {
   await page.keyboard.press("Escape"); await page.waitForTimeout(350);
   a = await active(page);
   check("Esc closes the drawer and returns focus to its opener", a.id === "navReopen" && (await page.evaluate(() => !document.getElementById("navPanel").classList.contains("mobile-open"))), a.id);
+  // In the drawer, Space opens a file and leaves the drawer open; Enter opens one, closes the drawer and moves to the content.
+  const drawer = () => page.evaluate(() => { const el = document.activeElement; return { open: document.getElementById("navPanel").classList.contains("mobile-open"), file: el.dataset.file || null, id: el.id, path: state.route && state.route.path }; });
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const pick = await page.evaluate(() => [...document.querySelectorAll("#navView .tree-file:not(.active)")].slice(0, 2).map(r => r.dataset.file));
+  await keyFocus(page, `#navView [data-file="${pick[0]}"]`);
+  await page.keyboard.press("Space"); await page.waitForTimeout(350);
+  const spaced = await drawer();
+  check("Space in the drawer opens a file and keeps the drawer open with focus on the row", spaced.open && spaced.path === pick[0] && spaced.file === pick[0], JSON.stringify(spaced));
+  await keyFocus(page, `#navView [data-file="${pick[1]}"]`);
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const entered = await drawer();
+  check("Enter in the drawer opens a file, closes the drawer and moves focus to the content", !entered.open && entered.path === pick[1] && entered.id === "mainBody", JSON.stringify(entered));
   await ctx.close();
 } catch (e) {
   res.fail.push("checks stopped early: " + e.message.split("\n")[0]);

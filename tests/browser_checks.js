@@ -380,13 +380,18 @@ window.rpChecks = async function rpChecks() {
         }).map(pathOf);
         check("a folder's file count is its description", !undescribed.length, undescribed.slice(0, 3).join());
 
-        // Mouse: the chevron toggles and the name opens the folder page, as before; a clicked row becomes the roving row.
-        const chev = rowFor(top).querySelector(".chev"), routeWas = JSON.stringify(state.route);
-        chev.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        const closed = !state.open.has(top) && !stored().includes(top) && rowFor(top).getAttribute("aria-expanded") === "false" && JSON.stringify(state.route) === routeWas;
-        const rovingAfterChev = roving();
-        rowFor(top).querySelector(".chev").dispatchEvent(new MouseEvent("click", { bubbles: true }));
-        check("a chevron click toggles the folder and makes it the roving row", closed && state.open.has(top) && stored().includes(top) && rovingAfterChev.length === 1 && rovingAfterChev[0] === top, `${rovingAfterChev.length} stops`);
+        // Mouse: the chevron toggles and the name opens the folder page, as before. A clicked folder outside the open
+        // file's branch becomes the roving row, though the open file's row is still shown.
+        const routeWas = JSON.stringify(state.route), chevOf = p => rowFor(p).querySelector(".chev");
+        let chevOk = false, rovingAfterChev = [];
+        if (closedTop) {
+          chevOf(closedTop).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          const opened = state.open.has(closedTop) && stored().includes(closedTop) && rowFor(closedTop).getAttribute("aria-expanded") === "true" && JSON.stringify(state.route) === routeWas && !!rowFor(doc.path);
+          rovingAfterChev = roving();
+          chevOf(closedTop).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          chevOk = opened && !state.open.has(closedTop) && !stored().includes(closedTop) && rovingAfterChev.length === 1 && rovingAfterChev[0] === closedTop;
+          check("a chevron click toggles the folder and makes it the roving row", chevOk, `${rovingAfterChev.length} stops: ${rovingAfterChev.slice(0, 2).join()}`);
+        } else skip("chevron click: the sample has one top-level folder");
         rowFor(doc.dir).querySelector(".tree-name").click();
         const onFolder = await until(() => state.route && state.route.kind === "f" && state.route.path === doc.dir) && currentOn();
         check("a name click opens the folder page and marks its row", onFolder && onFolder.length === 1 && onFolder[0] === doc.dir && roving().join() === doc.dir, `${onFolder && onFolder.join()} / ${roving().length} stops`);
