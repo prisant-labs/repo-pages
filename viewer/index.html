@@ -148,7 +148,7 @@
   .skip-link:focus { top: 8px; }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   #mainBody:focus { outline: none; } /* the skip target: the ring would frame the whole page */
-  .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .seg button.active:focus-visible, .type-filter-btn.active:focus-visible { outline-color: var(--surface); }
   .nav-toolbar input:focus-visible, .custom-indent-input-wrap input:focus-visible, .csv-bar input:focus-visible, .search-page .search-box input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (forced-colors: active) { .nav-panel .nav-resize:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } } /* beats the outline: none below */
@@ -246,6 +246,8 @@
   .commit-head:first-child { border-top: none; margin-top: 0; }
   .commit-msg { font-size: 0.72rem; font-weight: 600; line-height: 1.35; }
   .commit-meta { font-size: 0.6rem; color: var(--text-muted); font-family: var(--mono); }
+  a.recent-item, a.home-file, a.folder-card, a.result, .namecell a { color: inherit; text-decoration: none; } /* real links that keep the row look */
+  a.folder-card, a.result { display: block; }
   .recent-item { padding: 0.25rem 0.5rem; border-radius: 4px; cursor: pointer; display: flex; gap: 0.4rem; align-items: flex-start; }
   .recent-item:hover { background: var(--hover); }
   .recent-name { font-size: 0.74rem; line-height: 1.3; word-break: break-word; }
@@ -496,6 +498,8 @@
   table.grid { border-collapse: collapse; font-size: 0.74rem; min-width: 60%; }
   table.grid th { position: sticky; top: 0; background: var(--nav-bg); font-weight: 700; text-align: left; padding: 0.35rem 0.7rem; border: 1px solid var(--nav-border); cursor: pointer; white-space: nowrap; user-select: none; }
   table.grid th:hover { color: var(--accent); }
+  table.grid th.sortable { padding: 0; }
+  .csv-sort { display: block; width: 100%; padding: 0.35rem 0.7rem; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; white-space: nowrap; }
   table.grid td { padding: 0.3rem 0.7rem; border: 1px solid var(--nav-border); white-space: nowrap; max-width: 40rem; overflow: hidden; text-overflow: ellipsis; }
   table.grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
   table.grid tr:nth-child(even) td { background: var(--hover); }
@@ -594,12 +598,12 @@
       <a class="nav-chip" id="ghChip" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.1.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02A9.58 9.58 0 0112 6.8c.85.004 1.71.115 2.51.34 1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.16.59.67.5A10.01 10.01 0 0022 12c0-5.52-4.48-10-10-10z"/></svg>GitHub</a>
       <button class="nav-chip" id="searchChip"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Find <kbd>/</kbd></button>
     </div>
-    <div class="nav-tabs">
-      <button class="nav-tab active" data-view="folders" aria-pressed="true">Folders</button>
-      <button class="nav-tab" data-view="added" aria-pressed="false">New</button>
-      <button class="nav-tab" data-view="updated" aria-pressed="false">Updated</button>
-      <button class="nav-tab" data-view="authors" aria-pressed="false">Authors</button>
-      <button class="nav-tab" data-view="history" aria-pressed="false">History</button>
+    <div class="nav-tabs" role="tablist" aria-label="File lists">
+      <button class="nav-tab active" id="tab-folders" data-view="folders" role="tab" aria-selected="true" aria-controls="navView">Folders</button>
+      <button class="nav-tab" id="tab-added" data-view="added" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">New</button>
+      <button class="nav-tab" id="tab-updated" data-view="updated" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">Updated</button>
+      <button class="nav-tab" id="tab-authors" data-view="authors" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">Authors</button>
+      <button class="nav-tab" id="tab-history" data-view="history" role="tab" aria-selected="false" aria-controls="navView" tabindex="-1">History</button>
     </div>
     <div class="nav-toolbar">
       <input type="text" id="filterInput" placeholder="Filter by name..." aria-label="Filter files by name" />
@@ -613,7 +617,7 @@
       </div>
       <div class="tree-actions" id="treeActions"><button class="tree-action" id="expandAll" aria-label="Expand all folders">Expand</button>|<button class="tree-action" id="collapseAll" aria-label="Collapse all folders">Collapse</button></div>
     </div>
-    <div class="nav-view" id="navView"></div>
+    <div class="nav-view" id="navView" role="tabpanel" aria-labelledby="tab-folders"></div>
     <div class="nav-footer">
       <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsDialog"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
       <span class="build-stamp" id="buildStamp"></span>
@@ -754,6 +758,9 @@ function ago(iso) {
 const fmtDate = iso => iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "-";
 const tbadge = (f, hidden) => `<span class="tbadge g-${f.group}"${hidden ? ' aria-hidden="true"' : ""}>${esc(f.label)}</span>`;
 const fileUrl = p => p.split("/").map(encodeURIComponent).join("/"); // the file itself, deployed beside the viewer
+// The viewer route of a file or folder page, for a real link's href: new tab and copy link work on it.
+const routePart = p => p.split("/").map(encodeURIComponent).join("/"); // not fileUrl, which the demo build replaces
+const pageHref = p => "#/p/" + routePart(p), folderHref = p => "#/f/" + routePart(p);
 const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;
 const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
@@ -944,8 +951,10 @@ function wireCsv(text, sep) {
     if (sortCol >= 0) list = list.slice().sort((a, b) => (numeric[sortCol] ? (+(a[sortCol] || 0) - +(b[sortCol] || 0)) : String(a[sortCol] || "").localeCompare(String(b[sortCol] || ""))) * dir);
     const shown = list.slice(0, MAX_CSV_ROWS);
     $("#csvCount").textContent = `${list.length.toLocaleString()} of ${body.length.toLocaleString()} rows · ${head.length} columns` + (list.length > MAX_CSV_ROWS ? ` · showing the first ${MAX_CSV_ROWS.toLocaleString()}` : "");
-    $("#csvTable").innerHTML = `<thead><tr><th class="rownum">#</th>${head.map((h, c) => `<th data-col="${c}">${esc(h)}${c === sortCol ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>${shown.map((r, n) => `<tr><td class="rownum">${n + 1}</td>${head.map((_, c) => { const v = r[c] === undefined ? "" : r[c]; return `<td class="${numeric[c] ? "num" : ""}" title="${esc(v)}">${esc(numeric[c] && v !== "" ? (+v).toLocaleString() : v)}</td>`; }).join("")}</tr>`).join("")}</tbody>`;
-    $("#csvTable").querySelectorAll("th[data-col]").forEach(th => th.onclick = () => { const c = +th.dataset.col; dir = sortCol === c ? -dir : 1; sortCol = c; draw(); });
+    const a = document.activeElement, keep = a && a.matches && a.matches("#csvTable .csv-sort") ? a.dataset.col : null;
+    $("#csvTable").innerHTML = `<thead><tr><th class="rownum">#</th>${head.map((h, c) => `<th class="sortable"${c === sortCol ? ` aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}><button class="csv-sort" data-col="${c}">${esc(h)}${c === sortCol ? `<span aria-hidden="true">${dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`).join("")}</tr></thead><tbody>${shown.map((r, n) => `<tr><td class="rownum">${n + 1}</td>${head.map((_, c) => { const v = r[c] === undefined ? "" : r[c]; return `<td class="${numeric[c] ? "num" : ""}" title="${esc(v)}">${esc(numeric[c] && v !== "" ? (+v).toLocaleString() : v)}</td>`; }).join("")}</tr>`).join("")}</tbody>`;
+    $("#csvTable").querySelectorAll(".csv-sort").forEach(b => b.onclick = () => { const c = +b.dataset.col; dir = sortCol === c ? -dir : 1; sortCol = c; draw(); });
+    if (keep !== null) { const b = $(`#csvTable .csv-sort[data-col="${keep}"]`); if (b) b.focus({ preventScroll: true }); }
   };
   $("#csvFilter").oninput = draw; draw();
 }
@@ -1017,7 +1026,7 @@ function newestIn(node) {
   if (node.newest === undefined) node.newest = Math.max(0, ...node.files.map(fileTime), ...Object.values(node.dirs).map(newestIn));
   return node.newest;
 }
-// The tree is a WAI-ARIA tree with a flat layout: each children box is a group beside its folder row, and
+// The tree is a WAI-ARIA tree inside the tab panel, with a flat layout: each children box is a group beside its folder row, and
 // aria-level, aria-setsize and aria-posinset give the structure, so the guide-line geometry is untouched.
 // A row is named by its name alone. Badges are hidden, and a folder's file count is its description.
 // Every row starts at tabindex -1; syncTreeRoving gives exactly one row tabindex 0.
@@ -1097,7 +1106,7 @@ $("#navView").addEventListener("keydown", e => {
   e.preventDefault(); e.stopPropagation();
 });
 function recentItem(f, action) {
-  return `<div class="recent-item" data-file="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")}</div></div>${action ? `<span class="act ${action}">${action}</span>` : ""}</div>`;
+  return `<a class="recent-item" href="${esc(pageHref(f.path))}" data-file="${esc(f.path)}">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")}</div></div>${action ? `<span class="act ${action}">${action}</span>` : ""}</a>`;
 }
 function renderSidebar() {
   const files = visibleFiles(); treeDescId = 0;
@@ -1105,7 +1114,7 @@ function renderSidebar() {
   $("#treeActions").style.display = state.view === "folders" ? "flex" : "none";
   let h = "";
   if (state.view === "folders") {
-    h = files.length ? renderTreeNode(buildTree(files), !!state.filter) : `<div class="empty-note">No files match.</div>`;
+    h = files.length ? `<div class="tree-root" role="tree" aria-label="File tree">${renderTreeNode(buildTree(files), !!state.filter)}</div>` : `<div class="empty-note">No files match.</div>`;
   } else if (state.view === "added" || state.view === "updated") {
     // Settings > New and Updated show: the latest 40 commits, or every commit in the last 7, 30 or 90 days.
     const want = state.view, since = PREFS.recentDays ? Date.now() - PREFS.recentDays * 86400e3 : 0; let shown = 0;
@@ -1130,8 +1139,6 @@ function renderSidebar() {
   }
   const view = $("#navView"), hadTreeFocus = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#navView [role="treeitem"]'));
   view.innerHTML = h;
-  if (view.querySelector('[role="treeitem"]')) { view.setAttribute("role", "tree"); view.setAttribute("aria-label", "File tree"); }
-  else { view.removeAttribute("role"); view.removeAttribute("aria-label"); }
   syncTreeRoving(hadTreeFocus);
   // Alternating rows count visible rows only (closed folders render no children), across all nesting levels.
   // Each commit or author group restarts the count, so every group opens on the same shade.
@@ -1319,11 +1326,11 @@ function renderHome() {
   const tops = {}; FILES.forEach(f => { const t = f.path.includes("/") ? f.path.split("/")[0] : null; if (t) tops[t] = (tops[t] || 0) + 1; });
   const cards = Object.keys(tops).sort().map(t => {
     const latest = FILES.filter(f => f.path.startsWith(t + "/")).sort((a, b) => b.last.date.localeCompare(a.last.date))[0];
-    return `<div class="folder-card" data-folder="${esc(t)}" tabindex="0" role="link"><b>${FOLDER_SVG}${esc(t)}</b><span>${tops[t]} files · updated ${ago(latest.last.date)}</span></div>`;
+    return `<a class="folder-card" href="${esc(folderHref(t))}" data-folder="${esc(t)}"><b>${FOLDER_SVG}${esc(t)}</b><span>${tops[t]} files · updated ${ago(latest.last.date)}</span></a>`;
   }).join("");
   const added = FILES.slice().sort((a, b) => b.added.date.localeCompare(a.added.date)).slice(0, 8);
   const updated = FILES.filter(f => f.last !== f.added).sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 8);
-  const col = (title, list, key) => `<div class="home-col"><h3>${title}</h3>${list.length ? list.map(f => `<div class="home-file" data-file="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")} · ${esc(f[key].author)}</div></div><span class="when">${ago(f[key].date)}</span></div>`).join("") : `<div class="empty-note">None yet</div>`}</div>`;
+  const col = (title, list, key) => `<div class="home-col"><h3>${title}</h3>${list.length ? list.map(f => `<a class="home-file" href="${esc(pageHref(f.path))}" data-file="${esc(f.path)}">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")} · ${esc(f[key].author)}</div></div><span class="when">${ago(f[key].date)}</span></a>`).join("") : `<div class="empty-note">None yet</div>`}</div>`;
   return `<div class="page">
     <h1 class="home-title">${esc(CONFIG.title || "Home")}</h1>
     <div class="home-lede">${esc(CONFIG.description || "")}</div>
@@ -1343,10 +1350,10 @@ function renderFolder(path) {
   h += `<table class="files"><thead><tr><th>Name</th><th class="hide-sm">Last change</th><th class="num">Size</th><th class="num">Updated</th></tr></thead><tbody>`;
   subdirs.forEach(d => {
     const p = path + "/" + d, all = FILES.filter(f => f.path.startsWith(p + "/")), latest = all.sort((a, b) => b.last.date.localeCompare(a.last.date))[0];
-    h += `<tr class="row" data-folder="${esc(p)}" tabindex="0"><td><div class="namecell">${FOLDER_SVG}<b>${esc(d)}</b></div></td><td class="muted hide-sm">${esc(latest.last.msg)}</td><td class="num muted">${all.length} files</td><td class="num muted">${ago(latest.last.date)}</td></tr>`;
+    h += `<tr class="row" data-folder="${esc(p)}"><td><div class="namecell">${FOLDER_SVG}<a href="${esc(folderHref(p))}"><b>${esc(d)}</b></a></div></td><td class="muted hide-sm">${esc(latest.last.msg)}</td><td class="num muted">${all.length} files</td><td class="num muted">${ago(latest.last.date)}</td></tr>`;
   });
   inDir.sort(fileCmp).forEach(f => {
-    h += `<tr class="row" data-file="${esc(f.path)}" tabindex="0"><td><div class="namecell">${tbadge(f)}${esc(f.name)}</div></td><td class="muted hide-sm">${esc(f.last.msg)}</td><td class="num muted">${fmtBytes(f.bytes)}</td><td class="num muted">${ago(f.last.date)}</td></tr>`;
+    h += `<tr class="row" data-file="${esc(f.path)}"><td><div class="namecell">${tbadge(f)}<a href="${esc(pageHref(f.path))}">${esc(f.name)}</a></div></td><td class="muted hide-sm">${esc(f.last.msg)}</td><td class="num muted">${fmtBytes(f.bytes)}</td><td class="num muted">${ago(f.last.date)}</td></tr>`;
   });
   if (!subdirs.length && !inDir.length) h += `<tr><td colspan="4" class="muted">No published files in this folder.</td></tr>`;
   return h + `</tbody></table></div>`;
@@ -1404,7 +1411,7 @@ async function renderFile(f, body, token) {
   if (f.ext === "md" || f.ext === "markdown") {
     const r = await renderMd(src, f.dir);
     if (token !== routeToken) return;
-    const toc = r.toc.length > 1 ? `<nav class="toc ${state.tocOn ? "" : "hidden"}" aria-label="On this page"><div class="toc-head" aria-hidden="true">On this page</div>${r.toc.map(t => `<a class="l${t.lv}" href="#" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</nav>` : "";
+    const toc = r.toc.length > 1 ? `<nav class="toc ${state.tocOn ? "" : "hidden"}" aria-label="On this page"><div class="toc-head" aria-hidden="true">On this page</div>${r.toc.map(t => `<a class="l${t.lv}" href="${esc(pageHref(f.path))}#${t.id}" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</nav>` : "";
     body.innerHTML = `<div class="doc-page ${docThemeClass()}"><div class="doc-wrap"><article class="md-body">${docMeta(f)}</article>${toc}</div><div class="md-footer" data-full="1"></div></div>`;
     body.querySelector("article").append(...r.node.childNodes);
     renderFooters();
@@ -1412,7 +1419,7 @@ async function renderFile(f, body, token) {
     return;
   }
   if (f.ext === "csv" || f.ext === "tsv") {
-    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount"></span><span>Click a column to sort</span></div><div style="overflow:auto"><table class="grid" id="csvTable"></table></div></div>`;
+    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount"></span><span>Choose a column heading to sort</span></div><div style="overflow:auto"><table class="grid" id="csvTable"></table></div></div>`;
     wireCsv(src, f.ext === "tsv" ? "\t" : ",");
     return;
   }
@@ -1709,12 +1716,12 @@ function renderSearchPage(q) {
     <div class="facets"><span class="facet-label">Type</span>${groups.map(g => facet(g, state.searchGroup, g === "all" ? "All" : GROUP_LABEL[g], "data-sg")).join("")}</div>
     <div class="facets"><span class="facet-label">Folder</span>${folders.map(g => facet(g, state.searchFolder, g === "all" ? "Anywhere" : g, "data-sf")).join("")}</div>
     <div class="result-count" role="status">${q ? `${res.length} file${res.length === 1 ? "" : "s"} match <b>${esc(q)}</b>` : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags. Searching inside files comes later."}</div>
-    ${res.slice(0, 200).map(r => `<div class="result" data-file="${esc(r.f.path)}" tabindex="0" role="link">
+    ${res.slice(0, 200).map(r => `<a class="result" href="${esc(pageHref(r.f.path))}" data-file="${esc(r.f.path)}">
       <div class="result-title">${tbadge(r.f)}${esc(r.f.name)}</div>
       <div class="result-path">${esc(r.f.path)}</div>
       ${r.snip ? `<div class="result-snip">${r.snip}</div>` : ""}
       <div class="result-meta">updated ${ago(r.f.last.date)} by ${esc(r.f.last.author)}</div>
-    </div>`).join("")}
+    </a>`).join("")}
   </div>`;
 }
 
@@ -1754,17 +1761,22 @@ function parseRoute() {
   return { kind: "home" };
 }
 function go(h) { if (location.hash === h) renderRoute(true); else location.hash = h; }
-function scrollToAnchor(id) { const t = id && document.getElementById(id); if (t) t.scrollIntoView({ block: "start" }); }
+// focus: an outline link or in-document anchor was activated, so focus moves to the heading too. The route stays.
+function scrollToAnchor(id, focus) {
+  const t = id && document.getElementById(id); if (!t) return;
+  t.scrollIntoView({ block: "start" });
+  if (focus) { if (!t.hasAttribute("tabindex")) t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); }
+}
 // Where focus goes after a route change. The header row is rebuilt, so a focused control in it, such as Next,
 // is found again by id; Next that is now disabled hands focus to Previous or the counter. A choice in a menu
-// or the popover ends there, so focus moves to the content.
+// or the popover ends there, so focus moves to the content, as it does after a list link that the change redrew.
 function placeFocusAfterRoute(was) {
   if (!was) return;
   if (was.id && !was.isConnected) {
     const order = { nextBtn: ["nextBtn", "prevBtn", "fileCounter"], prevBtn: ["prevBtn", "nextBtn", "fileCounter"] }[was.id] || [was.id];
     const b = order.map(id => document.getElementById(id)).find(x => x && !x.disabled); if (b) { b.focus(); return; }
   }
-  if (was.closest && was.closest("#infoPopover, #menu")) $("#mainBody").focus({ preventScroll: true });
+  if (was.closest && (was.closest("#infoPopover, #menu") || (!was.isConnected && was.matches('a[href^="#/"]')))) $("#mainBody").focus({ preventScroll: true });
 }
 const routeKey = r => r ? r.kind + ":" + (r.path || "") : "";
 function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "missing" ? "File not found" : "Home"; }
@@ -1820,7 +1832,11 @@ async function renderRoute(force) {
 
 /* ───────────── Events ───────────── */
 function syncTypeFilter() { document.querySelectorAll(".type-filter-btn").forEach(b => { b.classList.toggle("active", b.dataset.g === state.group); b.setAttribute("aria-pressed", b.dataset.g === state.group); }); }
-function syncNavTabs() { document.querySelectorAll(".nav-tab").forEach(t => { t.classList.toggle("active", t.dataset.view === state.view); t.setAttribute("aria-pressed", t.dataset.view === state.view); }); }
+// The sidebar tabs: the selected tab is the one Tab stop and names the panel.
+function syncNavTabs() {
+  document.querySelectorAll(".nav-tab").forEach(t => { const on = t.dataset.view === state.view; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; if (on) $("#navView").setAttribute("aria-labelledby", t.id); });
+}
+function selectNavTab(t) { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); }
 // A panel that is out of sight must not take focus: collapsed and not floating on a wide window, or a closed
 // drawer on a narrow one. If focus was inside, it moves to the control that brings the panel back.
 function syncPanelInert(returnTo) {
@@ -1832,8 +1848,8 @@ function syncPanelInert(returnTo) {
 }
 // The drawer remembers what opened it, so Esc can hand focus back.
 let panelOpener = null;
-// The roving tree row, else the first row of a list, else the filter box. Skip to the file tree and the drawer use it.
-function focusPanel() { const t = $('#navView [role="treeitem"][tabindex="0"]') || $("#navView [tabindex='0']") || $("#filterInput"); if (!t) return; if (t.matches('[role="treeitem"]')) focusTreeRow(t); else t.focus(); }
+// The roving tree row, else the first link in a list, else the filter box. Skip to the file tree and the drawer use it.
+function focusPanel() { const t = $('#navView [role="treeitem"][tabindex="0"]') || $("#navView a[href], #navView button") || $("#filterInput"); if (!t) return; if (t.matches('[role="treeitem"]')) focusTreeRow(t); else t.focus(); }
 function closeDrawer(refocus) {
   const p = $("#navPanel");
   if (window.innerWidth > 860 || !p.classList.contains("mobile-open")) return false;
@@ -1884,7 +1900,7 @@ document.addEventListener("click", e => {
 }, true);
 document.addEventListener("click", e => {
   const anchor = e.target.closest("[data-anchor]");
-  if (anchor) { e.preventDefault(); scrollToAnchor(anchor.dataset.anchor); return; }
+  if (anchor) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); scrollToAnchor(anchor.dataset.anchor, true); return; }
   const crumb = e.target.closest(".crumb");
   if (crumb) { openMenu(crumb, folderMenu(crumb.dataset.crumb)); return; }
   const counter = e.target.closest("#fileCounter");
@@ -1895,6 +1911,11 @@ document.addEventListener("click", e => {
   // Picking from the panel closes the mobile drawer and the floating Browse panel.
   const closePanel = el => { if (!el.closest("#navView")) return; setFloating(false); closeDrawer(false); };
   const row = e.target.closest('#navView [role="treeitem"]'); if (row) treeSpot = rowPath(row); // a clicked row becomes the roving row
+  const link = (file || folder) && e.target.closest('a[href^="#/"]');
+  if (link) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the browser's job
+    e.preventDefault(); go(link.getAttribute("href")); closePanel(link); return;
+  }
   if (file && !e.target.closest("a")) { go("#/p/" + file.dataset.file); closePanel(file); return; }
   if (folder) {
     const p = folder.dataset.folder;
@@ -1903,7 +1924,7 @@ document.addEventListener("click", e => {
     closePanel(folder);
   }
 });
-// Menu keys: arrows move, Enter opens (the row handler below), Escape or Tab closes.
+// Menu keys: arrows move, Enter or Space opens, Escape or Tab closes.
 $("#menu").addEventListener("keydown", e => {
   const items = [...$("#menu").querySelectorAll(".menu-item")], i = items.indexOf(document.activeElement);
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -1913,16 +1934,21 @@ $("#menu").addEventListener("keydown", e => {
   } else if (e.key === "Home" || e.key === "End") { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
   else if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
   else if (e.key === "Enter" && document.activeElement.tagName === "A") { e.preventDefault(); document.activeElement.click(); }
+  else if ((e.key === "Enter" || e.key === " ") && document.activeElement.matches(".menu-item")) { e.preventDefault(); document.activeElement.click(); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
 });
 window.addEventListener("resize", () => { closeMenu(); syncPanelInert(); });
 window.addEventListener("blur", () => closeMenu()); // a click inside an HTML page's frame never reaches this document
 $("#mainBody").addEventListener("scroll", () => closeMenu(), { passive: true });
-// Rows that act as links open with Enter or Space too. Tree rows have their own keys, above.
-document.addEventListener("keydown", e => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-file][tabindex], [data-folder][tabindex]")) { e.preventDefault(); e.target.click(); }
+document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => selectNavTab(t));
+// Left and Right wrap, Home and End go to the ends, and a moved-to tab is selected at once. Left and Right never step files from here.
+document.querySelector(".nav-tabs").addEventListener("keydown", e => {
+  const tabs = [...document.querySelectorAll(".nav-tab")], i = tabs.indexOf(document.activeElement);
+  if (i < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
+  const n = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+  if (n === undefined) return;
+  e.preventDefault(); e.stopPropagation(); tabs[n].focus(); selectNavTab(tabs[n]);
 });
-document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); });
 document.querySelectorAll(".type-filter-btn").forEach(b => b.onclick = () => { state.group = b.dataset.g; syncTypeFilter(); renderSidebar(); });
 $("#filterInput").oninput = e => { state.filter = e.target.value; renderSidebar(); };
 $("#expandAll").onclick = () => { DIRS.forEach(d => state.open.add(d)); saveOpen(); renderSidebar(); };

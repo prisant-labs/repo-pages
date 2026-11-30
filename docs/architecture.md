@@ -36,7 +36,7 @@ flowchart LR
 | Demo build | `examples/build_demo.py` | Replays the history, runs the generator and folds everything into one page |
 | Browser checks | `tests/browser_checks.js` | Settings behavior, Referenced by and search-index checks that run inside the page. The runner prints the current count |
 | Check runner | `tests/run_browser_checks.mjs` | Opens a build or a URL in a browser and fails on any failed check |
-| Keyboard checks | `tests/run_keyboard_checks.mjs` | Presses real keys on the demo: skip links, the hidden panel and drawer, the file tree's Tab stop and arrow keys, popover and menu focus, Next, the settings close paths and visible focus rings. The in-page checks cannot Tab, so these run apart |
+| Keyboard checks | `tests/run_keyboard_checks.mjs` | Presses real keys on the demo: skip links, the hidden panel and drawer, the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, outline focus, popover and menu focus, Next, the settings close paths and visible focus rings. The in-page checks cannot Tab, so these run apart |
 | Render check | `tests/run_render_check.mjs` | Opens a list of routes on an ordinary build and fails unless each makes the requests it needs and gets a 200: the libraries by URL, `_viewer/refs.json` and every search shard |
 | Setup page | `setup/index.html` | A form that writes an adopter's workflow and config files. It is published beside the demo and is not part of any adopter's site |
 | Setup check | `tests/run_setup_checks.mjs`, `tests/setup_compare.py` | Runs the setup page in a browser and compares its results with the generator, the preflight, the template and the sample |

@@ -352,19 +352,19 @@ window.rpChecks = async function rpChecks() {
       if (doc && await until(() => state.route && state.route.path === doc.path && document.title.startsWith(doc.name))) {
         const top = doc.dir.split("/")[0], closedTop = [...DIRS].find(d => !d.includes("/") && d !== top);
         DIRS.forEach(d => state.open.add(d)); if (closedTop) state.open.delete(closedTop); renderSidebar();
-        const view = q("#navView"), rows = rowsNow(), groups = qa("#navView .tree-children");
-        const treeOk = view.getAttribute("role") === "tree" && !!view.getAttribute("aria-label") && rows.length > 0 && rows.every(r => r.getAttribute("role") === "treeitem")
+        const view = q('#navView > [role="tree"]'), rows = rowsNow(), groups = qa("#navView .tree-children");
+        const treeOk = !!view && !!view.getAttribute("aria-label") && rows.length > 0 && rows.every(r => view.contains(r)) && rows.every(r => r.getAttribute("role") === "treeitem")
           && groups.length > 0 && groups.every(g => g.getAttribute("role") === "group" && g.previousElementSibling && g.previousElementSibling.matches(".tree-folder"));
-        state.view = "added"; renderSidebar(); const listIsTree = q("#navView").getAttribute("role") === "tree";
+        state.view = "added"; renderSidebar(); const listIsTree = !!q('#navView [role="tree"]');
         state.view = "folders"; renderSidebar();
         check("the Folders tab is a named tree of treeitems and groups", treeOk && !listIsTree);
 
         const levelBad = rowsNow().filter(r => +r.getAttribute("aria-level") !== pathOf(r).split("/").length).map(pathOf), setBad = [];
-        [q("#navView"), ...qa("#navView .tree-children")].forEach(box => {
+        [q('#navView [role="tree"]'), ...qa("#navView .tree-children")].filter(Boolean).forEach(box => {
           const kids = [...box.children].filter(c => c.matches(".tree-folder, .tree-file"));
           kids.forEach((r, i) => { if (+r.getAttribute("aria-setsize") !== kids.length || +r.getAttribute("aria-posinset") !== i + 1) setBad.push(pathOf(r)); });
         });
-        check("tree rows give their level and place among siblings", !levelBad.length && !setBad.length, [...levelBad, ...setBad].slice(0, 3).join());
+        check("tree rows give their level and place among siblings", !!q('#navView [role="tree"]') && !levelBad.length && !setBad.length, [...levelBad, ...setBad].slice(0, 3).join());
 
         const folders = qa("#navView .tree-folder"), currentOn = () => qa('#navView [aria-current="page"]').map(pathOf);
         const expandedOk = folders.some(r => !r.classList.contains("open")) && folders.every(r => r.getAttribute("aria-expanded") === String(r.classList.contains("open"))) && !qa("#navView .tree-file[aria-expanded]").length;
@@ -454,7 +454,31 @@ window.rpChecks = async function rpChecks() {
       check("light and dark button says which is on", q("#themeToggle").getAttribute("aria-pressed") === String(isDarkUi()) && !!q("#themeToggle").getAttribute("aria-label"));
       const collapseNames = ["#navCollapseBtn", "#collapseAll"].map(s => q(s).getAttribute("aria-label") || q(s).textContent.trim());
       check("the two Collapse buttons have distinct names", collapseNames[0] !== collapseNames[1], collapseNames.join(" / "));
-      check("nav tabs say which is pressed", pressedMatches(qa(".nav-tab")));
+      const tabsOk = () => {
+        const list = q(".nav-tabs"), tabs = qa(".nav-tab"), sel = tabs.filter(t => t.getAttribute("aria-selected") === "true"), panel = q("#navView");
+        return list.getAttribute("role") === "tablist" && !!list.getAttribute("aria-label") && tabs.length === 5 && tabs.every(t => t.getAttribute("role") === "tab" && !t.hasAttribute("aria-pressed")
+          && t.getAttribute("aria-selected") === String(t.classList.contains("active")) && t.tabIndex === (t.classList.contains("active") ? 0 : -1) && t.getAttribute("aria-controls") === "navView")
+          && sel.length === 1 && sel[0].dataset.view === state.view && panel.getAttribute("role") === "tabpanel" && panel.getAttribute("aria-labelledby") === sel[0].id;
+      };
+      const tabsAtFolders = tabsOk();
+      q('.nav-tab[data-view="authors"]').click(); const tabsAtAuthors = tabsOk() && q("#navView").getAttribute("aria-labelledby") === q('.nav-tab[data-view="authors"]').id;
+      q('.nav-tab[data-view="folders"]').click();
+      check("the sidebar tabs are a tablist, and the panel is named by the selected tab", tabsAtFolders && tabsAtAuthors && tabsOk());
+
+      // Criterion 22: list rows hold real links in the route form, a table row is not a Tab stop, and no div acts as a link.
+      const linkBad = [];
+      const linkOf = (row, kind) => { const a = row.matches("a[href]") ? row : row.querySelector("a[href]"); const want = (kind === "f" ? "#/f/" : "#/p/") + (row.dataset.file || row.dataset.folder).split("/").map(encodeURIComponent).join("/"); if (!a || a.getAttribute("href") !== want) linkBad.push(`${row.className}: ${a ? a.getAttribute("href") : "no link"}`); };
+      for (const v of ["added", "updated", "authors", "history"]) { state.view = v; syncNavTabs(); renderSidebar(); qa("#navView [data-file]").slice(0, 5).forEach(r => linkOf(r, "p")); }
+      const listRows = qa("#navView [data-file]").length;
+      state.view = "folders"; syncNavTabs(); renderSidebar();
+      const home = document.createElement("div"); home.innerHTML = renderHome();
+      [...home.querySelectorAll(".home-file")].slice(0, 3).forEach(r => linkOf(r, "p")); [...home.querySelectorAll(".folder-card")].slice(0, 3).forEach(r => linkOf(r, "f"));
+      const found = document.createElement("div"); found.innerHTML = renderSearchPage("tps"); [...found.querySelectorAll(".result")].slice(0, 3).forEach(r => linkOf(r, "p"));
+      const page = document.createElement("div"); page.innerHTML = renderFolder(FILES.find(f => f.dir.includes("/")).dir.split("/")[0]);
+      const tableRows = [...page.querySelectorAll("tr.row")]; tableRows.forEach(r => linkOf(r, r.dataset.folder ? "f" : "p"));
+      const divLinks = [home, found, page, q("#navView")].flatMap(n => [...n.querySelectorAll('[role="link"]')]).length;
+      check("list rows hold real links to their routes", listRows > 0 && home.querySelector(".home-file") && found.querySelector(".result") && tableRows.length > 0 && !linkBad.length && !divLinks, linkBad.slice(0, 3).join("; ") || `${divLinks} role=link rows`);
+      check("folder page rows are not Tab stops", tableRows.length > 0 && tableRows.every(r => !r.hasAttribute("tabindex")));
       check("type filter says which is pressed", pressedMatches(qa(".type-filter-btn")));
       check("file count is a status", q("#fileCount").getAttribute("role") === "status");
       check("toast is a polite status", q("#toast").getAttribute("role") === "status" && q("#toast").getAttribute("aria-live") === "polite");

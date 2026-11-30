@@ -37,6 +37,10 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - The file tree is a WAI-ARIA tree with one Tab stop. Up and Down move between rows, and Home and End reach the first and last rows. Right opens a folder or moves into it. Left closes a folder or moves to its parent.
 - Enter opens a file or a folder page and moves focus to the content. Space opens a file and keeps focus on its row. Space also opens or closes a folder.
 - Each tree row is named by its file or folder name, and a folder's file count is its description. The open file or folder is marked as the current page. Focus stays on the same row when the tree is rebuilt.
+- The sidebar tabs are a tab list with one Tab stop. Left and Right move between tabs, and Home and End reach the first and last.
+- Rows in the New, Updated, Authors and History lists, on the home and search pages, and in folder-page tables are real links. Ctrl-click, Cmd-click and middle-click open them in a new tab, and Copy link works.
+- Each sortable CSV column heading is a button. Enter sorts, and screen readers hear the sort order.
+- An outline link or an in-document anchor moves focus to its heading. Outline links carry the section's address, so they open in a new tab too.
 - A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus.
 - The info and Referenced by popovers are dialogs. Focus moves in when one opens, and Esc or a Tab past either end closes it and returns focus to its button.
 - Next and Previous keep focus as the page changes. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
@@ -79,7 +83,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 - `404.html` recovery of old paths and split data files.
 - An automated hash test for the vendored libraries. The hashes are recorded in [viewer/vendor/README.md](../viewer/vendor/README.md).
 - Browser checks beyond settings behavior, such as one per file type.
-- A tab list for the sidebar tabs, real links for list rows, and a switch that turns off single-key shortcuts. Today every row in the New, Updated, Authors and History lists is a Tab stop, and Left and Right step files from most places on the page outside the tree.
+- A switch that turns off single-key shortcuts. Today Left and Right step files from most places on the page outside the tree and the sidebar tabs.
 
 [settings-spec.md](settings-spec.md#known-gaps) records any known gaps in what is built. [ideas.md](ideas.md) lists other features worth considering.
 

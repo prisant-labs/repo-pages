@@ -3,7 +3,8 @@
 
    tests/browser_checks.js runs inside the page, so it can only send synthetic events and cannot Tab.
    These checks press real keys through Playwright: skip links, the hidden panel, the phone drawer,
-   the file tree's Tab stop and arrow keys, the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
+   the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, outline focus,
+   the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
    and visible focus rings in light, dark and forced-colors modes. docs/settings-spec.md has the rules.
 
    It needs the Initech demo, because it opens the sample's files by path.
@@ -356,6 +357,83 @@ try {
     s = await tree();
     check("a mouse click makes the row the Tab stop, and Right still steps files", byMouse.path === t.first && byMouse.focus === null && byMouse.zero.join() === t.first && s.path === t.mid, `${byMouse.focus}, ${byMouse.zero.length} stops, then ${s.path}`);
     await page.evaluate(() => { document.getElementById("expandAll").click(); });
+  }
+
+  // The sidebar tabs, list links, CSV sort buttons and outline links.
+  {
+    const here = () => page.evaluate(() => { const a = document.activeElement; return { view: state.view, path: state.route && state.route.path, focusView: a.dataset.view || null, file: a.dataset.file || null, id: a.id, hash: location.hash }; });
+    await open(page, "#/p/" + sample.first, () => document.getElementById("nextBtn"));
+
+    // Tabs: Left and Right wrap, Home and End reach the ends, each move selects, and Tab leaves the list in one stop.
+    await keyFocus(page, '.nav-tab[data-view="folders"]');
+    const seq = [];
+    for (const k of ["ArrowRight", "ArrowRight", "End", "ArrowRight", "ArrowLeft", "Home"]) { await page.keyboard.press(k); await page.waitForTimeout(100); const h = await here(); seq.push(`${h.focusView}/${h.view}/${h.path === sample.first}`); }
+    const want = ["added", "updated", "history", "folders", "history", "folders"].map(v => `${v}/${v}/true`);
+    check("arrow keys, Home and End move between the sidebar tabs and select them", JSON.stringify(seq) === JSON.stringify(want), seq.join(" "));
+    await page.keyboard.press("Tab");
+    check("Tab leaves the tab list in one stop", (await here()).id === "filterInput", (await here()).id);
+
+    // List links: Space does not follow one, Enter does and moves focus to the content, and Ctrl-click and middle-click open a new tab.
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="history"]').click());
+    const others = await page.evaluate(() => [...document.querySelectorAll("#navView .recent-item")].map(r => r.dataset.file).filter(p => p !== state.route.path).slice(0, 2));
+    if (others.length === 2) {
+      const sel = p => `#navView .recent-item[data-file="${p}"]`;
+      await keyFocus(page, sel(others[0]));
+      await page.keyboard.press("Space"); await page.waitForTimeout(250);
+      let h = await here();
+      check("Space does not follow a list link", h.path === sample.first && h.file === others[0], `${h.path}, focus ${h.file}`);
+      for (const how of [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
+        const popupWait = ctx.waitForEvent("page", { timeout: 4000 }).catch(() => null);
+        await page.click(sel(others[1]), how);
+        const popup = await popupWait; await page.waitForTimeout(150);
+        h = await here();
+        const url = popup ? popup.url() : "";
+        if (popup) await popup.close();
+        check(`${how.button ? "middle-click" : "Ctrl-click"} on a list link opens it in a new tab and leaves this page alone`, url.includes("#/p/" + others[1].split("/").map(encodeURIComponent).join("/")) && h.path === sample.first, url || `no new tab, route ${h.path}`);
+      }
+      await keyFocus(page, sel(others[0]));
+      await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+      h = await here();
+      check("Enter on a list link opens it and moves focus to the content", h.path === others[0] && h.id === "mainBody", `${h.path}, ${h.id}`);
+    } else res.skip.push("list links: History holds fewer than two other files");
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+
+    // CSV: Enter on a column's button sorts, aria-sort follows, and focus stays on that column after the redraw.
+    if (sample.csv) {
+      await open(page, "#/p/" + sample.csv, () => document.querySelector("#csvTable thead"));
+      const sorted = [];
+      await keyFocus(page, '#csvTable .csv-sort[data-col="0"]');
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press("Enter"); await page.waitForTimeout(100);
+        sorted.push(await page.evaluate(() => { const a = document.activeElement, th = a.closest("th"); return `${a.dataset.col}:${th && th.getAttribute("aria-sort")}:${document.querySelectorAll("#csvTable th[aria-sort]").length}`; }));
+      }
+      check("Enter sorts a CSV column, aria-sort follows, and focus stays on the column", sorted.join() === "0:ascending:1,0:descending:1", sorted.join());
+    } else res.skip.push("CSV sort: no CSV in the sample");
+
+    // Outline links and in-document anchors move focus to the heading and leave the route alone.
+    await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-body h2, .md-body h3"));
+    await page.waitForTimeout(300);
+    const toc = await page.evaluate(() => { const a = document.querySelectorAll(".toc a")[1]; return a ? { id: a.dataset.anchor, href: a.getAttribute("href") } : null; });
+    if (toc) {
+      check("outline links carry the section's route", toc.href === "#/p/handbook/policies/tps-reports.md#" + toc.id, toc.href);
+      const before = await here();
+      await keyFocus(page, `.toc a[data-anchor="${toc.id}"]`);
+      await page.keyboard.press("Enter"); await page.waitForTimeout(200);
+      const h = await here();
+      check("an outline link moves focus to its heading and leaves the route alone", h.id === toc.id && h.hash === before.hash, `${h.id}, ${h.hash}`);
+    } else res.skip.push("outline: tps-reports.md has fewer than two sections");
+    const jump = await page.evaluate(async () => {
+      const head = [...document.querySelectorAll(".md-body h2, .md-body h3")].pop(); if (!head) return null;
+      const r = await renderMd(`[Jump](#${head.id.slice(2)})`, ""); const a = r.node.querySelector("a"); a.id = "kbJump";
+      document.querySelector(".md-body").prepend(a); return head.id;
+    });
+    if (jump) {
+      const before = await here();
+      await keyFocus(page, "#kbJump");
+      await page.keyboard.press("Enter"); await page.waitForTimeout(200);
+      const h = await here();
+      check("an in-document anchor moves focus to its heading and leaves the route alone", h.id === jump && h.hash === before.hash, `${h.id}, ${h.hash}`);
+    }
   }
 
   // Visible focus for one control of each kind, in light and dark.
