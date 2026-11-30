@@ -745,6 +745,166 @@ window.rpChecks = async function rpChecks() {
       for (const theme of ["light", "dark"]) { PREFS.theme = theme; applyTheme(); const cs = getComputedStyle(seg.firstChild), r = contrast(channels(cs.color), channels(cs.backgroundColor)); if (r < 4.5) segWeak.push(`${theme} ${r.toFixed(2)}`); }
       seg.remove(); Object.assign(PREFS, { theme: "system" }); applyTheme();
       check("the pressed segmented button reaches 4.5:1 in both themes", !segWeak.length, segWeak.join(", "));
+    // Map: the layout, the route, its cells, the table fallback, the keys and the label colors (docs/features.md, Map)
+    {
+      const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
+      const visit = async (hash, ready) => { location.hash = hash; return until(ready); };
+      const onMap = () => state.route && state.route.kind === "map" && q("#mapBox .m-c, #mainBody .error-banner");
+      const rootMap = () => onMap() && state.route.path === "" && state.route.missing === undefined;
+      // The map code may be missing, as on an older viewer. These stand-ins let every check run and fail by name.
+      const mh = p => typeof mapHref === "function" ? mapHref(p) : "missing mapHref", mt = () => typeof mapTree === "function" ? mapTree() : new Map([["", { kids: [] }]]);
+      const layoutOk = typeof treemapLayout === "function";
+      check("the map layout function exists", layoutOk);
+      if (layoutOk) {
+        // 1. Areas add up, no two rectangles overlap, and every rectangle lies inside the container
+        let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        const sizes = [[1000, 625], [320, 300], [1000, 120]], bad = [];
+        for (const [W, H] of sizes) for (const n of [1, 2, 7, 60, 400]) {
+          const items = Array.from({ length: n }, () => ({ weight: 1 + rnd() * 99 })).sort((a, b) => b.weight - a.weight), rs = treemapLayout(items, 10, 20, W, H);
+          const sum = rs.reduce((s, r) => s + r.w * r.h, 0), inside = rs.every(r => r.x >= 10 - 1e-6 && r.y >= 20 - 1e-6 && r.x + r.w <= 10 + W + 1e-6 && r.y + r.h <= 20 + H + 1e-6);
+          let overlap = false;
+          for (let i = 0; i < rs.length && !overlap; i++) for (let j = i + 1; j < rs.length; j++) {
+            const a = rs[i], b = rs[j]; if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1e-6 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1e-6) { overlap = true; break; }
+          }
+          const share = items.every((it, i) => Math.abs(rs[i].w * rs[i].h / (W * H) - it.weight / items.reduce((s, x) => s + x.weight, 0)) < 1e-6);
+          if (Math.abs(sum - W * H) > W * H * 0.005 || !inside || overlap || !share || rs.length !== n) bad.push(`${n} in ${W}x${H}`);
+        }
+        check("map layout: areas add up, nothing overlaps and everything stays inside", !bad.length, bad.join("; "));
+        // 2. One huge file beside many small ones: square-root weights keep every small file drawable
+        const docs = Array.from({ length: 40 }, (_, i) => 1024 * (1 + (i % 10))), all = [200 * 1048576, ...docs].map(b => ({ weight: Math.sqrt(b) })).sort((a, b) => b.weight - a.weight);
+        const big = treemapLayout(all, 0, 0, 1000, 625), small = big.filter(r => r !== big[0]);
+        check("map layout: with one 200 MB file, every 1 to 10 KB file is still at least 3 px wide and high", small.length === 40 && small.every(r => r.w >= 3 && r.h >= 3), `smallest ${Math.min(...small.map(r => Math.min(r.w, r.h))).toFixed(1)} px`);
+        check("map layout: an empty list, zero weights and zero size do not throw", treemapLayout([], 0, 0, 100, 100).length === 0 && treemapLayout([{ weight: 0 }], 0, 0, 100, 100)[0].w === 0 && treemapLayout([{ weight: 5 }], 0, 0, 0, 0)[0].h === 0);
+      }
+
+      // Dense folders: nothing draws below the minimum size, nothing overlaps, and the cell count is capped
+      const planOk = typeof mapPlan === "function";
+      check("the map planner exists", planOk);
+      if (planOk) {
+        const flat = (n, bytes) => { const kids = Array.from({ length: n }, (_, i) => ({ file: { group: "md" }, path: "x/f" + i, name: "f" + i, files: 1, bytes: bytes(i), w: Math.sqrt(Math.max(bytes(i), 1)), last: "" })).sort((a, b) => b.w - a.w); return { path: "x", name: "x", kids, files: n, bytes: kids.reduce((s, k) => s + k.bytes, 0), w: kids.reduce((s, k) => s + k.w, 0), last: "" }; };
+        const judge = (name, node, W, H, filesTotal) => {
+          const plan = mapPlan(node, W, H), problems = [], rs = plan.map(e => e.r), t0 = performance.now();
+          if (plan.length > 1500) problems.push(plan.length + " cells");
+          const small = plan.filter(e => !e.strip && (e.r.w < 23.9 || e.r.h < 15.9)).length; if (small) problems.push(small + " below 24x16");
+          for (let i = 0; i < rs.length && problems.length < 4; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01) { problems.push("overlap"); break; } }
+          const counted = plan.reduce((s, e) => s + (e.strip ? 0 : e.n.files), 0); if (counted !== filesTotal) problems.push(`${counted} of ${filesTotal} files accounted for`);
+          check(name, !problems.length, problems.join("; ") + ` (${plan.length} cells)`); return plan;
+        };
+        const dense = judge("a folder of 5,000 files at phone width draws no cell below 24 by 16 px, no overlap, at most 1,500 cells", flat(5000, i => 500 + (i % 50) * 100), 343, 300, 5000);
+        check("the files too small to draw share one cell that opens the table", dense.some(e => e.n.merged && !e.n.zoom && e.n.files > 1000), dense.filter(e => e.n.merged).map(e => e.n.files).join());
+        judge("a 100 MiB file beside an empty file still draws two usable cells", flat(2, i => i ? 0 : 100 * 1048576), 1000, 600, 2);
+        const big = judge("a folder of 20,000 files on a wide screen stays within the cell cap", flat(20000, i => 1 + (i * 7919) % 90000), 1000, 600, 20000);
+        check("the cap merges the rest into smaller files cells, not drops them", big.length <= 1500 && big.some(e => e.n.merged));
+        const nest = { path: "", name: "", kids: [flat(3000, i => 800 + i), flat(10, i => 5000)].map((k, i) => Object.assign(k, { path: "d" + i, name: "d" + i })), files: 3010, bytes: 1, w: 1, last: "" };
+        nest.kids.forEach(k => k.kids.forEach(c => { c.path = k.path + "/" + c.name; })); nest.w = nest.kids.reduce((s, k) => s + k.w, 0); nest.kids.sort((a, b) => b.w - a.w);
+        judge("a nested map of a dense folder and a small one keeps the same rules", nest, 700, 420, 3010);
+      }
+
+      // Names that are also Object.prototype names must not be mistaken for files
+      check("path lookups ignore names such as constructor and toString", BY_PATH.constructor === undefined && BY_PATH.toString === undefined && RENAMES.constructor === undefined && BY_PATH.__proto__ === undefined);
+      if (typeof mapTree === "function") {
+        const base = FILES[0], fake = { ...base, path: "constructor/a.txt", name: "a.txt", dir: "constructor", ext: "txt", label: "TXT", group: "other", bytes: 5000 }, fakeRoot = { ...base, path: "toString", name: "toString", dir: "", ext: "", label: "FILE", group: "other", bytes: 60000 };
+        FILES.push(fake, fakeRoot); BY_PATH[fake.path] = fake; BY_PATH[fakeRoot.path] = fakeRoot; DIRS.add("constructor"); MAP_NODES = null;
+        try {
+          const savedView = state.view; state.view = "folders";
+          try { renderSidebar(); } catch (e) { check("the tree builds with a folder named constructor", false, e.message); }
+          check("a folder named constructor is a folder in the tree and on the home page", !!q('#navView [data-folder="constructor"]') && renderHome().includes('data-folder="constructor"') && /constructor<\/b><span>1 files/.test(renderHome().replace(/<svg.*?<\/svg>/g, "")), "");
+          state.view = savedView;
+          await visit("#/map", () => state.route && state.route.kind === "map" && state.route.path === "" && q('#mapBox [data-p="constructor"]'));
+          const dir = q('#mapBox [data-p="constructor"]'); if (dir) dir.focus();
+          const f1 = (q("#mapInfo") || { textContent: "" }).textContent.includes("constructor/") && (q("#mapInfo") || { textContent: "" }).textContent.includes("1 file");
+          const file = q('#mapBox [data-p="toString"]'); if (file) file.focus();
+          const f2 = (q("#mapInfo") || { textContent: "" }).textContent.includes("toString") && (q("#mapInfo") || { textContent: "" }).textContent.includes("58.6 KB");
+          check("the map's details line works for a folder named constructor and a file named toString", !!dir && !!file && f1 && f2, (q("#mapInfo") || { textContent: "" }).textContent);
+          await visit("#/map/constructor", () => state.route && state.route.path === "constructor" && q("#mapBox .m-c"));
+          check("a map of a folder named constructor opens", state.route.path === "constructor" && qa("#mapBox .m-c").length === 1);
+        } finally {
+          FILES.splice(FILES.indexOf(fake), 1); FILES.splice(FILES.indexOf(fakeRoot), 1); delete BY_PATH[fake.path]; delete BY_PATH[fakeRoot.path]; DIRS.delete("constructor"); MAP_NODES = null;
+          try { renderSidebar(); } catch (e) { /* the fake folder is gone, so this only fails if the tree is already broken */ }
+        }
+      } else check("a folder named constructor is a folder in the tree and on the home page", false, "no map code");
+
+      // 3. The route draws every file of the folder, as a cell or inside a folder cell
+      const leafDirs = [...DIRS].filter(d => FILES.filter(f => f.dir === d).length > 1 && FILES.every(f => !f.path.startsWith(d + "/") || f.dir === d));
+      const cellsNow = () => qa("#mapBox .m-c");
+      if (await visit("#/map", rootMap)) {
+        const cells = cellsNow(), total = cells.reduce((s, c) => s + Number(c.dataset.n), 0);
+        check("the map route draws every file in the repository once", cells.length > 0 && total === FILES.length, `${total} of ${FILES.length} files in ${cells.length} cells`);
+        const strips = cells.filter(c => c.dataset.n === "0"), deep = strips.filter(c => c.dataset.p.includes("/"));
+        check("folders with room show their children inside, down to a third level", strips.length > 0 && strips.every(s => cells.some(c => c !== s && c.dataset.p.startsWith(s.dataset.p + "/"))) && deep.length > 0 && cells.some(c => c.dataset.file !== undefined && c.dataset.p.split("/").length >= 3), `${strips.length} strips, ${deep.length} below the first level, ${cells.length} cells`);
+        const empty = cells.filter(c => c.classList.contains("m-dir") && c.dataset.n !== "0" && !c.dataset.m && c.offsetWidth >= 70 && c.offsetHeight >= 36 && !c.querySelector(".m-sub"));
+        check("a folder cell with room says its file count and size", !empty.length, empty.map(c => c.dataset.p).join());
+        const sh = qa("h1").filter(h => !h.closest(".md-body")).map(h => h.textContent.trim());
+        check("the map route has one h1 and announces itself", sh.length === 1 && sh[0] === "Map of the repository" && await until(() => q("#srStatus").textContent === "Opened Map of the repository", 1500), sh.join("|") + " / " + q("#srStatus").textContent);
+        check("every map cell is a link named with its path", cells.every(c => c.tagName === "A" && c.getAttribute("href").startsWith("#/") && (c.getAttribute("aria-label") || "").startsWith(c.dataset.p)), `${cells.filter(c => !(c.getAttribute("aria-label") || "").startsWith(c.dataset.p)).length} unnamed`);
+        check("map file cells say size and type, and folder cells say how many files", cells.every(c => c.dataset.m ? /\d+ files? too small to draw, /.test(c.getAttribute("aria-label")) : c.dataset.file !== undefined ? /, [\d.]+ (B|KB|MB), \w+$/.test(c.getAttribute("aria-label")) : /, folder, \d+ files?, /.test(c.getAttribute("aria-label"))));
+        const tabs = cells.filter(c => c.getAttribute("tabindex") === "0");
+        check("the map is one Tab stop", tabs.length === 1 && cells.every(c => c === tabs[0] || c.getAttribute("tabindex") === "-1"), `${tabs.length} cells have tabindex 0`);
+        const sep = getComputedStyle(cells[0]);
+        check("map cells are separated by a 1px line in the page background", sep.borderRightWidth === "1px" && sep.borderBottomWidth === "1px" && sep.borderRightColor === getComputedStyle(document.body).backgroundColor, sep.borderRightColor);
+      } else check("the map route draws", false, "no cells");
+      check("home links to the map", await visit("#/", () => state.route && state.route.kind === "home" && q('#mainBody a[href="#/map"]')));
+      const topDir = [...DIRS].find(d => !d.includes("/"));
+      if (topDir) check("a folder page links to its map", await visit("#/f/" + topDir, () => state.route && state.route.kind === "f" && q("#headerRow2 .row2-right")) && !!q(`#headerRow2 a[href="${mh(topDir)}"]`));
+      if (leafDirs.length) {
+        const d = leafDirs[0], inDir = FILES.filter(f => f.dir === d), top = inDir.slice().sort((a, b) => b.bytes - a.bytes)[0];
+        if (await visit("#/map/" + d.split("/").map(encodeURIComponent).join("/"), () => onMap() && state.route.path === d)) {
+          const cells = cellsNow(), area = c => parseFloat(c.style.width) * parseFloat(c.style.height), largest = cells.slice().sort((a, b) => area(b) - area(a))[0];
+          check("a folder's map has one cell per file, and the largest file has the largest cell", cells.length === inDir.length && largest.dataset.p === top.path, `${cells.length} cells for ${inDir.length} files, largest ${largest.dataset.p}`);
+          // 6. The table lists the folder's contents by true size, largest first
+          const rows = qa(".map-page table.files tbody tr"), want = mt().get(d).kids.slice().sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path));
+          check("the map table lists the same files, largest first, with true sizes", rows.length === want.length && rows.every((r, i) => r.querySelector("a").textContent === want[i].name && r.children[2].textContent === fmtBytes(want[i].bytes)), rows.map(r => r.querySelector("a").textContent).join());
+        } else check("a folder's map has one cell per file", false, "route " + location.hash);
+      } else skip("map of a folder with only files: every folder here holds another folder");
+
+      // 4. A folder cell zooms and the breadcrumb follows. A file cell opens the file.
+      if (await visit("#/map", rootMap)) {
+        const strip = cellsNow().find(c => c.dataset.n === "0" || c.classList.contains("m-dir"));
+        if (strip) {
+          const dest = strip.dataset.p; strip.click();
+          const ok = await until(() => state.route.kind === "map" && state.route.path === dest && q("#mapBox .m-c"));
+          const trail = q(".map-crumbs [aria-current]");
+          check("a folder cell zooms the map, and the breadcrumb and heading follow", ok && location.hash === mh(dest) && trail && trail.textContent === dest.split("/").pop() && q("h1.primary-filename").textContent === "Map of " + dest, location.hash);
+          const up = q(".map-crumbs a");
+          check("the breadcrumb goes back up", !!up && up.getAttribute("href") === "#/map");
+          if (up) { up.click(); check("the root crumb returns to the whole map", await until(() => state.route.path === "")); }
+        } else skip("map zoom: the root map has no folder cell");
+        await visit("#/map", rootMap);
+        const fileCell = cellsNow().find(c => c.dataset.file !== undefined);
+        if (fileCell) { const p = fileCell.dataset.file; fileCell.click(); check("a file cell opens the file", await until(() => state.route.kind === "p" && state.route.path === p) && location.hash === pageHref(p), location.hash); }
+        else skip("map file click: no file cell at the root");
+      }
+      // 5. A folder that does not exist
+      await visit("#/map/not-a-folder", () => state.route && state.route.missing !== undefined && q("#mainBody .error-banner"));
+      const missingH1 = qa("h1").filter(h => !h.closest(".md-body")).map(h => h.textContent.trim());
+      check("a map of a missing folder has its own heading and route key", missingH1.length === 1 && missingH1[0] === "Map: not-a-folder is not a folder" && typeof routeKey === "function" && routeKey(state.route) !== routeKey({ kind: "map", path: "" }) && routeName(state.route) === missingH1[0], missingH1.join("|"));
+      check("a map of a missing folder says so and draws no cells", !!q("#mainBody .error-banner") && q("#mainBody .error-banner").getAttribute("role") === "alert" && !cellsNow().length && !!q('#mainBody a[href="#/map"]'));
+
+      // 7. Keys: the arrow keys walk the cells in layout order
+      if (await visit("#/map", rootMap)) {
+        const cells = cellsNow(), key = k => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+        const at = () => cells.indexOf(document.activeElement), trace = [];
+        cells[0].focus(); for (const k of ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp", "End", "Home", "ArrowUp"]) { key(k); trace.push(at()); }
+        check("each map arrow key lands on the expected cell, and Home and End jump", cells.length > 3 && JSON.stringify(trace) === JSON.stringify([1, 2, 1, 0, cells.length - 1, 0, 0]), JSON.stringify(trace));
+        check("the cell that has focus is the one Tab stop", cells.filter(c => c.tabIndex === 0).length === 1 && cells[0].tabIndex === 0);
+        cells[2].focus();
+        check("a focused map cell shows its details", (q("#mapInfo") || { textContent: "" }).textContent.includes(cells[2].dataset.p), (q("#mapInfo") || { textContent: "" }).textContent);
+      }
+
+      // 8. Every label reads at 4.5 to 1 against its own fill, in both themes, for every file type
+      const chan = c => c.match(/[\d.]+/g).slice(0, 3).map(Number), lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (a, b) => { const x = lum(chan(a)), y = lum(chan(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      if (await visit("#/map", rootMap)) {
+        const probes = ["md", "html", "data", "code", "media", "other"].map(g => { const a = document.createElement("a"); a.className = "m-c m-file g-" + g; a.textContent = g; q("#mapBox").append(a); return a; });
+        const folderProbe = document.createElement("a"); folderProbe.className = "m-c m-dir"; q("#mapBox").append(folderProbe); probes.push(folderProbe);
+        const low = [];
+        for (const theme of ["light", "dark"]) {
+          PREFS.theme = theme; applyTheme();
+          for (const el of [...probes, ...cellsNow().filter(c => c.textContent)]) { const s = getComputedStyle(el), r = ratio(s.color, s.backgroundColor); if (r < 4.5) low.push(`${theme} ${el.className} ${r.toFixed(2)}`); }
+        }
+        probes.forEach(p => p.remove()); PREFS.theme = defaults.theme; applyTheme();
+        check("map labels reach 4.5 to 1 on every file type fill, light and dark", !low.length, low.slice(0, 4).join("; "));
+      }
     }
 
     // Search, slice 1: headings. The index loads on first use, names rank first, and a result lands on its heading.
@@ -1088,7 +1248,7 @@ window.rpChecks = async function rpChecks() {
     }
 
     // Reveal off leaves the tree alone
-    const target = FILES.find(f => f.dir.includes("/") && "#/p/" + f.path !== savedHash);
+    const target =FILES.find(f => f.dir.includes("/") && "#/p/" + f.path !== savedHash);
     if (target) {
       PREFS.reveal = false; state.open.clear(); location.hash = "#/p/" + target.path; await wait(250);
       check("reveal off opens no folders", state.open.size === 0, `${state.open.size} opened`);
