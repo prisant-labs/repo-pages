@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-/* Check that Markdown renders on an ordinary built site, the kind the action publishes.
+/* Check that an ordinary built site, the kind the action publishes, serves what each page needs.
 
-   The browser checks run against the demo, which inlines marked and DOMPurify into the
-   page. An ordinary site loads them from _viewer/vendor/ by URL instead, so a wrong
-   MARKED_SRC or PURIFY_SRC would pass the browser checks while every published site
-   fell back to plain text. This check opens one Markdown file on an ordinary build and
-   fails unless both libraries load from the site and the file renders as Markdown.
+   The browser checks run against the demo, which inlines marked, DOMPurify and every generated
+   side file into the page. An ordinary site loads them by URL instead, so a wrong MARKED_SRC,
+   a wrong name under "outputs" or a missing shard would pass the browser checks while every
+   published site broke. This check opens a list of routes on an ordinary build. Each entry is a
+   route plus the requests that route must make and get a 200 for, and it fails on any miss.
 
    Usage:
      node tests/run_render_check.mjs <site-folder> [<route>]   default route: #/p/README.md
@@ -22,14 +22,15 @@ const route = process.argv[3] || "#/p/README.md";
 if (!target) { console.error("Usage: node tests/run_render_check.mjs <site-folder> [<route>]"); process.exit(2); }
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".md": "text/markdown; charset=utf-8" };
-const LIBS = { marked: /\/_viewer\/vendor\/marked-[^/]+\.js$/, DOMPurify: /\/_viewer\/vendor\/purify-[^/]+\.js$/ };
+const root = resolve(target);
+const read = async path => readFile(join(root, path), "utf-8");
+const listed = v => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter(p => typeof p === "string") : []);
 
 function serve(folder) {
-  const root = resolve(folder);
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
-    const file = normalize(join(root, path === "/" ? "index.html" : path));
-    if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
+    const file = normalize(join(folder, path === "/" ? "index.html" : path));
+    if (!file.startsWith(folder)) { res.writeHead(403).end(); return; }
     try {
       const body = await readFile(file);
       res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream" });
@@ -41,46 +42,113 @@ function serve(folder) {
   return new Promise(ok => server.listen(0, "127.0.0.1", () => ok(server)));
 }
 
-const server = await serve(target);
+/* What to check. Each entry:
+     route     the hash route to open
+     ready     a selector that shows the page has drawn
+     requests  [{ name, match, probe? }]: a request the route must make, matched against the URL
+               path (a RegExp, or a site-relative path), and the status it must get. A request
+               with probe: true is fetched from the page when the route did not make it. Use it
+               only for a file the viewer does not load yet, and drop it once the viewer does.
+     verify    async (page, problems) for anything else the route must show */
+const data = JSON.parse(await read("site-data.json"));
+const refsPath = listed(data.outputs && data.outputs.refs)[0];
+const shardPaths = listed(data.outputs && data.outputs.search);
+const refs = refsPath ? JSON.parse(await read(refsPath)) : null;
+
+// A build with Markdown headings must list search shards. Without this, a build that dropped
+// outputs.search would pass, because an entry is added only when shards are listed.
+const problems = [];
+const hasHeadings = async () => {
+  for (const f of data.files) {
+    if (/\.(md|markdown)$/i.test(f.path) && /^ {0,3}#{1,6}[ \t]+\S/m.test(await read(f.path))) return true;
+  }
+  return false;
+};
+if (!shardPaths.length && await hasHeadings()) problems.push("the build has Markdown headings but site-data.json lists no outputs.search");
+
+const checks = [{
+  route,
+  ready: ".md-body h1, .md-body h2, .md-plain",
+  requests: [
+    { name: "marked", match: /\/_viewer\/vendor\/marked-[^/]+\.js$/ },
+    { name: "DOMPurify", match: /\/_viewer\/vendor\/purify-[^/]+\.js$/ },
+  ],
+  async verify(page, problems) {
+    const seen = await page.evaluate(() => ({
+      plain: document.querySelectorAll(".md-plain").length,
+      heading: document.querySelector(".md-body h1, .md-body h2")?.textContent.trim() || "",
+      marked: typeof window.marked !== "undefined",
+      purify: typeof window.DOMPurify !== "undefined",
+    }));
+    if (!seen.marked || !seen.purify) problems.push("marked or DOMPurify is not defined in the page");
+    if (seen.plain) problems.push("the document fell back to plain text (.md-plain)");
+    if (!seen.heading) problems.push("no rendered heading in .md-body");
+    return seen;
+  },
+}];
+
+if (refsPath && Object.keys(refs.refs).length) {
+  const [file, list] = Object.entries(refs.refs)[0];
+  checks.push({
+    route: "#/p/" + file,
+    ready: "#refsBtn",
+    requests: [{ name: refsPath, match: "/" + refsPath }],
+    async verify(page, problems) {
+      const label = (await page.textContent("#refsBtn")).trim();
+      if (!label.endsWith(String(list.length + ((refs.more || {})[file] || 0)))) problems.push(`no Referenced by button with the right count on ${file} (got "${label}")`);
+      return { label };
+    },
+  });
+}
+
+if (shardPaths.length) {
+  checks.push({
+    route: "#/",
+    ready: "body",
+    requests: shardPaths.map(p => ({ name: p, match: "/" + p, probe: true })),
+    async verify(page, problems) {
+      const published = new Set(data.files.map(f => f.path));
+      let rows = 0;
+      for (const p of shardPaths) {
+        const shard = JSON.parse(await read(p));
+        if (shard.v !== 1 || !Array.isArray(shard.docs)) { problems.push(`${p} is not a version 1 shard`); continue; }
+        for (const [path, list] of shard.docs) {
+          if (!published.has(path)) problems.push(`${p} lists ${path}, which is not published`);
+          rows += list.length;
+        }
+      }
+      if (!rows) problems.push("the search shards hold no rows");
+      return { shards: shardPaths.length, rows };
+    },
+  });
+}
+
+const server = await serve(root);
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ channel: process.env.RP_BROWSER_CHANNEL || undefined });
-const problems = [];
+let routes = 0;
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  const loaded = {};
-  page.on("pageerror", e => problems.push(`page error: ${e.message}`));
-  page.on("response", r => {
-    for (const [lib, pattern] of Object.entries(LIBS)) if (pattern.test(new URL(r.url()).pathname)) loaded[lib] = r.status();
-  });
-  await page.goto(base + route);
-  await page.waitForSelector(".md-body h1, .md-body h2, .md-plain", { timeout: 15000 });
-  const seen = await page.evaluate(() => ({
-    plain: document.querySelectorAll(".md-plain").length,
-    heading: document.querySelector(".md-body h1, .md-body h2")?.textContent.trim() || "",
-    marked: typeof window.marked !== "undefined",
-    purify: typeof window.DOMPurify !== "undefined",
-  }));
-  for (const lib of Object.keys(LIBS)) {
-    if (loaded[lib] !== 200) problems.push(`${lib} did not load from _viewer/vendor/ (${loaded[lib] ? "status " + loaded[lib] : "no matching file was fetched"})`);
-  }
-  if (!seen.marked || !seen.purify) problems.push("marked or DOMPurify is not defined in the page");
-  if (seen.plain) problems.push("the document fell back to plain text (.md-plain)");
-  if (!seen.heading) problems.push("no rendered heading in .md-body");
-  console.log(`${base}${route} ${JSON.stringify({ ...seen, loaded })}`);
-
-  // The demo serves generated side files from the page, so only an ordinary site proves
-  // that each file listed under "outputs" in site-data.json loads by URL.
-  const data = JSON.parse(await readFile(join(resolve(target), "site-data.json"), "utf-8"));
-  const refsPath = data.outputs && data.outputs.refs;
-  if (refsPath) {
-    const refs = JSON.parse(await readFile(join(resolve(target), refsPath), "utf-8"));
-    const [file, list] = Object.entries(refs.refs)[0];
-    const status = await page.evaluate(async p => (await fetch(p)).status, refsPath);
-    if (status !== 200) problems.push(`${refsPath} returned ${status}`);
-    await page.goto(base + "#/p/" + file);
-    const label = await page.waitForSelector("#refsBtn", { timeout: 10000 }).then(b => b.textContent(), () => "");
-    if (!label.trim().endsWith(String(list.length + ((refs.more || {})[file] || 0)))) problems.push(`no Referenced by button with the right count on ${file} (got "${label.trim()}")`);
-    console.log(`${base}#/p/${file} refs ${JSON.stringify({ status, label: label.trim() })}`);
+  for (const check of checks) {
+    // A fresh context for each route, so a file an earlier route loaded is requested again.
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const statuses = {};
+    page.on("pageerror", e => problems.push(`page error: ${e.message}`));
+    page.on("response", r => { statuses[new URL(r.url()).pathname] = r.status(); });
+    await page.goto(base + check.route);
+    await page.waitForSelector(check.ready, { timeout: 15000 });
+    const got = {};
+    for (const want of check.requests) {
+      const hit = Object.keys(statuses).find(p => (want.match instanceof RegExp ? want.match.test(p) : p === want.match));
+      let status = hit ? statuses[hit] : undefined;
+      if (status === undefined && want.probe) status = await page.evaluate(async p => (await fetch(p)).status, want.match.slice(1));
+      got[want.name] = status;
+      if (status !== 200) problems.push(`${check.route}: ${want.name} was not served (${status ? "status " + status : "no matching request"})`);
+    }
+    const shown = await check.verify(page, problems);
+    routes++;
+    console.log(`${base}${check.route} ${JSON.stringify({ ...shown, requests: got })}`);
+    await context.close();
   }
 } catch (e) {
   problems.push(e.message);
@@ -89,5 +157,5 @@ try {
   server.close();
 }
 for (const p of problems) console.error(`FAIL: ${p}`);
-if (!problems.length) console.log("PASS: Markdown renders on the ordinary site, with both libraries loaded from the site.");
+if (!problems.length) console.log(`PASS: ${routes} routes on the ordinary site made every request they need.`);
 process.exit(problems.length ? 1 : 0);

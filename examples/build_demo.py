@@ -25,6 +25,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -187,6 +188,15 @@ def js_literal(value) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
+def fill(template: str, values: dict[str, str]) -> str:
+    """Put each value where its __NAME__ placeholder stands, in one pass.
+
+    Replacing the placeholders one after another would let a value that holds another
+    placeholder, such as a heading "__DATA__", be rewritten by the later replacement.
+    """
+    return re.sub(r"__([A-Z]+)__", lambda m: values[m.group(1)] if m.group(1) in values else m.group(0), template)
+
+
 def bundle(site: Path, out: Path) -> tuple[int, int]:
     html = (site / "index.html").read_text(encoding="utf-8")
     data = json.loads((site / "site-data.json").read_text(encoding="utf-8"))
@@ -213,10 +223,11 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
 
     vendor = sorted((site / "_viewer" / "vendor").glob("*.js"))
     inject = "".join(script_tag(v.read_text(encoding="utf-8")) for v in vendor)
-    generated = {p: json.loads((site / p).read_text(encoding="utf-8")) for p in data.get("outputs", {}).values()}
+    # An output is one path or a list of paths, such as the search shards.
+    listed = [p for v in data.get("outputs", {}).values() for p in ([v] if isinstance(v, str) else v)]
+    generated = {p: json.loads((site / p).read_text(encoding="utf-8")) for p in listed}
     # File contents go in last, so no later replacement can touch text inside a file.
-    embed = EMBED_JS.replace("__GENERATED__", js_literal(generated)).replace("__DATA__", js_literal(data))
-    inject += script_tag(embed.replace("__FILES__", js_literal(files)))
+    inject += script_tag(fill(EMBED_JS, {"DATA": js_literal(data), "FILES": js_literal(files), "GENERATED": js_literal(generated)}))
     html = html.replace(MAIN_SCRIPT, inject + MAIN_SCRIPT)
     # Pre-launch, like the projects hub. Remove the robots tag when the project is announced.
     html = html.replace("<title>Repo Pages</title>", f'<meta name="robots" content="noindex" />\n<title>{SITE_CONFIG["title"]} (demo)</title>', 1)

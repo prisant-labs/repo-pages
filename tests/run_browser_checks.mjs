@@ -52,6 +52,9 @@ try {
   await page.goto(base + route);
   await page.waitForSelector("#settingsBtn");
   await page.waitForFunction(name => document.title.includes(name), docName, { timeout: 15000 });
+  // Markdown snippets with the headings marked must render, shared with the generator's tests.
+  const cases = JSON.parse(await readFile(join(HERE, "heading-cases.json"), "utf-8")).cases;
+  await page.evaluate(c => { window.__headingCases = c; }, cases);
   await page.addScriptTag({ path: CHECKS });
   const raw = await page.evaluate(() => window.rpChecksResult);
   const result = JSON.parse(raw);
