@@ -66,6 +66,12 @@ SWAPS = [
      "const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${RP_EMBED.enc(p)}`;"),
     ("${CONFIG.repoUrl}/commits/${CONFIG.branch}/${fileUrl(f.path)}",
      "${CONFIG.repoUrl}/commits/${CONFIG.branch}/${RP_EMBED.enc(f.path)}"),
+    # The demo carries Mermaid as inert text. Take it once, at boot, before any content is drawn, and only from a
+    # text/plain script outside the content, so no element in a published file can stand in for it.
+    ("const MERMAID_INLINE = null;",
+     'const MERMAID_INLINE = (() => { const s = document.getElementById("rp-mermaid-lib"); '
+     'const ok = !!s && s.tagName === "SCRIPT" && s.type === "text/plain" && !s.closest("#mainBody"); '
+     'const text = ok ? s.textContent : null; if (s) s.remove(); return text; })();'),
 ]
 
 # Serves site-data.json and every file from inside the page. Blob URLs are
@@ -181,8 +187,16 @@ def replay(corpus: Path, history: dict, repo: Path) -> int:
     return len(commits)
 
 
+def script_text(js: str) -> str:
+    """Text that is safe inside a script element, as the HTML standard advises: no script end or start tag and no
+    comment opener, in any case. Each escape means the same inside a JavaScript string, regular expression or comment."""
+    js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
+    js = re.sub(r"<(script)", r"\\x3C\1", js, flags=re.I)
+    return re.sub(r"<(?=!--)", r"\\x3C", js)
+
+
 def script_tag(js: str) -> str:
-    return "<script>\n" + js.replace("</script", "<\\/script").replace("</SCRIPT", "<\\/SCRIPT") + "\n</script>\n"
+    return "<script>\n" + script_text(js) + "\n</script>\n"
 
 
 def vendor_script(path: Path) -> str:

@@ -913,6 +913,16 @@ class DemoEmbedTests(unittest.TestCase):
         # The library holds "<!--". After one, a "<script" inside would make the parser skip the real closing tag.
         self.assertEqual(tag.lower().count("<script"), 1)
         self.assertNotIn("Knut Sveidqvist", demo.vendor_script(next(vendor.glob("marked-*.js"))))  # only Mermaid gains it
+        self.assertNotIn("<!--", tag)  # escaped, so nothing after it can change how the closing tag is read
+
+    def test_script_text_escapes_script_tags_and_comment_openers_in_any_case(self):
+        demo_spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")
+        demo = importlib.util.module_from_spec(demo_spec)
+        demo_spec.loader.exec_module(demo)
+        got = demo.script_text('a="</Script>"; b="<SCRIPT src=x>"; c=/<!--/; d="</sCrIpT"')
+        self.assertEqual(got, 'a="<\\/Script>"; b="\\x3CSCRIPT src=x>"; c=/\\x3C!--/; d="<\\/sCrIpT"')
+        for bad in ("</script", "<script", "<!--"):
+            self.assertNotIn(bad, got.lower())
 
 
 class SearchTests(BuildTests):
@@ -1282,6 +1292,21 @@ class MermaidCopyTests(BuildTests):
             self.assertTrue(module.MERMAID_FENCE_LOOSE.search("Intro\n" + line + "\nx\n```\n"), line)
         for line in ["```mermaidx", "``` js mermaid", "Use `mermaid` here.", "mermaid", "```", "text ```mermaid"]:
             self.assertFalse(module.MERMAID_FENCE_LOOSE.search(line + "\n"), line)
+        # The viewer also draws a fence on a first line that starts with a byte-order mark, and raw HTML code blocks.
+        self.assertTrue(module.MERMAID_FENCE_LOOSE.search("﻿```mermaid\nflowchart TD\n```\n"))
+        for html in ['<pre><code class="language-mermaid">graph TD; A-->B</code></pre>', "<pre><code class='x language-mermaid'>", '<PRE><CODE CLASS="language-mermaid">']:
+            self.assertTrue(module.MERMAID_FENCE_LOOSE.search("Intro\n\n" + html + "\n"), html)
+        self.assertFalse(module.MERMAID_FENCE_LOOSE.search('<pre><code class="language-js">mermaid</code></pre>\n'))
+
+    def test_a_fence_after_a_byte_order_mark_copies_the_library(self):
+        (self.repo / "a.md").write_bytes(("﻿" + self.DIAGRAM).encode("utf-8"))  # written as bytes, the platform's codec may lack the mark
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_a_raw_html_mermaid_code_block_copies_the_library(self):
+        self.write("a.md", '# A\n\n<pre><code class="language-mermaid">graph TD; A-->B</code></pre>\n')
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
 
     def test_a_fence_in_an_excluded_hidden_or_unpublished_file_does_not_count(self):
         self.write("a.md", "# A\n")

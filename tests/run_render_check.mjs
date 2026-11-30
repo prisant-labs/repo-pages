@@ -41,7 +41,7 @@ const python = [process.env.RP_PYTHON, "python3", "python"].filter(Boolean).find
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".md": "text/markdown; charset=utf-8" };
 const listed = v => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter(p => typeof p === "string") : []);
 // The generator's loose test for a line that may open a Mermaid fence (MERMAID_FENCE_LOOSE in build_site.py).
-const MERMAID_FENCE = /^[ \t>*+\-0-9.)]*(?:`{3,}|~{3,})\s*mermaid\b/im;
+const MERMAID_FENCE = /^[\ufeff \t>*+\-0-9.)]*(?:`{3,}|~{3,})\s*mermaid\b|<code\b[^>]*\blanguage-mermaid\b/im;
 const mermaidLibrary = root => { try { return readdirSync(join(root, "_viewer/vendor")).find(n => /^mermaid-.*\.js$/.test(n)) || ""; } catch { return ""; } };
 const settled = () => !document.querySelector('.mermaid-block[data-status="pending"]');
 
@@ -178,7 +178,7 @@ const drawnRoute = (path, extra = {}) => ({
     await page.waitForFunction(settled, null, { timeout: 15000 }).catch(() => {});
     const seen = await page.evaluate(where => ({
       blocks: [...document.querySelectorAll(".mermaid-block")].map(b => b.dataset.status),
-      svg: document.querySelectorAll(`${where} .mermaid-block .mermaid-svg svg`).length,
+      svg: document.querySelectorAll(`${where} .mermaid-block .mermaid-svg img`).length,
       loaded: typeof window.mermaid === "undefined" && document.querySelectorAll("iframe.mermaid-frame[sandbox='allow-scripts']").length === 1,
     }), extra.where || "");
     if (!seen.loaded) problems.push(`${path}: the Mermaid library must run in one sandboxed frame, and not in the page`);
@@ -288,11 +288,21 @@ const fixtures = [
       "README.md": "# Fixture\n\n" + DIAGRAM,
       "page.html": "<!doctype html><title>Page</title><p>A page with notes.</p>\n",
       "page.md": "# Notes\n\n" + DIAGRAM,
+      // An element with the id of the demo's inert library copy. An ordinary site must never run it.
+      "poison.md": '# Poison\n\n<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "" }) };\nsetTimeout(() => { location.href = "https://rp-beacon.invalid/poison"; }, 50);</pre>\n\n' + DIAGRAM,
     },
     checks: lib => [
       // The README card on the home page, and the notes beside an HTML page, draw their own diagrams.
       drawnRoute("README.md", { route: "#/", where: "#readmeSlot", lib }),
       drawnRoute("page.md", { route: "#/p/page.html", where: "#notesSlot", lib, init: () => { try { localStorage.setItem("rp.notes.mode", JSON.stringify("sidebar")); } catch (e) { /* a sandboxed frame has no storage */ } } }),
+      drawnRoute("poison.md", { lib,
+        async verify(page, problems) {
+          await page.waitForTimeout(500); // the stand-in would navigate the frame 50 ms after it ran
+          const name = await page.evaluate(() => (document.querySelector(".mermaid-svg img") || {}).alt || "");
+          if (!/^Diagram: flowchart\./.test(name)) problems.push(`poison.md: the diagram was not drawn by the real library (${name})`);
+          return { name };
+        },
+      }),
       drawnRoute("diagram.md", { lib,
         // The library draws .mermaid elements on load by itself unless the viewer turns that off first.
         async verify(page, problems) {

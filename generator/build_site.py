@@ -937,7 +937,7 @@ MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid)$")
 # Deliberately looser than the scan, and independent of its fence state: a line that may open a
 # Mermaid fence anywhere, after any indent, list marker or block quote marker. A false yes costs
 # only the library's bytes, and a missed copy still shows the diagram's source.
-MERMAID_FENCE_LOOSE = re.compile(r"^[ \t>*+\-0-9.)]*(?:`{3,}|~{3,})\s*mermaid\b", re.I | re.M)
+MERMAID_FENCE_LOOSE = re.compile(r"^[\ufeff \t>*+\-0-9.)]*(?:`{3,}|~{3,})\s*mermaid\b|<code\b[^>]*\blanguage-mermaid\b", re.I | re.M)
 
 
 def diagram_files(repo: Path, files: list[str]) -> int:

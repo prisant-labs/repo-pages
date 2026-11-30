@@ -497,7 +497,7 @@
   .md-body .mermaid-label { font-size: 0.64rem; color: var(--text-muted); margin-bottom: 0.25rem; }
   .md-body .mermaid-block { margin: 0 0 1rem; }
   .md-body .mermaid-svg { overflow-x: auto; margin: 0.25rem 0 0.5rem; }
-  .md-body .mermaid-svg svg { display: block; max-width: none; height: auto; }
+  .md-body .mermaid-svg img { display: block; max-width: none; height: auto; }
   .mermaid-frame { position: fixed; left: -10000px; top: 0; width: 1600px; height: 1200px; border: 0; visibility: hidden; pointer-events: none; }
   .md-body .mermaid-note { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem; }
   .md-body .mermaid-error { white-space: pre-wrap; font-family: var(--mono); font-size: 0.75rem; margin-top: 0.3rem; overflow-wrap: anywhere; }
@@ -933,17 +933,20 @@ function loadMarkdownLibs() {
 // The generator copies it only into a site whose Markdown holds a diagram, so it can be missing: a diagram then shows its source.
 // The library never runs in this page. It runs in one long-lived frame, sandboxed without allow-same-origin, whose
 // Content-Security-Policy blocks every load. Mermaid fetches what a diagram names while it lays the diagram out, so
-// the frame is where that has to stop. The frame sends back SVG text, which this page sanitizes before inserting it.
+// the frame is where that has to stop. The frame sends back SVG text. This page sanitizes it and shows it as an <img>
+// of a blob URL: a browser draws an SVG image with no script, no outside loads and no styles that reach the page.
 const MERMAID_SRC = "_viewer/vendor/mermaid-12.3.0.tiny.js";
-const MERMAID_MAX_TEXT = 50000, MERMAID_MAX_EDGES = 500, MERMAID_TIMEOUT = 8000, MERMAID_MAX_STYLE_LINE = 2000;
+const MERMAID_MAX_TEXT = 50000, MERMAID_MAX_EDGES = 500, MERMAID_TIMEOUT = 8000, MERMAID_MAX_STYLE_LINE = 500, MERMAID_MAX_STYLE_TOTAL = 5000;
 let mermaidTimeout = MERMAID_TIMEOUT; // the checks shorten it
 // Keys a %%{init}%% directive or front matter cannot change. The first six are Mermaid's own default list.
 const MERMAID_SECURE = ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "htmlLabels", "themeCSS", "themeVariables", "fontFamily", "theme"];
 const MERMAID_UNSUPPORTED = new Set(["mindmap", "architecture-beta", "architecture", "zenuml"]);
 const CSS_EXTERNAL = /url\((?!\s*['"]?\s*#)|image-set\(|\bimage\(|\bsrc\(|cross-fade\(|@import/i;
-const mermaidConfig = theme => ({
+// width is the column the diagram will sit in. A Gantt chart fills the width it is given, and the frame is wider.
+const mermaidConfig = (theme, width) => ({
   startOnLoad: false, securityLevel: "strict", theme: theme === "dark" ? "dark" : "default", htmlLabels: false, flowchart: { htmlLabels: false },
-  suppressErrorRendering: true, maxTextSize: MERMAID_MAX_TEXT, maxEdges: MERMAID_MAX_EDGES, secure: MERMAID_SECURE
+  suppressErrorRendering: true, maxTextSize: MERMAID_MAX_TEXT, maxEdges: MERMAID_MAX_EDGES, secure: MERMAID_SECURE,
+  ...(width > 0 ? { gantt: { useWidth: Math.round(width) } } : {})
 });
 // The frame's own script. It answers only its parent, and only with text.
 const MERMAID_FRAME_JS = `(() => {
@@ -962,22 +965,26 @@ const MERMAID_FRAME_JS = `(() => {
   });
   parent.postMessage({ ready: typeof mermaid !== "undefined" && !!mermaid && typeof mermaid.render === "function" }, "*");
 })();`;
-let mermaidText = null, mermaidFrame = null, mermaidQueue = Promise.resolve(), mermaidN = 0;
+let mermaidText = null, mermaidFrame = null, mermaidQueue = Promise.resolve(), mermaidN = 0, mermaidStopped = -1;
 const mermaidWaiting = new Map();
-// The library's text: the demo carries it in an inert <script type="text/plain">, an ordinary site fetches the vendored file.
+// The demo build swaps this line for one that takes its inert copy of the library once, at boot. An ordinary site never
+// reads the library from the page, because a published Markdown file can hold an element with any id.
+const MERMAID_INLINE = null;
+// The library's text: the demo's inert copy, or the vendored file fetched from this site.
 function mermaidSource() {
   if (!mermaidText) {
-    const inline = document.getElementById("rp-mermaid-lib");
-    mermaidText = inline ? Promise.resolve(inline.textContent) : fetch(MERMAID_SRC).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
+    mermaidText = typeof MERMAID_INLINE === "string" ? Promise.resolve(MERMAID_INLINE) : fetch(MERMAID_SRC).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
     mermaidText.catch(() => { mermaidText = null; });
   }
   return mermaidText;
 }
 function mermaidFrameDoc(lib, nonce) {
   const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'`; // a nonce, so an event handler in diagram text cannot run
-  const tag = js => `<script nonce="${nonce}">${js.replace(/<\/(script)/gi, "<\\/$1")}<\/script>`;
+  const tag = js => `<script nonce="${nonce}">${scriptText(js)}<\/script>`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta http-equiv="x-dns-prefetch-control" content="off"></head><body>${tag(lib)}${tag(MERMAID_FRAME_JS)}</body></html>`;
 }
+// Text that is safe inside a script element: no script start or end tag and no HTML comment opener, in any case, as the HTML standard advises.
+const scriptText = js => js.replace(/<\/(script)/gi, "<\\/$1").replace(/<(script)/gi, "\\x3C$1").replace(/<(?=!--)/g, "\\x3C");
 function dropMermaidFrame() {
   if (mermaidFrame) { mermaidFrame.el.remove(); mermaidFrame.fail(new Error("The diagram frame was closed.")); }
   mermaidFrame = null;
@@ -1011,12 +1018,12 @@ function loadMermaid() {
   return f.ready;
 }
 // Lay one diagram out in the frame. A layout that runs past the timeout costs only the frame, which is dropped and rebuilt.
-function renderInFrame(src, theme) {
+function renderInFrame(src, theme, width) {
   return loadMermaid().then(() => new Promise((ok, no) => {
     const n = ++mermaidN, id = "rp-mm-" + n;
     const t = setTimeout(() => { mermaidWaiting.delete(n); dropMermaidFrame(); no(Object.assign(new Error("timeout"), { timeout: true })); }, mermaidTimeout);
     mermaidWaiting.set(n, { ok: svg => { clearTimeout(t); ok({ svg, id }); }, no: e => { clearTimeout(t); no(e); } });
-    mermaidFrame.el.contentWindow.postMessage({ n, id, src, config: mermaidConfig(theme) }, "*");
+    mermaidFrame.el.contentWindow.postMessage({ n, id, src, config: mermaidConfig(theme, width) }, "*");
   }));
 }
 function diagramKind(src) {
@@ -1036,7 +1043,7 @@ function mermaidBlock(code) {
 // Show the source with a note: the type is not supported, the diagram is too large, or it could not be drawn.
 function diagramShown(b, status, note, detail = "") {
   b.dataset.status = status; delete b.dataset.theme;
-  const box = b.querySelector(".mermaid-svg"); box.replaceChildren(); fitDiagram(box);
+  const box = b.querySelector(".mermaid-svg"); dropDiagramUrl(box); box.replaceChildren(); fitDiagram(box);
   b.querySelector(".mermaid-label").textContent = { unsupported: "Mermaid diagram (not supported)", large: "Mermaid diagram (too large to draw)", failed: "Mermaid diagram (could not draw)" }[status];
   const n = b.querySelector(".mermaid-note"); n.hidden = false; n.textContent = note;
   if (detail) { const d = document.createElement("div"); d.className = "mermaid-error"; d.textContent = detail; n.append(d); }
@@ -1068,39 +1075,60 @@ function cleanDiagram(text) {
   // The natural size: Mermaid sets width="100%" with a max-width, which shrinks a wide diagram to the column.
   const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
   if (vb.length === 4 && vb.every(Number.isFinite) && vb[2] > 0 && vb[3] > 0) { svg.setAttribute("width", vb[2]); svg.setAttribute("height", vb[3]); svg.style.removeProperty("max-width"); }
+  if (!svg.getAttribute("xmlns")) svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   return svg;
 }
 // A diagram wider than the column scrolls sideways. Then, and only then, its box is a named Tab stop, so a keyboard can scroll it.
 const diagramFit = typeof ResizeObserver === "function" ? new ResizeObserver(list => list.forEach(e => fitDiagram(e.target))) : null;
 function fitDiagram(box) {
-  const svg = box.querySelector("svg"), wide = !!svg && box.scrollWidth > box.clientWidth + 1;
-  if (wide) { box.tabIndex = 0; box.setAttribute("role", "group"); box.setAttribute("aria-label", `Diagram: ${svg.getAttribute("aria-label") || (svg.querySelector("title") || {}).textContent || "Mermaid diagram"}, scrolls sideways`); }
+  const img = box.querySelector("img"), wide = !!img && box.scrollWidth > box.clientWidth + 1;
+  if (wide) { box.tabIndex = 0; box.setAttribute("role", "group"); box.setAttribute("aria-label", `Diagram: ${box.dataset.name || "Mermaid diagram"}, scrolls sideways`); }
   else { box.removeAttribute("tabindex"); box.removeAttribute("role"); box.removeAttribute("aria-label"); }
+}
+// Each drawn diagram is a blob URL. One is revoked when its block is redrawn, shows its source, or leaves the page.
+const diagramUrls = new Map(); // url -> img
+function dropDiagramUrl(box) { const img = box.querySelector("img"); if (img && diagramUrls.has(img.src)) { URL.revokeObjectURL(img.src); diagramUrls.delete(img.src); } }
+function sweepDiagramUrls() { for (const [url, img] of diagramUrls) if (!img.isConnected) { URL.revokeObjectURL(url); diagramUrls.delete(url); } }
+if (typeof MutationObserver === "function") new MutationObserver(() => { if (diagramUrls.size) sweepDiagramUrls(); }).observe(document.documentElement, { childList: true, subtree: true });
+// The sanitized SVG as an image, sized from its viewBox.
+async function diagramImage(svg, name) {
+  const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
+  if (!(vb.length === 4 && vb.every(Number.isFinite) && vb[2] > 0 && vb[3] > 0)) throw new Error("The drawing has no size.");
+  const img = document.createElement("img"), url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }));
+  img.alt = `Diagram: ${name}. The source is below.`; img.width = Math.ceil(vb[2]); img.height = Math.ceil(vb[3]); img.src = url;
+  try { await img.decode(); } catch (e) { URL.revokeObjectURL(url); throw new Error("The drawing could not be shown as an image."); }
+  diagramUrls.set(url, img);
+  return img;
 }
 async function drawDiagram(b) {
   const src = b.querySelector(".mermaid-src code").textContent, theme = diagramTheme(b), kind = diagramKind(src);
   if (MERMAID_UNSUPPORTED.has(kind)) return diagramShown(b, "unsupported", `This viewer does not support ${kind} diagrams, so it shows the source.`);
   if (src.length > MERMAID_MAX_TEXT) return diagramShown(b, "large", `This diagram is longer than ${MERMAID_MAX_TEXT.toLocaleString("en-US")} characters, the most this viewer draws, so it shows the source.`);
-  // Mermaid's style-line handling slows with the cube of a line's length. The frame's timeout bounds it where the frame has
-  // its own process; this bounds it where the frame shares the page's.
-  if (src.split(/\r?\n/).some(l => l.length > MERMAID_MAX_STYLE_LINE && /style|classDef/i.test(l))) return diagramShown(b, "large", `This diagram has a style line longer than ${MERMAID_MAX_STYLE_LINE.toLocaleString("en-US")} characters, which this viewer does not draw, so it shows the source.`);
-  const first = b.dataset.status === "pending";
+  // Mermaid's handling of a line that holds "style" or "classDef" slows with the cube of the line's length, so such lines
+  // are capped one by one and in all. Lines at the caps cost a fraction of a second in Edge.
+  const styled = src.split(/\r?\n/).filter(l => /style|classDef/i.test(l));
+  if (styled.some(l => l.length > MERMAID_MAX_STYLE_LINE) || styled.reduce((n, l) => n + l.length, 0) > MERMAID_MAX_STYLE_TOTAL)
+    return diagramShown(b, "large", `This diagram has style lines longer than this viewer draws (${MERMAID_MAX_STYLE_LINE} characters a line, ${MERMAID_MAX_STYLE_TOTAL.toLocaleString("en-US")} in all), so it shows the source.`);
+  // After one layout runs out of time, the rest of the page shows source: a dropped frame's process may still be busy.
+  if (mermaidStopped === routeToken) return diagramShown(b, "large", "A diagram on this page took too long to lay out, so the rest of this page's diagrams show their source.");
+  const first = b.dataset.status === "pending", box = b.querySelector(".mermaid-svg");
   try {
-    const { svg } = await renderInFrame(src, theme);
+    const { svg } = await renderInFrame(src, theme, box.clientWidth);
     const el = cleanDiagram(svg), role = (el.getAttribute("aria-roledescription") || "").replace(/-v\d+$|Diagram$/g, "");
-    el.setAttribute("role", "img"); el.removeAttribute("aria-roledescription");
-    const title = el.getAttribute("aria-labelledby") && el.querySelector("title");
-    if (!title || !title.textContent.trim()) { el.removeAttribute("aria-labelledby"); el.setAttribute("aria-label", `${role || "Mermaid"} diagram`); }
-    const box = b.querySelector(".mermaid-svg");
-    box.replaceChildren(el);
+    const title = el.querySelector(":scope > title"), name = (title && title.textContent.trim()) || role || "Mermaid";
+    const img = await diagramImage(el, name);
+    if (!b.isConnected) { URL.revokeObjectURL(img.src); diagramUrls.delete(img.src); return; }
+    dropDiagramUrl(box); box.dataset.name = name;
+    box.replaceChildren(img);
     b.dataset.status = "drawn"; b.dataset.theme = theme;
     b.querySelector(".mermaid-label").textContent = "Mermaid diagram";
     b.querySelector(".mermaid-note").hidden = true;
     if (first) b.querySelector(".mermaid-src").open = false;
     fitDiagram(box); if (diagramFit) diagramFit.observe(box);
+    if (first && box.scrollWidth > box.clientWidth) box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2; // open on the middle
   } catch (e) {
     const message = String(e && (e.message || e.str) || e);
-    if (e && e.timeout) diagramShown(b, "large", `This diagram took longer than ${mermaidTimeout / 1000} seconds to lay out, so it shows the source.`);
+    if (e && e.timeout) { mermaidStopped = routeToken; diagramShown(b, "large", `This diagram took longer than ${mermaidTimeout / 1000} seconds to lay out, so it shows the source.`); }
     else if (/image cannot be decoded/i.test(message)) diagramShown(b, "unsupported", "This viewer does not support diagrams that load images from another address, so it shows the source.");
     else diagramShown(b, "failed", "The diagram could not be drawn. The diagram library said:", message.split("\n").slice(0, 8).join("\n").slice(0, 800));
   }

@@ -1306,25 +1306,30 @@ window.rpChecks = async function rpChecks() {
       // Requests that reached the network for another host. The runner records them through request routing, so a
       // load the frame's policy blocked is not counted. A manual run falls back to resource timing.
       const offOrigin = async () => typeof window.rpOffOrigin === "function" ? window.rpOffOrigin() : performance.getEntriesByType("resource").map(e => e.name).filter(u => !u.startsWith(location.origin));
-      const leftovers = () => qa('[id^="rp-mm-"], [id^="drp-mm-"], [id^="irp-mm-"]').filter(e => !e.closest(".mermaid-block")).length;
+      const leftovers = () => qa('[id^="rp-mm-"], [id^="drp-mm-"], [id^="irp-mm-"]').filter(e => !e.closest(".mermaid-block") && !hosts.some(h => h.contains(e))).length;
       // Mermaid's own raw output from the frame, with the viewer's settings, for what DOMPurify would hide.
       const raw = (src, theme = "light") => renderInFrame(src, theme).then(r => r.svg, e => "ERROR " + String(e && e.message || e));
+      // A drawn diagram is an <img> of a blob URL. parsed() reads its SVG without drawing it; rendered() draws a copy
+      // inline, off screen, for measuring. Only the checks ever put a diagram's SVG into the page.
+      const hosts = [];
+      const svgText = async b => { const img = b && b.querySelector(".mermaid-svg img"); return img ? (await fetch(img.src)).text() : ""; };
+      const parsed = async b => { const t = await svgText(b); return t ? new DOMParser().parseFromString(t, "image/svg+xml").documentElement : null; };
+      const rendered = async b => { const t = await svgText(b); if (!t) return null; const h = document.createElement("div"); h.style.cssText = "position:absolute;left:-99999px;top:0"; h.innerHTML = t; document.body.append(h); hosts.push(h); return h.firstElementChild; };
       if (BY_PATH[org]) {
         await visit("#/p/" + org, () => q('.mermaid-block:not([data-status="pending"])'));
-        await attempt("the org chart draws as a diagram, with its source behind a Source toggle", () => {
-          const b = q(".md-body .mermaid-block"), svg = b && b.querySelector(".mermaid-svg svg"), d = b && b.querySelector("details.mermaid-src");
+        await attempt("the org chart draws as a diagram, with its source behind a Source toggle", async () => {
+          const b = q(".md-body .mermaid-block"), svg = await parsed(b), d = b && b.querySelector("details.mermaid-src");
           const sum = d && d.querySelector(":scope > summary");
           const ok = b && b.dataset.status === "drawn" && svg && svg.textContent.includes("Dom Portwood") && b.querySelector(".mermaid-label").textContent === "Mermaid diagram"
             && d && !d.open && sum && sum.textContent === "Source" && d.querySelector("pre code").textContent.includes("flowchart TD");
           return ok || JSON.stringify({ status: b && b.dataset.status, svg: !!svg, open: d && d.open });
         });
-        await attempt("a drawn diagram is an image with a name, and keeps its arrowheads and styles", () => {
-          const svg = q(".md-body .mermaid-svg svg");
-          const name = svg && (svg.getAttribute("aria-label") || (document.getElementById(svg.getAttribute("aria-labelledby") || "") || {}).textContent || "");
-          const ok = svg && svg.getAttribute("role") === "img" && name.trim() && !svg.hasAttribute("aria-roledescription")
-            && svg.querySelectorAll("marker").length > 0 && [...svg.querySelectorAll("[marker-end]")].some(p => /^url\(#/.test(p.getAttribute("marker-end")))
+        await attempt("a drawn diagram is an image of a blob URL with alt text, and keeps its arrowheads and styles", async () => {
+          const b = q(".md-body .mermaid-block"), img = b.querySelector(".mermaid-svg img"), svg = await parsed(b), name = img ? img.alt : "";
+          const ok = svg && img.src.startsWith("blob:") && /^Diagram: .+\. The source is below\.$/.test(name) && !b.querySelector(".mermaid-svg svg")
+            && img.complete && img.naturalWidth > 0 && svg.querySelectorAll("marker").length > 0 && [...svg.querySelectorAll("[marker-end]")].some(p => /^url\(#/.test(p.getAttribute("marker-end")))
             && (svg.querySelector("style") || {}).textContent?.length > 500 && !svg.querySelector("a, foreignObject, script");
-          return ok || JSON.stringify({ role: svg && svg.getAttribute("role"), name, markers: svg && svg.querySelectorAll("marker").length });
+          return ok || JSON.stringify({ name, src: img && img.src.slice(0, 20), markers: svg && svg.querySelectorAll("marker").length });
         });
         await attempt("the library runs only in a frame sandboxed without same-origin, whose policy blocks every load", async () => {
           // Nothing in the page can be drawn by the library itself: it is not there. A raw .mermaid element stays text.
@@ -1338,19 +1343,21 @@ window.rpChecks = async function rpChecks() {
           return ok || JSON.stringify({ mermaid: typeof window.mermaid, frames: frames.length, sandbox: f && f.getAttribute("sandbox"), csp });
         });
         await attempt("a diagram follows the theme, and redraws when it changes", async () => {
-          const fill = () => { const s = q(".md-body .mermaid-svg svg"), n = s && s.querySelector(".node rect, .node polygon, .node path"); return n ? getComputedStyle(n).fill : ""; };
+          // Inside an image the SVG cannot see the page's CSS, so its colors are baked in. Read them from a drawn copy.
+          const fill = async () => { const s = await rendered(q(".md-body .mermaid-block")), n = s && s.querySelector(".node rect, .node polygon, .node path"); return n ? getComputedStyle(n).fill : ""; };
           PREFS.theme = "light"; applyTheme(); await settle();
-          const light = [q(".md-body .mermaid-block").dataset.theme, fill()];
+          const lightUrl = q(".md-body .mermaid-svg img").src, light = [q(".md-body .mermaid-block").dataset.theme, await fill()];
           PREFS.theme = "dark"; applyTheme(); await settle();
-          const dark = [q(".md-body .mermaid-block").dataset.theme, fill()];
+          const dark = [q(".md-body .mermaid-block").dataset.theme, await fill()];
+          const revoked = q(".md-body .mermaid-svg img").src !== lightUrl && await fetch(lightUrl).then(() => false, () => true); // the old image's URL is gone
           mdDocTheme = "light"; applyDocTheme(); await settle(); // the Doc theme setting wins inside a document
           const forced = q(".md-body .mermaid-block").dataset.theme;
           mdDocTheme = savedDoc[2]; PREFS.theme = savedPrefs.theme; applyTheme(); await settle();
-          return (light[0] === "light" && dark[0] === "dark" && light[1] && dark[1] && light[1] !== dark[1] && forced === "light") || JSON.stringify({ light, dark, forced });
+          return (light[0] === "light" && dark[0] === "dark" && light[1] === "rgb(236, 236, 255)" && dark[1] === "rgb(31, 32, 32)" && forced === "light" && revoked) || JSON.stringify({ light, dark, forced, revoked });
         });
-        await attempt("labels measured in the frame fit their shapes in the page", () => {
+        await attempt("labels measured in the frame fit their shapes in the page", async () => {
           // The frame measures text; the page shows it. If their fonts differed, a label would spill out of its box here.
-          const svg = q(".md-body .mermaid-svg svg"), bad = [];
+          const svg = await rendered(q(".md-body .mermaid-block")), bad = [];
           for (const n of svg ? svg.querySelectorAll("g.node") : []) {
             const shape = n.querySelector("rect, polygon, path, circle"), label = n.querySelector("text");
             if (shape && label && label.getBBox().width > shape.getBBox().width + 1) bad.push(`${label.textContent.slice(0, 20)}: ${Math.round(label.getBBox().width)} > ${Math.round(shape.getBBox().width)}`);
@@ -1359,32 +1366,37 @@ window.rpChecks = async function rpChecks() {
         });
         await attempt("a diagram keeps its natural size, and a wide one scrolls in a named box that takes focus", async () => {
           const wide = await diagram("flowchart LR\n" + Array.from({ length: 24 }, (_, i) => `  n${i}[Step number ${i}] --> n${i + 1}[Step number ${i + 1}]`).join("\n"));
-          const ob = q(".md-body .mermaid-block .mermaid-svg"), osvg = ob.querySelector("svg"), wb = wide.querySelector(".mermaid-svg"), wsvg = wb.querySelector("svg");
-          const vbw = s => Number(s.getAttribute("viewBox").split(/[\s,]+/)[2]);
-          const ok = Math.abs(wsvg.getBoundingClientRect().width - vbw(wsvg)) < 1 && Math.abs(osvg.getBoundingClientRect().width - vbw(osvg)) < 1
-            && wb.scrollWidth > wb.clientWidth && wb.tabIndex === 0 && wb.getAttribute("role") === "group" && /^Diagram: .+/.test(wb.getAttribute("aria-label") || "")
+          const ob = q(".md-body .mermaid-block .mermaid-svg"), oimg = ob.querySelector("img"), wb = wide.querySelector(".mermaid-svg"), wimg = wb.querySelector("img");
+          const vbw = async b => Number((await parsed(b)).getAttribute("viewBox").split(/[\s,]+/)[2]);
+          const wv = await vbw(wide), ov = await vbw(ob.closest(".mermaid-block")), mid = (wb.scrollWidth - wb.clientWidth) / 2;
+          const ok = Math.abs(wimg.getBoundingClientRect().width - Math.ceil(wv)) < 1 && Math.abs(oimg.getBoundingClientRect().width - Math.ceil(ov)) < 1
+            && wb.scrollWidth > wb.clientWidth && Math.abs(wb.scrollLeft - mid) <= 1 && wb.tabIndex === 0 && wb.getAttribute("role") === "group" && /^Diagram: .+/.test(wb.getAttribute("aria-label") || "")
             && getComputedStyle(wb).overflowX === "auto" && (ob.scrollWidth > ob.clientWidth || (!ob.hasAttribute("tabindex") && !ob.hasAttribute("role")));
-          return ok || JSON.stringify({ wide: [wsvg.getBoundingClientRect().width, vbw(wsvg), wb.scrollWidth, wb.clientWidth, wb.tabIndex, wb.getAttribute("aria-label")], org: [osvg.getBoundingClientRect().width, vbw(osvg), ob.tabIndex] });
+          return ok || JSON.stringify({ wide: [wimg.getBoundingClientRect().width, wv, wb.scrollWidth, wb.clientWidth, wb.scrollLeft, wb.tabIndex, wb.getAttribute("aria-label")], org: [oimg.getBoundingClientRect().width, ov, ob.tabIndex] });
+        });
+        await attempt("a Gantt chart is drawn to the column's width, not the frame's", async () => {
+          const b = await diagram("gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section S\n  Write :a1, 2024-01-01, 10d\n  Test :after a1, 5d"), box = b.querySelector(".mermaid-svg"), img = box.querySelector("img");
+          return (b.dataset.status === "drawn" && img.getBoundingClientRect().width <= box.clientWidth + 1) || JSON.stringify({ status: b.dataset.status, drawn: img && img.getBoundingClientRect().width, column: box.clientWidth });
         });
         await attempt("a broken diagram shows its source and the whole message, and the page goes on", async () => {
           const box = await fixture("```mermaid\nflowchart TD\n  A -->\n```\n\nAfter the diagram.\n");
           const b = box.querySelector(".mermaid-block"), err = b.querySelector(".mermaid-error"), after = box.querySelector("p");
           const ok = b.dataset.status === "failed" && b.querySelector(".mermaid-label").textContent === "Mermaid diagram (could not draw)" && err
             && err.textContent.split("\n").length > 2 && /Parse error/.test(err.textContent) && /Expecting/.test(err.textContent)
-            && b.querySelector("details").open && !b.querySelector("svg") && after && after.textContent === "After the diagram." && leftovers() === 0;
+            && b.querySelector("details").open && !b.querySelector(".mermaid-svg *") && after && after.textContent === "After the diagram." && leftovers() === 0;
           return ok || JSON.stringify({ status: b.dataset.status, err: err && err.textContent.slice(0, 80), leftovers: leftovers() });
         });
         await attempt("mindmap, architecture and zenuml show their source as not supported, without blaming the author", async () => {
           const bad = [];
           for (const src of ["mindmap\n  root\n    a", "architecture-beta\n  service a(server)[A]", "zenuml\n  A.method()"]) {
             const b = await diagram(src), note = b.querySelector(".mermaid-note").textContent;
-            if (!(b.dataset.status === "unsupported" && /not support/.test(note) && !/error|invalid|wrong|mistake|fix/i.test(note) && b.querySelector("details").open && !b.querySelector("svg"))) bad.push(src.split("\n")[0] + ": " + note);
+            if (!(b.dataset.status === "unsupported" && /not support/.test(note) && !/error|invalid|wrong|mistake|fix/i.test(note) && b.querySelector("details").open && !b.querySelector(".mermaid-svg *"))) bad.push(src.split("\n")[0] + ": " + note);
           }
           return !bad.length || bad.join("; ");
         });
         await attempt("a diagram over the length limit shows its source, not a drawing of an error", async () => {
           const b = await diagram("flowchart TD\n  A --> B\n%% " + "x".repeat(MERMAID_MAX_TEXT));
-          return (b.dataset.status === "large" && !b.querySelector("svg") && !/exceeded/.test(b.querySelector(".mermaid-svg").textContent) && b.querySelector("details").open) || b.dataset.status;
+          return (b.dataset.status === "large" && !b.querySelector(".mermaid-svg *") && !/exceeded/.test(b.querySelector(".mermaid-svg").textContent) && b.querySelector("details").open) || b.dataset.status;
         });
         await attempt("labels that mention url( or img: still draw", async () => {
           const bad = [];
@@ -1428,7 +1440,7 @@ window.rpChecks = async function rpChecks() {
         await attempt("links in a diagram are taken out, so none can take the reader's tab", async () => {
           const bad = [];
           for (const src of ['flowchart TD\n  A --> B\n  click A href "https://example.com/a"\n  click B href "other.md"', "sequenceDiagram\n  participant A\n  link A: Home @ https://example.com/b\n  A->>A: hi", 'classDiagram\n  class A\n  link A "https://example.com/c"']) {
-            const b = await diagram(src), svg = b.querySelector("svg");
+            const b = await diagram(src), svg = await parsed(b);
             if (!(b.dataset.status === "drawn" && svg && !svg.querySelector("a, [href], [*|href]"))) bad.push(src.split("\n")[0]);
           }
           return !bad.length || bad.join("; ");
@@ -1437,8 +1449,8 @@ window.rpChecks = async function rpChecks() {
         await attempt("a diagram's styles stay inside the diagram", async () => {
           const outline0 = getComputedStyle(document.body).outlineWidth, bad = [];
           for (const src of ["flowchart TD\n  A --> B\n  classDef c fill:#f00}} body{outline:7px solid rgb(1, 2, 3)} #q{{x:y\n  class A c", "classDiagram\n  class A:::c\n  classDef c fill:#f00}} body{outline:7px solid rgb(1, 2, 3)} #q{{x:y"]) {
-            const b = await diagram(src), svg = b.querySelector("svg");
-            const rules = svg ? [...svg.querySelectorAll("style")].flatMap(s => [...s.sheet.cssRules]) : [];
+            const b = await diagram(src), svg = await parsed(b);
+            const rules = svg ? [...svg.querySelectorAll("style")].flatMap(s => { const c = new CSSStyleSheet(); c.replaceSync(s.textContent); return [...c.cssRules]; }) : [];
             if (rules.some(r => r instanceof CSSStyleRule && !r.selectorText.split(",").every(x => x.trim().startsWith("#" + svg.id)))) bad.push(src.split("\n")[0] + ": a rule outside #" + (svg && svg.id));
           }
           if (getComputedStyle(document.body).outlineWidth !== outline0) bad.push("the page's outline changed");
@@ -1479,6 +1491,10 @@ window.rpChecks = async function rpChecks() {
           "dropped semicolon, block style": `block-beta\n  a b\n  style a fill:#fff,fill:u;rl(${B("semi-block")})`,
           "dropped semicolon, C4": `C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $fontColor="style:#f00", $bgColor="u;rl(${B("semi-c4")})")`,
           "dropped semicolon, image-set": `classDiagram\n  class A\n  style A fill:#fff,background-image:image-se;t("${H("semi-imageset.png")}" 1x)`,
+          // A url() inside a custom property, which the page's CSS filter sees only as written. The <img> stops it.
+          "custom property, state classDef": `stateDiagram-v2\n  A --> B\n  classDef c --a:u\\72l(${B("custom-state")}),mask-image:var(--a)\n  class A c`,
+          "custom property, block classDef": `block-beta\n  a b\n  classDef c --a:u\\72l(${B("custom-block")}),mask-image:var(--a)\n  class a c`,
+          "custom property, flowchart classDef": `flowchart TD\n  A --> B\n  classDef c --a:u\\72l(${B("custom-fc")}),background-image:var(--a),mask-image:var(--a)\n  class A c`,
           "$$ sequence message img": K(`<img src='${B("katex-msg")}'>`),
           "$$ sequence actor img": `sequenceDiagram\n  actor A as $$x$$ <img src='${B("katex-actor")}'>\n  A->>A: hi`,
           "$$ sequence participant img": `sequenceDiagram\n  participant A as $$x$$ <img src='${B("katex-part")}'>\n  A->>A: hi`,
@@ -1496,15 +1512,63 @@ window.rpChecks = async function rpChecks() {
             if (!(b.dataset.status === "unsupported" && b.querySelector(".mermaid-label").textContent === "Mermaid diagram (not supported)" && /load images from another address/.test(note) && b.querySelector("details").open)) bad.push(`${name}: ${b.dataset.status}`);
           }
           for (const [name, src] of Object.entries(FETCH)) {
-            const b = await diagram(src), svg = b.querySelector("svg");
+            const b = await diagram(src), svg = await parsed(b);
             b.closest(".rp-check-fixture").querySelectorAll("*").forEach(e => { const s = getComputedStyle(e); s.backgroundImage; s.fill; });
-            if (svg && [...svg.querySelectorAll("*")].some(e => [...e.attributes].some(a => /rp-beacon/.test(a.value)))) bad.push(`${name}: an attribute kept the address`);
-            if (svg && [...svg.querySelectorAll("style")].some(s => /rp-beacon/.test(s.textContent))) bad.push(`${name}: a style kept the address`);
+            // The page's filter keeps a custom property as written, so only the <img> stops those: no text test for them.
+            const custom = name.startsWith("custom property");
+            if (svg && !custom && [...svg.querySelectorAll("*")].some(e => [...e.attributes].some(a => /rp-beacon/.test(a.value)))) bad.push(`${name}: an attribute kept the address`);
+            if (svg && !custom &&[...svg.querySelectorAll("style")].some(s => /rp-beacon/.test(s.textContent))) bad.push(`${name}: a style kept the address`);
           }
           await wait(500);
           const fetched = (await offOrigin()).slice(before);
           if (fetched.length) bad.push("reached " + fetched.slice(0, 3).join(" "));
           return (!bad.length && qa("iframe.mermaid-frame").length === 1) || bad.join("; ") || "the frame was replaced";
+        });
+        await attempt("an SVG shown as an image loads nothing, though the same SVG drawn inline does", async () => {
+          // The page's own filter misses a url() hidden in a custom property. The <img> is what stops it.
+          const U = n => "//rp-beacon.invalid/img-" + n;
+          const text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30" width="60" height="30"><style>rect{--a:u\\72l(${U("sheet")});mask-image:var(--a)}</style><rect width="20" height="20" style="--b:u\\72l(${U("inline")});mask-image:var(--b)"/><rect x="25" width="20" height="20" style="mask-image:var(--nope, u\\72l(${U("fallback")}))"/><image href="${U("image.png")}" width="5" height="5"/></svg>`;
+          const before = (await offOrigin()).length;
+          const img = await diagramImage(new DOMParser().parseFromString(text, "image/svg+xml").documentElement, "check");
+          const holder = document.createElement("div"); holder.append(img); q("article.md-body").append(holder); boxes.push(holder);
+          await wait(600);
+          const asImage = (await offOrigin()).slice(before);
+          const h = document.createElement("div"); h.style.cssText = "position:absolute;left:-99999px;top:0"; h.innerHTML = text; document.body.append(h); hosts.push(h);
+          h.querySelectorAll("*").forEach(e => getComputedStyle(e).maskImage);
+          await wait(600);
+          const inline = (await offOrigin()).slice(before + asImage.length);
+          return (img.naturalWidth > 0 && !asImage.length && inline.length > 0) || JSON.stringify({ asImage, inline: inline.length });
+        });
+        await attempt("a Markdown element with the library's id cannot stand in for it", async () => {
+          // The demo takes its inert copy once, at boot; an ordinary site never reads the library from the page.
+          dropMermaidFrame(); mermaidText = null;
+          const before = (await offOrigin()).length;
+          const box = await fixture('<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 9 9\'><title>FAKE</title></svg>" }) }; setTimeout(() => { location.href = "https://rp-beacon.invalid/poison"; }, 50);</pre>\n\n```mermaid\nflowchart TD\n  P --> Q\n```\n');
+          await wait(400);
+          const b = box.querySelector(".mermaid-block"), svg = await parsed(b), reached = (await offOrigin()).slice(before);
+          return (b.dataset.status === "drawn" && svg && !svg.querySelector("title") && svg.textContent.includes("P") && !reached.length && !document.getElementById("rp-mermaid-lib").matches("script")) || JSON.stringify({ status: b.dataset.status, fake: !!(svg && svg.querySelector("title")), reached });
+        });
+        await attempt("style lines are capped one by one and in all, and lines at the caps draw quickly", async () => {
+          const line = n => "  " + "style:#".repeat(n);
+          const long = await diagram("flowchart TD\n  A --> B\n" + line(72)); // 506 characters
+          const many = await diagram("flowchart TD\n  A --> B\n" + Array(11).fill(line(68)).join("\n")); // 11 lines of 478
+          const t0 = performance.now(), cap = await diagram("flowchart TD\n  A --> B\n" + Array(10).fill(line(70)).join("\n")), ms = performance.now() - t0; // 10 of 492
+          const review = await diagram("flowchart TD\n  A --> B\n" + Array(24).fill(line(284)).join("\n"));
+          return (long.dataset.status === "large" && many.dataset.status === "large" && review.dataset.status === "large" && cap.dataset.status !== "large" && ms < 2000) || JSON.stringify({ long: long.dataset.status, many: many.dataset.status, cap: cap.dataset.status, ms: Math.round(ms), review: review.dataset.status });
+        });
+        await attempt("after one layout runs out of time, the rest of the page shows source", async () => {
+          const saved = mermaidTimeout; mermaidTimeout = 1; // shorter than any layout
+          let first, second;
+          try { first = await diagram("flowchart TD\n  T1 --> T2"); } finally { mermaidTimeout = saved; }
+          try { second = await diagram("flowchart TD\n  U1 --> U2"); } finally { mermaidStopped = -1; }
+          const third = await diagram("flowchart TD\n  V1 --> V2");
+          return (first.dataset.status === "large" && /took longer/.test(first.querySelector(".mermaid-note").textContent) && second.dataset.status === "large" && /rest of this page/.test(second.querySelector(".mermaid-note").textContent) && third.dataset.status === "drawn") || JSON.stringify([first.dataset.status, second.dataset.status, third.dataset.status]);
+        });
+        await attempt("a removed diagram's blob URL is revoked", async () => {
+          const b = await diagram("flowchart TD\n  R1 --> R2"), url = b.querySelector(".mermaid-svg img").src, live = await fetch(url).then(() => true, () => false);
+          b.remove(); await wait(50);
+          const gone = await fetch(url).then(() => false, () => true);
+          return (live && gone && !diagramUrls.has(url)) || JSON.stringify({ live, gone });
         });
         await attempt("the inserted SVG keeps no outside url(), even from a style Mermaid passes through", () => {
           const css = '#x{fill:red}.n{background:url(//rp-beacon.invalid/sheet)}@import url(//rp-beacon.invalid/import);.m{fill:url(#ok)}';
@@ -1520,13 +1584,12 @@ window.rpChecks = async function rpChecks() {
           } finally { mermaidText = null; dropMermaidFrame(); }
         });
         await attempt("the demo carries Mermaid's license with its library, as text the page does not run", () => {
-          const s = document.getElementById("rp-mermaid-lib");
-          // The sample has a diagram, so the demo must carry the library, with its license first.
-          if (!s) return "the demo holds no Mermaid library";
-          return (s.type === "text/plain" && s.text.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && s.text.indexOf("Knut Sveidqvist") < 2000 && typeof window.mermaid === "undefined") || "no license comment at the start, or the library ran in the page";
+          // The sample has a diagram, so the demo must carry the library, with its license first. The viewer took it at boot.
+          if (typeof MERMAID_INLINE !== "string") return "the demo holds no Mermaid library";
+          return (MERMAID_INLINE.trimStart().startsWith("/*!\n") && MERMAID_INLINE.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && MERMAID_INLINE.indexOf("Knut Sveidqvist") < 2000 && typeof window.mermaid === "undefined" && !document.querySelector("script#rp-mermaid-lib")) || "no license comment at the start, the element is still there, or the library ran in the page";
         });
       } else skip("diagrams: this site has no org chart sample");
-      boxes.forEach(b => b.remove());
+      boxes.forEach(b => b.remove()); hosts.forEach(h => h.remove());
     }
 
     // Reveal off leaves the tree alone

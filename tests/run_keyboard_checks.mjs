@@ -540,7 +540,7 @@ try {
       const ringSeen = await page.evaluate(RING, ".mermaid-src > summary");
       check("a diagram's Source toggle shows a visible focus ring", ringSeen.ok, JSON.stringify(ringSeen));
       // The drawn diagram is not a Tab stop: once links are taken out, Tab from the toggle goes past it.
-      const stops = await page.evaluate(() => document.querySelector(".mermaid-svg svg") ? [...document.querySelectorAll(".mermaid-svg *")].filter(e => e.tabIndex >= 0 || e.matches("a[href], [tabindex]")).length : "no drawn diagram");
+      const stops = await page.evaluate(() => document.querySelector(".mermaid-svg img") ? [...document.querySelectorAll(".mermaid-svg *")].filter(e => e.tabIndex >= 0 || e.matches("a[href], [tabindex]")).length : "no drawn diagram");
       check("a drawn diagram adds no Tab stops", stops === 0, `${stops} stops`);
       // A diagram wider than the column scrolls in its own box: a named Tab stop, with a ring, that Right and Left scroll.
       const wideReady = await page.evaluate(async () => {
