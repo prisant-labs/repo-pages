@@ -994,7 +994,7 @@ function wireCsv(text, sep) {
 
 /* ───────────── CSV charts: types, aggregation and an SVG chart built with DOM calls, so a cell never becomes markup ───────────── */
 const CSV_SAMPLE = 5000, CSV_MAX_BARS = 30, CSV_MAX_POINTS = 2000, SVG_NS = "http://www.w3.org/2000/svg";
-const CSV_TOTAL_ROW = /^totals?$/i;
+const CSV_TOTAL_ROW = /^(totals?|sum|grand\s+total)$/i;
 // A number: a leading + or currency symbol, thousands commas, a trailing % and (12.5) for a negative are accepted. The decimal mark is a point.
 function csvNum(s) {
   let t = String(s).trim(), neg = false;

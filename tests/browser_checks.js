@@ -713,7 +713,7 @@ window.rpChecks = async function rpChecks() {
         check("an ISO week must exist in its year", csvDate("2021-W53") === null && csvDate("2025-W53") === null && csvDate("2020-W53") === Date.UTC(2020, 11, 28) && csvDate("2026-W53") !== null && csvDate("2026-W54") === null);
         check("a date and time must be a real calendar day", csvDate("2026-02-31T00:00Z") === null && csvDate("2026-02-28T10:00Z") === Date.UTC(2026, 1, 28, 10) && csvDate("2026-02-28T24:00Z") === null);
         const rewards = csvPlan(["k", "n"], grid("A|1", "B|2", "Total Rewards|3"));
-        check("only a row labeled exactly Total or Totals is held out", !!rewards && rewards.total === null && csvSeries(rewards, 0, 1, "sum", false).pts.length === 3 && !!csvPlan(["k", "n"], grid("A|1", "B|2", "C|3", " totals |6")).total);
+        check("only a row labeled exactly Total or Totals is held out", !!rewards && rewards.total === null && csvSeries(rewards, 0, 1, "sum", false).pts.length === 3 && !!csvPlan(["k", "n"], grid("A|1", "B|2", "C|3", " totals |6")).total && ["Grand Total", "SUM", "Sum", "total"].every(l => !!csvPlan(["k", "n"], grid("A|1", "B|2", "C|3", l + "|6")).total) && ["Summer", "Total Rewards", "Subtotal"].every(l => csvPlan(["k", "n"], grid("A|1", "B|2", "C|3", l + "|6")).total === null));
         const dated = csvPlan(["label", "d", "n"], grid("a|2026-01-01|1", "b|2026-01-02|2", "c|2026-01-03|3", "Total||6")), dbox = document.createElement("div"); document.body.append(dbox);
         csvChart(dbox, dated)(); const dt = dbox.querySelector(".csv-total input"); dt.checked = true; dt.dispatchEvent(new Event("change"));
         const dnote = dbox.querySelector(".csv-chart-foot").textContent; dbox.remove();
