@@ -2495,6 +2495,7 @@ let searchTimer = 0;
 async function renderRoute(force) {
   clearTimeout(searchTimer); // a search page's pending retype must not send the reader back after they have moved on
   const prev = state.route, r = parseRoute(), body = $("#mainBody"), was = document.activeElement;
+  if (r.kind !== "search") { clearTimeout(announceCount._t); $("#srCount").textContent = ""; } // a count must not be spoken after "Opened ..."
   closePopover();
   closeMenu();
   if (prev && routeKey(prev) !== routeKey(r)) announce("Opened " + routeName(r));
@@ -2542,7 +2543,6 @@ async function renderRoute(force) {
     body.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { state.searchGroup = b.dataset.sg; renderRoute(true); });
     body.querySelectorAll("[data-sf]").forEach(b => b.onclick = () => { state.searchFolder = b.dataset.sf; renderRoute(true); });
   } else {
-    announceCount("");
     body.innerHTML = renderHome(); document.title = CONFIG.title;
     body.querySelectorAll("[data-group]").forEach(s => s.onclick = () => { state.group = s.dataset.group; syncTypeFilter(); renderSidebar(); });
     if (BY_PATH["README.md"]) fillReadme(BY_PATH["README.md"], "", token);
@@ -2558,13 +2558,16 @@ function syncNavTabs() {
 function selectNavTab(t) { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); }
 // A panel that is out of sight must not take focus: collapsed and not floating on a wide window, or a closed
 // drawer on a narrow one. If focus was inside, it moves to the control that brings the panel back.
+let drawerInert = [];
 function syncPanelInert(returnTo) {
   const p = $("#navPanel"), narrow = window.innerWidth <= 860;
   const hidden = narrow ? !p.classList.contains("mobile-open") : p.classList.contains("collapsed") && !p.classList.contains("floating");
   // An open phone drawer is a modal dialog: it takes the dialog role and a name, and the page behind it is inert.
   // The page is made live again before focus returns to it.
-  const modal = narrow && !hidden;
-  [$("#skipContent"), $("#skipTree"), $(".main-content")].forEach(el => { if (el) el.inert = modal; });
+  if (!narrow && p.classList.contains("mobile-open")) { p.classList.remove("mobile-open"); panelOpener = null; } // a wide window ends the drawer
+  const modal = narrow && p.classList.contains("mobile-open");
+  if (modal && !drawerInert.length) { drawerInert = [$("#skipContent"), $("#skipTree"), $(".main-content")].filter(el => el && !el.inert); drawerInert.forEach(el => { el.inert = true; }); }
+  else if (!modal) { drawerInert.forEach(el => { el.inert = false; }); drawerInert = []; } // only what the drawer set, never what Find set
   if (hidden && !p.inert && p.contains(document.activeElement)) { const t = returnTo || $("#navReopen"); if (t) t.focus(); }
   p.inert = hidden;
   if (modal) { p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-label", "File browser"); }
@@ -2586,8 +2589,9 @@ function closeDrawer(refocus) {
 // Tab stays inside the open drawer, as in Find. The settings dialog has its own Tab handling.
 $("#navPanel").addEventListener("keydown", e => {
   const p = $("#navPanel");
-  if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || p.getAttribute("aria-modal") !== "true" || e.target.closest("#settingsBackdrop")) return;
-  const items = [...p.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]')].filter(el => el.tabIndex >= 0 && el.offsetParent !== null && !el.closest("#settingsBackdrop"));
+  if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || p.getAttribute("aria-modal") !== "true") return;
+  const inSettings = !!e.target.closest("#settingsBackdrop"), scope = inSettings ? $("#settingsDialog") : p; // Settings is its own cycle while it is open
+  const items = [...scope.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')].filter(el => el.tabIndex >= 0 && el.offsetParent !== null && (inSettings || !el.closest("#settingsBackdrop")));
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1];
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -2641,6 +2645,7 @@ document.addEventListener("click", e => {
   const counter = e.target.closest("#fileCounter");
   if (counter) { openMenu(counter, jumpMenu(BY_PATH[state.route.path])); return; }
   if (!e.target.closest("#menu")) closeMenu();
+  if (e.target.closest("#readmeChip") && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) { setFloating(false); closeDrawer(false); $("#mainBody").focus({ preventScroll: true }); } // the link itself still routes
   const file = e.target.closest("[data-file]"), folder = e.target.closest("[data-folder]");
   if (!e.target.closest(".info-wrap") && !e.target.closest("#infoPopover")) closePopover();
   // Picking from the panel closes the mobile drawer and the floating Browse panel.
@@ -2756,7 +2761,7 @@ document.addEventListener("keydown", e => {
   if (SINGLE_KEYS.has(e.key)) {
     if (!PREFS.singleKeys) return;
     if (e.key === "/") { e.preventDefault(); openPalette(); }
-    else if (e.key === "?") { const c = $("#fileCounter"); if (c) { e.preventDefault(); c.click(); } }
+    else if (e.key === "?") { const c = $("#fileCounter"); if (c && !c.closest("[inert]")) { e.preventDefault(); c.click(); } }
     else if (e.key === "[") toggleNav();
     else { e.preventDefault(); focusTree(); }
   }
