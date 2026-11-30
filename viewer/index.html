@@ -495,6 +495,12 @@
   .md-body blockquote > :last-child { margin-bottom: 0; }
   .md-body hr { border: none; border-top: 1px solid var(--nav-border); margin: 1.5rem 0; }
   .md-body .mermaid-label { font-size: 0.64rem; color: var(--text-muted); margin-bottom: 0.25rem; }
+  .md-body .mermaid-block { margin: 0 0 1rem; }
+  .md-body .mermaid-svg svg { display: block; max-width: 100%; height: auto; margin: 0.25rem 0 0.5rem; }
+  .md-body .mermaid-note { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem; }
+  .md-body .mermaid-error { white-space: pre-wrap; font-family: var(--mono); font-size: 0.75rem; margin-top: 0.3rem; overflow-wrap: anywhere; }
+  .md-body .mermaid-src > summary { cursor: pointer; font-size: 0.72rem; color: var(--text-muted); width: fit-content; }
+  .md-body .mermaid-src > pre { margin-top: 0.35rem; }
   .md-plain { white-space: pre-wrap; font-family: var(--mono); font-size: 0.74rem; }
 
   /* Markdown reader controls (doc footer) */
@@ -919,6 +925,141 @@ function loadMarkdownLibs() {
   if (!mdLibs) mdLibs = Promise.all([loadScript(MARKED_SRC), loadScript(PURIFY_SRC)]).catch(e => { mdLibs = null; throw e; });
   return mdLibs;
 }
+
+/* ───────────── Mermaid diagrams: the pinned tiny build, loaded on the first page that has one ───────────── */
+//   @mermaid-js/tiny 12.3.0: dist/mermaid.tiny.js, sha256 c41f5236091b83f524c4940f97a16b2b14a76f21ff84aea4fd6b66421d8a2a9a
+// The generator copies it only into a site whose Markdown holds a diagram, so it can be missing: a diagram then shows its source.
+const MERMAID_SRC = "_viewer/vendor/mermaid-12.3.0.tiny.js";
+const MERMAID_MAX_TEXT = 50000, MERMAID_MAX_EDGES = 500;
+// Keys a %%{init}%% directive or front matter cannot change. The first six are Mermaid's own default list.
+const MERMAID_SECURE = ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "htmlLabels", "themeCSS", "themeVariables", "fontFamily", "theme"];
+const MERMAID_UNSUPPORTED = new Set(["mindmap", "architecture-beta", "architecture", "zenuml"]);
+// Mermaid fetches what a diagram names while it lays the diagram out, before anything can sanitize the result:
+// an image shape, or a CSS url() in a class or state diagram's styles. So a source that names an outside resource
+// is not drawn. This is a deny-list, tested against the cases in tests/browser_checks.js.
+const MERMAID_EXTERNAL = /url\(|image-set\(|\bimage\(|\bsrc\(|cross-fade\(|@import|\bimg['"]?\s*:/i;
+const CSS_EXTERNAL = /url\((?!\s*['"]?\s*#)|image-set\(|\bimage\(|\bsrc\(|cross-fade\(|@import/i;
+const RealImage = window.Image;
+let mermaidLib = null, mermaidQueue = Promise.resolve(), mermaidN = 0;
+const mermaidReady = () => typeof mermaid !== "undefined" && !!mermaid && typeof mermaid.render === "function" && typeof mermaid.initialize === "function";
+const mermaidConfig = theme => ({
+  startOnLoad: false, securityLevel: "strict", theme: theme === "dark" ? "dark" : "default", htmlLabels: false, flowchart: { htmlLabels: false },
+  suppressErrorRendering: true, maxTextSize: MERMAID_MAX_TEXT, maxEdges: MERMAID_MAX_EDGES, secure: MERMAID_SECURE
+});
+// The library draws every .mermaid element on page load by itself, with its own defaults. Turn that off as soon as it exists.
+function disarmMermaid() { if (mermaidReady()) { mermaid.startOnLoad = false; mermaid.initialize(mermaidConfig("light")); } }
+disarmMermaid(); // the demo inlines the library, so it may be here already
+function loadMermaid() {
+  if (mermaidReady()) { disarmMermaid(); return Promise.resolve(); }
+  if (!mermaidLib) mermaidLib = loadScript(MERMAID_SRC).then(() => { if (!mermaidReady()) throw new Error("The diagram library did not start."); disarmMermaid(); }).catch(e => { mermaidLib = null; throw e; });
+  return mermaidLib;
+}
+// An Image that loads nothing, for the length of one render, so an image shape cannot fetch however its key is spelled.
+function InertImage(w, h) {
+  const img = new RealImage(w, h), set = img.setAttribute.bind(img);
+  for (const p of ["src", "srcset"]) Object.defineProperty(img, p, { get: () => "", set: () => {} });
+  img.setAttribute = (n, v) => { if (!/^src(set)?$/i.test(n)) set(n, v); };
+  return img;
+}
+// The source as Mermaid and CSS may read it: YAML, HTML and Mermaid's #n; entities, and CSS escapes decoded.
+function guardText(s) {
+  const cp = n => n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "�", t = document.createElement("textarea");
+  s = s.replace(/\\x([0-9a-f]{2})|\\u([0-9a-f]{4})|\\U([0-9a-f]{8})/gi, (m, a, b, c) => cp(parseInt(a || b || c, 16)));
+  t.innerHTML = s.replace(/[<>]/g, " ").replace(/#(\d+);/g, "&#$1;").replace(/#([a-z][a-z0-9]*);/gi, "&$1;"); // a textarea holds text only
+  return t.value.replace(/\\([0-9a-f]{1,6})\s?/gi, (m, h) => cp(parseInt(h, 16))).replace(/\\([\s\S])/g, "$1");
+}
+function diagramKind(src) {
+  for (const line of src.replace(/^\s*---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, "").split(/\r?\n/)) {
+    const t = line.trim();
+    if (t && !t.startsWith("%%")) return t.split(/[\s;{]/)[0];
+  }
+  return "";
+}
+const diagramTheme = b => b.closest(".doc-page, .notes-side") ? effectiveDocTheme() : (isDarkUi() ? "dark" : "light"); // a README card follows the interface
+function mermaidBlock(code) {
+  const pre = code.parentElement, b = document.createElement("div");
+  b.className = "mermaid-block"; b.dataset.status = "pending";
+  b.innerHTML = `<div class="mermaid-label">Mermaid diagram (source)</div><div class="mermaid-note" hidden></div><div class="mermaid-svg"></div><details class="mermaid-src" open><summary>Source</summary></details>`;
+  pre.replaceWith(b); b.querySelector("details").append(pre);
+}
+// Show the source with a note: the type is not supported, the diagram is too large, or it could not be drawn.
+function diagramShown(b, status, note, detail = "") {
+  b.dataset.status = status; delete b.dataset.theme;
+  b.querySelector(".mermaid-svg").replaceChildren();
+  b.querySelector(".mermaid-label").textContent = { unsupported: "Mermaid diagram (not supported)", large: "Mermaid diagram (too large to draw)", failed: "Mermaid diagram (could not draw)" }[status];
+  const n = b.querySelector(".mermaid-note"); n.hidden = false; n.textContent = note;
+  if (detail) { const d = document.createElement("div"); d.className = "mermaid-error"; d.textContent = detail; n.append(d); }
+  b.querySelector(".mermaid-src").open = true;
+}
+function safeInlineCss(value) {
+  const d = document.createElement("div"); d.style.cssText = value; // parsed, with escapes resolved, and never applied
+  for (const p of [...d.style]) if (CSS_EXTERNAL.test(d.style.getPropertyValue(p))) d.style.removeProperty(p);
+  return d.style.cssText;
+}
+function safeSheetCss(text) {
+  let sheet; try { sheet = new CSSStyleSheet(); sheet.replaceSync(text); } catch (e) { return ""; } // replaceSync drops @import
+  return [...sheet.cssRules].map(r => r.cssText).filter(c => !CSS_EXTERNAL.test(c)).join("\n");
+}
+// Mermaid's SVG, through the pinned DOMPurify, then with every link and outside reference removed.
+function cleanDiagram(text) {
+  const t = document.createElement("template");
+  t.innerHTML = DOMPurify.sanitize(text, { USE_PROFILES: { svg: true, svgFilters: true } });
+  const svg = t.content.firstElementChild;
+  if (!svg || svg.localName !== "svg" || t.content.childElementCount !== 1) throw new Error("The drawing was empty after it was sanitized.");
+  // Links come out: a link to a file must be built with pageHref, and one that leaves would take the reader's tab.
+  svg.querySelectorAll("a").forEach(a => a.replaceWith(...a.childNodes));
+  for (const el of [svg, ...svg.querySelectorAll("*")]) for (const { name, value } of [...el.attributes]) {
+    if (/^(xlink:)?href$|^src$/i.test(name)) { if (!value.trim().startsWith("#")) el.removeAttribute(name); }
+    else if (name === "style") el.setAttribute("style", safeInlineCss(value));
+    else if (CSS_EXTERNAL.test(value) || (value.includes("\\") && value.includes("("))) el.removeAttribute(name);
+  }
+  svg.querySelectorAll("style").forEach(s => { s.textContent = safeSheetCss(s.textContent); });
+  return svg;
+}
+async function drawDiagram(b) {
+  const src = b.querySelector(".mermaid-src code").textContent, theme = diagramTheme(b), kind = diagramKind(src);
+  if (MERMAID_UNSUPPORTED.has(kind)) return diagramShown(b, "unsupported", `This viewer does not support ${kind} diagrams, so it shows the source.`);
+  const outside = "This viewer does not support diagrams that load images or styles from another address, so it shows the source.";
+  if (MERMAID_EXTERNAL.test(src) || MERMAID_EXTERNAL.test(guardText(src))) return diagramShown(b, "unsupported", outside);
+  if (src.length > MERMAID_MAX_TEXT) return diagramShown(b, "large", `This diagram is longer than ${MERMAID_MAX_TEXT.toLocaleString("en-US")} characters, the most this viewer draws, so it shows the source.`);
+  const id = "rp-mm-" + ++mermaidN, first = b.dataset.status === "pending";
+  try {
+    mermaid.initialize(mermaidConfig(theme));
+    window.Image = InertImage; // renders run one at a time, so the swap never overlaps another
+    const { svg } = await mermaid.render(id, src);
+    const el = cleanDiagram(svg), role = (el.getAttribute("aria-roledescription") || "").replace(/-v\d+$|Diagram$/g, "");
+    el.setAttribute("role", "img"); el.removeAttribute("aria-roledescription");
+    const title = el.getAttribute("aria-labelledby") && el.querySelector("title");
+    if (!title || !title.textContent.trim()) { el.removeAttribute("aria-labelledby"); el.setAttribute("aria-label", `${role || "Mermaid"} diagram`); }
+    b.querySelector(".mermaid-svg").replaceChildren(el);
+    b.dataset.status = "drawn"; b.dataset.theme = theme;
+    b.querySelector(".mermaid-label").textContent = "Mermaid diagram";
+    b.querySelector(".mermaid-note").hidden = true;
+    if (first) b.querySelector(".mermaid-src").open = false;
+  } catch (e) {
+    const message = String(e && (e.message || e.str) || e);
+    if (/image cannot be decoded/i.test(message)) diagramShown(b, "unsupported", outside);
+    else diagramShown(b, "failed", "The diagram could not be drawn. The diagram library said:", message.split("\n").slice(0, 8).join("\n").slice(0, 800));
+  } finally {
+    window.Image = RealImage;
+    for (const x of [id, "d" + id, "i" + id]) { const n = document.getElementById(x); if (n && !n.closest(".mermaid-block")) n.remove(); }
+  }
+}
+// Draw every diagram under root, one at a time. Call it once the nodes are in the page.
+function drawDiagrams(root) {
+  const blocks = root ? [...root.querySelectorAll('.mermaid-block[data-status="pending"]')] : [];
+  if (!blocks.length) return mermaidQueue;
+  return mermaidQueue = mermaidQueue.then(async () => {
+    try { await loadMermaid(); } catch (e) { blocks.forEach(b => diagramShown(b, "failed", "The diagram library could not be loaded, so this shows the source.")); return; }
+    for (const b of blocks) if (b.isConnected) await drawDiagram(b);
+  }).catch(() => {});
+}
+// After a theme change, redraw each drawn diagram whose theme no longer matches its page.
+function redrawDiagrams() {
+  const stale = () => [...document.querySelectorAll('.mermaid-block[data-status="drawn"]')].filter(b => b.dataset.theme !== diagramTheme(b));
+  if (!stale().length) return mermaidQueue;
+  return mermaidQueue = mermaidQueue.then(async () => { for (const b of stale()) await drawDiagram(b); }).catch(() => {});
+}
 const stripFrontMatter = src => src.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
 
 // The file a relative link or image points at: drop any ?query, decode, resolve, follow a rename.
@@ -964,7 +1105,7 @@ async function renderMd(src, base) {
   });
   div.querySelectorAll("pre > code").forEach(code => {
     const lang = (code.className.match(/language-(\S+)/) || [])[1];
-    if (lang === "mermaid") code.parentElement.insertAdjacentHTML("beforebegin", `<div class="mermaid-label">Mermaid diagram (source)</div>`);
+    if (lang === "mermaid") mermaidBlock(code);
     else if (lang) code.innerHTML = highlight(code.textContent, lang);
   });
   return { node: div, toc };
@@ -1683,6 +1824,7 @@ async function fillReadme(f, base, token) {
     const r = await renderMd(await fetchText(f), base);
     if (token !== routeToken) return;
     slot.replaceChildren(...r.node.childNodes);
+    drawDiagrams(slot);
   } catch (e) { if (token === routeToken) slot.innerHTML = `<div class="muted">Could not load ${esc(f.name)} (${esc(e.message)}).</div>`; }
 }
 
@@ -1870,7 +2012,7 @@ async function renderFile(f, body, token) {
     renderFooters();
     if (notes) {
       const pf = BY_PATH[f.pair];
-      try { const r = await renderMd(await fetchText(pf), pf.dir); if (token === routeToken) $("#notesSlot").replaceChildren(...r.node.childNodes); }
+      try { const r = await renderMd(await fetchText(pf), pf.dir); if (token === routeToken) { $("#notesSlot").replaceChildren(...r.node.childNodes); drawDiagrams($("#notesSlot")); } }
       catch (e) { if (token === routeToken) $("#notesSlot").textContent = "Could not load the notes."; }
     }
     return;
@@ -1899,6 +2041,7 @@ async function renderFile(f, body, token) {
     const toc = r.toc.length > 1 ? `<nav class="toc ${state.tocOn ? "" : "hidden"}" aria-label="On this page"><div class="toc-head" aria-hidden="true">On this page</div>${r.toc.map(t => `<a class="l${t.lv}" href="${esc(pageHref(f.path))}#${t.id}" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</nav>` : "";
     body.innerHTML = `<div class="doc-page ${docThemeClass()}"><div class="doc-wrap"><article class="md-body">${docMeta(f)}</article>${toc}</div><div class="md-footer" data-full="1"></div></div>`;
     body.querySelector("article").append(...r.node.childNodes);
+    drawDiagrams(body.querySelector("article"));
     renderFooters();
     trackToc(body);
     return;
@@ -1935,6 +2078,7 @@ const effectiveDocTheme = () => mdDocTheme === "match" ? (isDarkUi() ? "dark" : 
 const docThemeClass = () => mdDocTheme === "match" ? "" : "doc-" + mdDocTheme;
 function applyDocTheme() {
   document.querySelectorAll(".doc-page, .notes-side").forEach(el => { el.classList.remove("doc-light", "doc-dark"); const c = docThemeClass(); if (c) el.classList.add(c); });
+  redrawDiagrams();
 }
 const WIDTH_ICONS = {
   narrow: `<svg viewBox="0 0 24 24"><path d="M9 5h6v14H9z"/></svg>`,

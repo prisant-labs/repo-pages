@@ -1287,6 +1287,167 @@ window.rpChecks = async function rpChecks() {
       try { reset(); await loadSearch(true); } catch (e) { /* as above */ }
     }
 
+    // Mermaid diagrams (docs/features.md, Diagrams). Fixtures render in the open document and are removed afterwards.
+    {
+      const until = async (test, ms = 8000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
+      const visit = async (hash, ready) => { if (location.hash === hash) renderRoute(true); else location.hash = hash; return until(ready); };
+      const attempt = async (name, fn) => { try { const r = await fn(); check(name, r === true, r === true ? undefined : String(r)); } catch (e) { check(name, false, e.message); } };
+      const org = "handbook/org-chart.md", image0 = window.Image, realMermaid = window.mermaid, boxes = [];
+      const settle = () => typeof mermaidQueue !== "undefined" ? mermaidQueue : wait(0);
+      // Render Markdown the way the file view does, into the open document, and draw its diagrams.
+      const fixture = async md => {
+        const box = document.createElement("div"); box.className = "rp-check-fixture"; boxes.push(box);
+        q("article.md-body").append(box);
+        const r = await renderMd(md, ""); box.append(...r.node.childNodes);
+        await drawDiagrams(box);
+        return box;
+      };
+      const diagram = async src => (await fixture("```mermaid\n" + src + "\n```\n")).querySelector(".mermaid-block");
+      // Off-origin requests: the runner records them; a manual run falls back to resource timing.
+      const offOrigin = async () => typeof window.rpOffOrigin === "function" ? window.rpOffOrigin() : performance.getEntriesByType("resource").map(e => e.name).filter(u => !u.startsWith(location.origin));
+      const leftovers = () => qa('[id^="rp-mm-"], [id^="drp-mm-"], [id^="irp-mm-"]').filter(e => !e.closest(".mermaid-block")).length;
+      // Mermaid's own raw output with the viewer's settings, for what DOMPurify would hide.
+      const raw = async (src, theme = "light") => {
+        mermaid.initialize(mermaidConfig(theme));
+        const id = "rp-mm-check-" + Math.random().toString(36).slice(2);
+        try { return (await mermaid.render(id, src)).svg; } catch (e) { return "ERROR " + String(e && e.message || e); }
+        finally { for (const x of [id, "d" + id, "i" + id]) { const n = document.getElementById(x); if (n) n.remove(); } }
+      };
+      if (BY_PATH[org]) {
+        await visit("#/p/" + org, () => q('.mermaid-block:not([data-status="pending"])'));
+        await attempt("the org chart draws as a diagram, with its source behind a Source toggle", () => {
+          const b = q(".md-body .mermaid-block"), svg = b && b.querySelector(".mermaid-svg svg"), d = b && b.querySelector("details.mermaid-src");
+          const sum = d && d.querySelector(":scope > summary");
+          const ok = b && b.dataset.status === "drawn" && svg && svg.textContent.includes("Dom Portwood") && b.querySelector(".mermaid-label").textContent === "Mermaid diagram"
+            && d && !d.open && sum && sum.textContent === "Source" && d.querySelector("pre code").textContent.includes("flowchart TD");
+          return ok || JSON.stringify({ status: b && b.dataset.status, svg: !!svg, open: d && d.open });
+        });
+        await attempt("a drawn diagram is an image with a name, and keeps its arrowheads and styles", () => {
+          const svg = q(".md-body .mermaid-svg svg");
+          const name = svg && (svg.getAttribute("aria-label") || (document.getElementById(svg.getAttribute("aria-labelledby") || "") || {}).textContent || "");
+          const ok = svg && svg.getAttribute("role") === "img" && name.trim() && !svg.hasAttribute("aria-roledescription")
+            && svg.querySelectorAll("marker").length > 0 && [...svg.querySelectorAll("[marker-end]")].some(p => /^url\(#/.test(p.getAttribute("marker-end")))
+            && (svg.querySelector("style") || {}).textContent?.length > 500 && !svg.querySelector("a, foreignObject, script");
+          return ok || JSON.stringify({ role: svg && svg.getAttribute("role"), name, markers: svg && svg.querySelectorAll("marker").length });
+        });
+        await attempt("the library does not draw .mermaid elements by itself", async () => {
+          const box = await fixture('<div class="mermaid">graph TD; X-->Y</div>\n');
+          await wait(200);
+          return (mermaid.startOnLoad === false && !box.querySelector(".mermaid svg") && box.querySelector(".mermaid").textContent.includes("X-->Y")) || `startOnLoad ${mermaid.startOnLoad}`;
+        });
+        await attempt("a diagram follows the theme, and redraws when it changes", async () => {
+          const fill = () => { const s = q(".md-body .mermaid-svg svg"), n = s && s.querySelector(".node rect, .node polygon, .node path"); return n ? getComputedStyle(n).fill : ""; };
+          PREFS.theme = "light"; applyTheme(); await settle();
+          const light = [q(".md-body .mermaid-block").dataset.theme, fill()];
+          PREFS.theme = "dark"; applyTheme(); await settle();
+          const dark = [q(".md-body .mermaid-block").dataset.theme, fill()];
+          mdDocTheme = "light"; applyDocTheme(); await settle(); // the Doc theme setting wins inside a document
+          const forced = q(".md-body .mermaid-block").dataset.theme;
+          mdDocTheme = savedDoc[2]; PREFS.theme = savedPrefs.theme; applyTheme(); await settle();
+          return (light[0] === "light" && dark[0] === "dark" && light[1] && dark[1] && light[1] !== dark[1] && forced === "light") || JSON.stringify({ light, dark, forced });
+        });
+        await attempt("a broken diagram shows its source and the whole message, and the page goes on", async () => {
+          const box = await fixture("```mermaid\nflowchart TD\n  A -->\n```\n\nAfter the diagram.\n");
+          const b = box.querySelector(".mermaid-block"), err = b.querySelector(".mermaid-error"), after = box.querySelector("p");
+          const ok = b.dataset.status === "failed" && b.querySelector(".mermaid-label").textContent === "Mermaid diagram (could not draw)" && err
+            && err.textContent.split("\n").length > 2 && /Parse error/.test(err.textContent) && /Expecting/.test(err.textContent)
+            && b.querySelector("details").open && !b.querySelector("svg") && after && after.textContent === "After the diagram." && leftovers() === 0;
+          return ok || JSON.stringify({ status: b.dataset.status, err: err && err.textContent.slice(0, 80), leftovers: leftovers() });
+        });
+        await attempt("mindmap, architecture and zenuml show their source as not supported, without blaming the author", async () => {
+          const bad = [];
+          for (const src of ["mindmap\n  root\n    a", "architecture-beta\n  service a(server)[A]", "zenuml\n  A.method()"]) {
+            const b = await diagram(src), note = b.querySelector(".mermaid-note").textContent;
+            if (!(b.dataset.status === "unsupported" && /not support/.test(note) && !/error|invalid|wrong|mistake|fix/i.test(note) && b.querySelector("details").open && !b.querySelector("svg"))) bad.push(src.split("\n")[0] + ": " + note);
+          }
+          return !bad.length || bad.join("; ");
+        });
+        await attempt("a diagram over the length limit shows its source, not a drawing of an error", async () => {
+          const b = await diagram("flowchart TD\n  A --> B\n%% " + "x".repeat(MERMAID_MAX_TEXT));
+          return (b.dataset.status === "large" && !b.querySelector("svg") && !/exceeded/.test(b.querySelector(".mermaid-svg").textContent) && b.querySelector("details").open) || b.dataset.status;
+        });
+        await attempt("a directive or front matter cannot loosen security, labels, theme or limits", async () => {
+          window.__rpMmRan = false;
+          const loose = await raw('%%{init: {"securityLevel": "loose", "htmlLabels": true, "flowchart": {"htmlLabels": true}}}%%\nflowchart TD\n  A["<img src=x onerror=window.__rpMmRan=true>"] --> B["<b>b</b><script>window.__rpMmRan=true</script>"]\n  click A call alert(1)');
+          const front = await raw("---\nconfig:\n  securityLevel: loose\n  htmlLabels: true\n  theme: forest\n---\nflowchart TD\n  A --> B");
+          const forest = await raw('%%{init: {"theme": "forest"}}%%\nflowchart TD\n  A --> B'), plain = await raw("flowchart TD\n  A --> B");
+          const edges = await raw('%%{init: {"maxEdges": 100000}}%%\nflowchart TD\n' + Array.from({ length: 600 }, (_, i) => `  a${i} --> a${i + 1}`).join("\n"));
+          const text = await raw('%%{init: {"maxTextSize": 99999999}}%%\nflowchart TD\n  A["' + "x".repeat(MERMAID_MAX_TEXT + 10) + '"] --> B'); // Mermaid drops %% comments before it measures
+          const bad = [];
+          if (/onerror|<script|<foreignObject|<img/i.test(loose) || window.__rpMmRan) bad.push("loose directive took effect");
+          if (/<foreignObject/i.test(front) || /cde498/i.test(front)) bad.push("front matter took effect");
+          if (/cde498/i.test(forest) || /ERROR/.test(forest)) bad.push("theme directive took effect");
+          if (!/Edge limit exceeded/.test(edges)) bad.push("maxEdges was raised");
+          if (!(/>Maximum</.test(text) && /exceeded/.test(text) && text.length < MERMAID_MAX_TEXT)) bad.push("maxTextSize was raised"); // the words sit in separate tspans
+          if (/ERROR/.test(plain)) bad.push("a plain diagram did not render");
+          return !bad.length || bad.join("; ");
+        });
+        await attempt("links in a diagram are taken out, so none can take the reader's tab", async () => {
+          const bad = [];
+          for (const src of ['flowchart TD\n  A --> B\n  click A href "https://example.com/a"\n  click B href "other.md"', "sequenceDiagram\n  participant A\n  link A: Home @ https://example.com/b\n  A->>A: hi", 'classDiagram\n  class A\n  link A "https://example.com/c"']) {
+            const b = await diagram(src), svg = b.querySelector("svg");
+            if (!(b.dataset.status === "drawn" && svg && !svg.querySelector("a, [href], [*|href]"))) bad.push(src.split("\n")[0]);
+          }
+          return !bad.length || bad.join("; ");
+        });
+        // Every route that fetched from another host with the guard off, found by trying each diagram type's
+        // style, class, link and image syntax. Each must be refused, shown as source, and fetch nothing.
+        const B = n => "//rp-beacon.invalid/" + n, H = n => "https://rp-beacon.invalid/" + n;
+        const FETCH = {
+          "flowchart image shape": `flowchart TD\n  A --> C@{ img: "${H("fc-img.png")}", label: "c", pos: "t", w: 40, h: 40, constraint: "off" }`,
+          "flowchart image shape, quoted key": `flowchart TD\n  A --> C@{ "img": "${H("fc-img-quoted.png")}", label: "c", w: 40, h: 40 }`,
+          "flowchart image shape, YAML escape": `flowchart TD\n  A --> C@{ "\\x69mg": "${H("fc-img-yaml.png")}", label: "c", w: 40, h: 40 }`,
+          "class style": `classDiagram\n  class A\n  style A fill:url(${B("class-style")})`,
+          "class classDef": `classDiagram\n  class A:::bad\n  classDef bad fill:url(${B("class-classdef")})`,
+          "class style, hex escape": `classDiagram\n  class A\n  style A fill:u\\72l(${B("class-escaped")})`,
+          "class style, character escape": `classDiagram\n  class A\n  style A fill:u\\rl(${B("class-charescape")})`,
+          "class style, entity": `classDiagram\n  class A\n  style A fill:url#40;${B("class-entity")}#41;`,
+          "class style, named entity": `classDiagram\n  class A\n  style A fill:url#lpar;${B("class-named")}#rpar;`,
+          "class style, image-set": `classDiagram\n  class A\n  style A background-image:image-set("${H("class-imageset.png")}" 1x)`,
+          "state classDef": `stateDiagram-v2\n  A --> B\n  classDef c fill:url(${B("state-classdef")})\n  class A c`,
+          "state classDef, hex escape": `stateDiagram-v2\n  A --> B\n  classDef c fill:u\\72l(${B("state-escaped")})\n  class A c`,
+          "state style": `stateDiagram-v2\n  A --> B\n  style A fill:url(${B("state-style")})`,
+          "state inline class": `stateDiagram-v2\n  classDef c fill:url(${B("state-inline")})\n  A:::c --> B`,
+          "block style": `block-beta\n  a b\n  style a fill:url(${B("block-style")})`,
+          "block classDef": `block-beta\n  a b\n  classDef c fill:url(${B("block-classdef")})\n  class a c`,
+          "C4 UpdateElementStyle": `C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $bgColor="url(${B("c4-style")})")`,
+          "themeCSS directive": `%%{init: {"themeCSS": "rect{fill:url(${B("dir-themecss")})}"}}%%\nflowchart TD\n  A --> B`,
+          "themeCSS front matter": `---\nconfig:\n  themeCSS: "rect{fill:url(${B("fm-themecss")})}"\n---\nflowchart TD\n  A --> B`,
+        };
+        await attempt("a diagram that names an outside image or style is refused as not supported, and nothing is fetched", async () => {
+          const before = (await offOrigin()).length, bad = [];
+          for (const [name, src] of Object.entries(FETCH)) {
+            const b = await diagram(src), note = b.querySelector(".mermaid-note").textContent;
+            b.closest(".rp-check-fixture").querySelectorAll("*").forEach(e => getComputedStyle(e).backgroundImage);
+            if (!(b.dataset.status === "unsupported" && b.querySelector(".mermaid-label").textContent === "Mermaid diagram (not supported)" && /not support/.test(note) && !/error|invalid|wrong|mistake/i.test(note) && b.querySelector("details").open)) bad.push(name);
+          }
+          await wait(500);
+          const fetched = (await offOrigin()).slice(before);
+          if (fetched.length) bad.push("fetched " + fetched.slice(0, 3).join(" "));
+          return (!bad.length && window.Image === image0) || bad.join("; ") || "window.Image was not restored";
+        });
+        await attempt("the inserted SVG keeps no outside url(), even from a style Mermaid passes through", () => {
+          const css = '#x{fill:red}.n{background:url(//rp-beacon.invalid/sheet)}@import url(//rp-beacon.invalid/import);.m{fill:url(#ok)}';
+          const svg = cleanDiagram(`<svg xmlns="http://www.w3.org/2000/svg"><style>${css}</style><a href="https://example.com"><rect style="fill:u\\72l(//rp-beacon.invalid/inline);stroke:red" fill="url(//rp-beacon.invalid/attr)" marker-end="url(#ok)"/></a><image href="https://rp-beacon.invalid/image.png"/></svg>`);
+          const text = svg.outerHTML;
+          return (!/rp-beacon/.test(text) && !svg.querySelector("a") && /url\(["']?#ok/.test(text) && /stroke: red/.test(text) && /fill: red/.test(text)) || text.slice(0, 300);
+        });
+        await attempt("a site without the library shows each diagram's source, with no error", async () => {
+          delete window.mermaid; mermaidLib = null;
+          try {
+            const b = await diagram("flowchart TD\n  A --> B");
+            return (b.dataset.status === "failed" && /could not be loaded/.test(b.querySelector(".mermaid-note").textContent) && b.querySelector("details").open && b.querySelector("pre code").textContent.includes("A --> B")) || b.dataset.status;
+          } finally { window.mermaid = realMermaid; mermaidLib = null; }
+        });
+        await attempt("the demo carries Mermaid's license with its inlined script", () => {
+          const s = [...document.scripts].find(x => x.text.includes("__esbuild_esm_" + "mermaid_nm")); // split, so this file does not match itself
+          return !s || (s.text.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && s.text.indexOf("Knut Sveidqvist") < 2000) || "no license comment at the start of the Mermaid script";
+        });
+      } else skip("diagrams: this site has no org chart sample");
+      boxes.forEach(b => b.remove());
+      if (window.mermaid !== realMermaid) window.mermaid = realMermaid;
+    }
+
     // Reveal off leaves the tree alone
     const target =FILES.find(f => f.dir.includes("/") && "#/p/" + f.path !== savedHash);
     if (target) {

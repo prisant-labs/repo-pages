@@ -519,6 +519,30 @@ try {
     const afterContent = await page.evaluate(() => ({ id: document.activeElement.id, hash: location.hash }));
     check("Enter on a link inside a page's content moves focus to the content", afterContent.id === "mainBody" && afterContent.hash === contentHref, JSON.stringify(afterContent));
 
+    // A diagram's Source toggle: a real summary that Enter opens and closes, a Tab stop with a visible ring,
+    // and Left and Right on it leave the file alone.
+    const diagramDoc = "handbook/org-chart.md";
+    if (await page.evaluate(p => !!BY_PATH[p], diagramDoc)) {
+      await open(page, "#/p/" + diagramDoc, () => document.querySelector('.mermaid-block[data-status="drawn"]'));
+      const src = () => page.evaluate(() => ({ path: state.route.path, open: document.querySelector(".mermaid-src").open, tag: document.activeElement.tagName, inBlock: !!document.activeElement.closest(".mermaid-block") }));
+      const focused = await keyFocus(page, ".mermaid-src > summary");
+      const closed = await src();
+      await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+      const opened = await src();
+      await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(250);
+      const stayed = await src();
+      await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+      const shut = await src();
+      check("Enter on a diagram's Source toggle opens and closes the source", !!focused && closed.tag === "SUMMARY" && !closed.open && opened.open && !shut.open, JSON.stringify([closed, opened, shut]));
+      check("Left and Right on a diagram's Source toggle do not step files", stayed.path === diagramDoc && stayed.tag === "SUMMARY", `${diagramDoc} -> ${stayed.path}`);
+      await keyFocus(page, ".mermaid-src > summary");
+      const ringSeen = await page.evaluate(RING, ".mermaid-src > summary");
+      check("a diagram's Source toggle shows a visible focus ring", ringSeen.ok, JSON.stringify(ringSeen));
+      // The drawn diagram is not a Tab stop: once links are taken out, Tab from the toggle goes past it.
+      const stops = await page.evaluate(() => [...document.querySelectorAll(".mermaid-svg *")].filter(e => e.tabIndex >= 0 || e.matches("a[href], [tabindex]")).length);
+      check("a drawn diagram adds no Tab stops", stops === 0, `${stops} stops`);
+    } else res.skip.push("diagram keys: no org chart in the sample");
+
     // Outline links and in-document anchors move focus to the heading and leave the route alone.
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-body h2, .md-body h3"));
     await page.waitForTimeout(300);
