@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { engine, launch } from "./browser_engine.mjs";
-import { startBeacon } from "./beacon_server.mjs";
+import { BEACON_HOST, startBeacon } from "./beacon_server.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = resolve(HERE, "..");
 const args = process.argv.slice(2);
@@ -38,13 +38,12 @@ const expectOff = args.includes("--search-off"); // the target is a build with "
 const [target, routeArg] = args.filter(a => a !== "--search-off");
 const route = routeArg || "#/p/README.md";
 if (!target) { console.error("Usage: node tests/run_render_check.mjs <site-folder> [<route>] [--search-off]"); process.exit(2); }
-// A local server on another port that stands in for another host. The diagram fixtures name it, and it records what
-// reaches it from any process, including a diagram frame that Edge runs apart from the page, where routing sees nothing.
-// runChecks points `hits` at the current route's list.
+// A local proxy that stands in for every other host. Each browser is launched through it, so it records requests from
+// any process, including a diagram frame that Edge runs apart from the page. The diagram fixtures name
+// rp-beacon.invalid, which routing lets through to it. runChecks points `hits` at the current route's list.
 let hits = null;
 const beacon = await startBeacon(u => { if (hits) hits.push(u); });
-const toBeacon = text => text.replaceAll("https://rp-beacon.invalid/", beacon.base).replaceAll("//rp-beacon.invalid/", beacon.base.replace(/^http:/, ""));
-const CONTROL = "/rp-beacon/control-";
+const CONTROL = "/control-";
 const python = [process.env.RP_PYTHON, "python3", "python"].filter(Boolean).find(c => spawnSync(c, ["--version"]).status === 0);
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".md": "text/markdown; charset=utf-8" };
@@ -215,7 +214,7 @@ if (library && diagramDocs.length) {
 async function runChecks(siteRoot, list, label) {
   const server = await serve(siteRoot);
   const base = `http://127.0.0.1:${server.address().port}/`, origin = new URL(base).origin;
-  const browser = await launch();
+  const browser = await launch({ proxy: beacon.proxy });
   let routes = 0;
   try {
     for (const check of list) {
@@ -226,11 +225,11 @@ async function runChecks(siteRoot, list, label) {
       const statuses = {}, requested = new Set(), away = [];
       page.on("pageerror", e => problems.push(`${label}${check.route}: page error: ${e.message}`));
       page.on("request", r => { const u = r.url(); if (!/^(data|blob|about):/.test(u) && new URL(u).origin === origin) requested.add(new URL(u).pathname); });
-      // Requests to another host that reached the network, from the page or any frame. Routing records and stops
-      // page-level ones, and lets the beacon's through, so the beacon records the diagram fixtures' requests from any
-      // process. A load the diagram frame's policy blocked is not counted.
+      // Requests to another host that reached the network, from the page or any frame. Routing records and stops the
+      // page's own, and lets those for rp-beacon.invalid through to the beacon, which records them from any process.
+      // A load the diagram frame's policy blocked is not counted.
       hits = away;
-      await context.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== origin && u.origin !== beacon.origin, r => { away.push(r.request().url()); r.abort(); });
+      await context.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== origin && u.hostname !== BEACON_HOST, r => { away.push(r.request().url()); r.abort(); });
       page.on("response", r => { if (new URL(r.url()).origin === origin) statuses[new URL(r.url()).pathname] = r.status(); });
       await page.goto(base + check.route);
       await page.waitForSelector(check.ready, { timeout: 15000 });
@@ -294,7 +293,7 @@ const BEACONS = [
   // because a reader can open the drawing in a tab of its own. The address is absolute, because a tab opened on a
   // blob: or data: URL cannot resolve one that starts with //.
   "stateDiagram-v2\n  A --> B\n  classDef c --a:u\\72l(https://rp-beacon.invalid/fixture-custom),mask-image:var(--a),filter:var(--a)\n  class A c",
-].map(toBeacon);
+];
 const fixtures = [
   {
     label: "[fixture with diagrams] ",
@@ -306,7 +305,7 @@ const fixtures = [
       "page.html": "<!doctype html><title>Page</title><p>A page with notes.</p>\n",
       "page.md": "# Notes\n\n" + DIAGRAM,
       // An element with the id of the demo's inert library copy. An ordinary site must never run it.
-      "poison.md": '# Poison\n\n<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "" }) };\nsetTimeout(() => { location.href = "' + beacon.base + 'poison"; }, 50);</pre>\n\n' + DIAGRAM,
+      "poison.md": '# Poison\n\n<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "" }) };\nsetTimeout(() => { location.href = "https://rp-beacon.invalid/poison"; }, 50);</pre>\n\n' + DIAGRAM,
     },
     checks: lib => [
       // The README card on the home page, and the notes beside an HTML page, draw their own diagrams.
@@ -354,7 +353,7 @@ const fixtures = [
             f.setAttribute("sandbox", "allow-scripts"); f.style.cssText = "position:absolute;left:-99999px;width:40px;height:40px";
             f.srcdoc = `<!doctype html><img src="${img}"><div style="width:9px;height:9px;background:url(${css})"></div>`;
             document.body.append(f);
-          }, [beacon.base + id + "-img", beacon.base.replace(/^http:/, "") + id + "-css"]);
+          }, ["http://rp-beacon.invalid/" + id + "-img", "//rp-beacon.invalid/" + id + "-css"]); // http, whose path the proxy sees
           for (let t = 0; t < 50 && away.filter(u => u.includes(id)).length < 2; t++) await page.waitForTimeout(100);
           const control = away.filter(u => u.includes(id)).length;
           if (control < 2) problems.push(`beacon.md: vacuous: a frame without the diagram frame's policy reached the beacon ${control} of 2 times`);
