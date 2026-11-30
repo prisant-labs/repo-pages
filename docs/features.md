@@ -17,7 +17,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - Tabs for Folders, New, Updated, Authors and History. Updated groups files by commit.
 - A type filter, a name filter, and Expand and Collapse links.
 - Breadcrumb menus that list each folder's folders and files.
-- Previous and next arrows, a counter such as "3 / 6", and a jump list. The Left and Right arrow keys step through files, except while a tree row or a sidebar tab has focus, and `?` opens the list.
+- Previous and next arrows, a counter such as "3 / 6", and a jump list. The Left and Right arrow keys step through files while focus is on the page or in the content, and `?` opens the list.
 - Folder pages, a home page with recent lists, a command palette (`/` or Cmd+K) and a search page.
 - Thin scrollbars in theme colors.
 
@@ -40,6 +40,9 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - The sidebar tabs are a tab list with one Tab stop. Left and Right move between tabs, and Home and End reach the first and last.
 - Rows in the New, Updated, Authors and History lists, on the home and search pages, and in folder-page tables are real links. Ctrl-click, Cmd-click and middle-click open them in a new tab, and Copy link works.
 - Each sortable CSV column heading is a button. Enter sorts, and screen readers hear the sort order.
+- Find is a modal dialog with a combobox and a list of options, and screen readers hear the highlighted result. Tab stays inside, and Esc returns focus to where it was.
+- `t` moves to the file tree from anywhere outside a text field, opening the panel if it is hidden.
+- A Single-key shortcuts switch in Settings turns off `/`, `?`, `[` and `t`. Ctrl+K and Cmd+K always open Find.
 - An outline link or an in-document anchor moves focus to its heading. Outline links carry the section's address, so they open in a new tab too.
 - A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus.
 - The info and Referenced by popovers are dialogs. Focus moves in when one opens, and Esc or a Tab past either end closes it and returns focus to its button.
@@ -54,7 +57,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 
 | Section | Settings |
 |---|---|
-| Appearance | Theme (Light, Dark or System), Interface text |
+| Appearance | Theme (Light, Dark or System), Interface text, Single-key shortcuts |
 | Tree | Tree text, Folder indentation, Row density, Sort, Vertical guide lines, Alternating row colors, Folder icons, File type badges, Item counts on folders, Wrap long names, Reveal the open file |
 | Lists | Start on tab, New and Updated show |
 | Documents | Text size (S, M, L or XL), Width, Doc theme |
@@ -83,7 +86,6 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 - `404.html` recovery of old paths and split data files.
 - An automated hash test for the vendored libraries. The hashes are recorded in [viewer/vendor/README.md](../viewer/vendor/README.md).
 - Browser checks beyond settings behavior, such as one per file type.
-- A switch that turns off single-key shortcuts. Today Left and Right step files from most places on the page outside the tree and the sidebar tabs.
 
 [settings-spec.md](settings-spec.md#known-gaps) records any known gaps in what is built. [ideas.md](ideas.md) lists other features worth considering.
 

@@ -489,6 +489,87 @@ try {
     }
   }
 
+  // The palette, Left and Right scoping, the t key and the Single-key shortcuts switch.
+  {
+    const st = () => page.evaluate(() => { const a = document.activeElement, row = a.closest && a.closest("#navView .tree-folder, #navView .tree-file"); return { id: a.id, tag: a.tagName, path: state.route && state.route.path, pal: document.getElementById("paletteBackdrop").classList.contains("show"), inPal: !!a.closest("#paletteBackdrop"), row: row ? (row.dataset.file || row.dataset.folder) : null, view: state.view, floating: document.getElementById("navPanel").classList.contains("floating") }; });
+    const mid = await page.evaluate(() => { const by = {}; FILES.forEach(f => (by[f.dir] = by[f.dir] || []).push(f)); const d = Object.keys(by).filter(k => k).sort().find(k => by[k].length >= 3); return siblings(by[d][0])[1].path; });
+
+    // Palette: Tab stays inside, Esc and a backdrop click return focus to the opener, and a result moves focus to the content.
+    await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+    await keyFocus(page, "#homeBtn");
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.keyboard.type("tps"); await page.waitForTimeout(100);
+    const inside = [];
+    for (const k of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) { await page.keyboard.press(k); inside.push((await st()).inPal); }
+    check("Tab and Shift+Tab stay inside the palette", inside.every(Boolean), inside.join());
+    await page.evaluate(() => document.getElementById("paletteInput").focus());
+    await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+    let s = await st();
+    check("Esc closes the palette and returns focus to its opener", !s.pal && s.id === "homeBtn", s.id);
+    await keyFocus(page, "#shareBtn");
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.mouse.click(5, 450); await page.waitForTimeout(100);
+    s = await st();
+    check("a backdrop click closes the palette and returns focus to its opener", !s.pal && s.id === "shareBtn", s.id);
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.keyboard.type("tps"); await page.waitForTimeout(100);
+    const pick = await page.evaluate(() => palRes[0] && palRes[0].f.path);
+    await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+    s = await st();
+    check("a palette result opens and moves focus to the content", !s.pal && s.path === pick && s.id === "mainBody", `${s.path}, ${s.id}`);
+
+    // Left and Right step files from the body and the content only.
+    await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+    const stepFrom = async (label, focus) => {
+      await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+      if (focus) await focus(); else await page.evaluate(() => document.activeElement.blur());
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+      const moved = (await st()).path !== mid;
+      await page.keyboard.press("Escape"); await page.waitForTimeout(80);
+      return [label, moved];
+    };
+    const outcomes = [
+      await stepFrom("body"),
+      await stepFrom("content", () => page.evaluate(() => document.getElementById("mainBody").focus())),
+      await stepFrom("settings dialog", async () => { await page.evaluate(() => document.getElementById("settingsBtn").click()); await page.waitForTimeout(100); await keyFocus(page, "#settingsBody .indent-opt:not(.selected)"); }),
+      await stepFrom("popover", async () => { await page.evaluate(() => document.getElementById("infoBtn").click()); await page.waitForTimeout(100); await keyFocus(page, "#infoPopover a[href]"); }),
+      await stepFrom("header button", () => keyFocus(page, "#shareBtn")),
+      await stepFrom("panel button", () => keyFocus(page, "#expandAll"))
+    ];
+    const wantMoved = { body: true, content: true };
+    const wrong = outcomes.filter(([label, moved]) => moved !== !!wantMoved[label]).map(([label, moved]) => `${label} ${moved ? "stepped" : "did not step"}`);
+    check("Left and Right step files from the body and the content only", !wrong.length, wrong.join("; "));
+
+    // t: opens the panel if needed and focuses the tree's Tab stop, switching to the Folders tab.
+    await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
+    await page.evaluate(() => { document.querySelector('.nav-tab[data-view="history"]').click(); document.getElementById("mainBody").focus(); });
+    await page.keyboard.press("t"); await page.waitForTimeout(150);
+    s = await st();
+    check("t focuses the open file's tree row, from another tab", s.row === mid && s.view === "folders", `${s.row}, ${s.view}`);
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+    await page.evaluate(() => document.getElementById("mainBody").focus());
+    await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
+    await page.keyboard.press("t"); await page.waitForTimeout(300);
+    s = await st();
+    check("t opens a collapsed panel as the Browse panel and focuses the tree", s.floating && s.row === mid, `${s.floating}, ${s.row}`);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
+
+    // With the switch off, real presses of /, ?, [ and t do nothing, and Ctrl+K still opens Find.
+    await page.evaluate(() => { PREFS.singleKeys = false; });
+    await page.evaluate(() => document.getElementById("mainBody").focus());
+    const was = await page.evaluate(() => document.getElementById("navPanel").className);
+    for (const k of ["Slash", "Shift+Slash", "BracketLeft", "t"]) { await page.keyboard.press(k); await page.waitForTimeout(80); }
+    s = await st();
+    const quiet = !s.pal && s.id === "mainBody" && (await page.evaluate(() => !document.getElementById("menu").classList.contains("show"))) && (await page.evaluate(() => document.getElementById("navPanel").className)) === was;
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    const chord = (await st()).pal;
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => { PREFS.singleKeys = true; });
+    check("with Single-key shortcuts off, real presses of /, ?, [ and t do nothing, and Ctrl+K works", quiet && chord, JSON.stringify({ quiet, chord }));
+  }
+
   // Visible focus for one control of each kind, in light and dark.
   const kinds = async () => {
     const out = [];

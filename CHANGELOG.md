@@ -13,10 +13,14 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 - **A tab list for the sidebar tabs.** Left, Right, Home and End move between the Folders, New, Updated, Authors and History tabs, and Tab passes them in one stop. Screen readers hear which tab is selected.
 - **Keyboard sorting for CSV tables.** Each column heading is a button, so Enter sorts it. Screen readers hear the sort order, and focus stays on the column after the table redraws.
 - **Outline links move focus.** An outline link or an in-document anchor now moves focus to its heading, so the next Tab continues from there.
+- **A Single-key shortcuts switch.** Settings > Appearance can turn off `/`, `?`, `[` and `t`, for readers whose speech input or assistive tools press keys by accident. Ctrl+K and Cmd+K always open Find. It is stored as `rp.keys.single`, and Reset turns it back on. `docs/settings-spec.md` has a table of every shortcut.
+- **`t` moves to the file tree.** It opens the panel if it is hidden and focuses the tree's Tab stop.
+- **Find works with a screen reader.** The palette is a modal dialog with a combobox and a list of options, so the highlighted result is announced. Tab stays inside it, and Esc or a click outside returns focus to where it was.
 - **Arrow keys in the file tree.** The tree is now a single Tab stop that follows the WAI-ARIA tree pattern. Up and Down move between rows, Right and Left open, close and move between folder levels, and Home and End reach the ends. Enter opens a file and moves focus to the content, and Space opens it while keeping focus in the tree. Screen readers hear each row's name, level, position, open state and file count, and which row is the open page. Focus stays on the same row when the tree redraws, including after a Sort or filter change.
 
 ### Changed
 
+- **Left and Right step files only from the page or the content.** They used to fire from almost anywhere, including the settings dialog and popovers. They now do nothing in the tree, the tabs, menus, dialogs, header and panel buttons and form fields.
 - **Space no longer opens a list row, and folder-page rows are no longer Tab stops.** List rows are links now, and Space does not follow a link. In a folder page, Tab reaches each name's link instead of the whole row, and a click anywhere on the row still opens it.
 - **Enter on a folder row opens the folder page.** It used to open or close the folder, which left the keyboard with no way to reach the folder page from the tree. Space, Right and Left now open and close folders. Clicking works as before.
 - **More headings are read.** A title underlined with `===` or `---`, a heading inside a list item or a block quote, and indented code are now read as `marked` renders them, and a byte order mark no longer hides front matter. A link under a setext heading now names that section in Referenced by.

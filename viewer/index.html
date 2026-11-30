@@ -651,9 +651,9 @@
 </div>
 
 <div class="palette-backdrop" id="paletteBackdrop">
-  <div class="palette" role="dialog" aria-label="Find files">
-    <input id="paletteInput" placeholder="Find a file by name, folder, description or tag..." autocomplete="off" aria-label="Find files" />
-    <div class="palette-list" id="paletteList"></div>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Find files">
+    <input id="paletteInput" placeholder="Find a file by name, folder, description or tag..." autocomplete="off" aria-label="Find files" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" />
+    <div class="palette-list" id="paletteList" role="listbox" aria-label="Files"></div>
     <div class="palette-foot"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> move &middot; <kbd>&crarr;</kbd> open &middot; <kbd>esc</kbd> close</span><span id="paletteAll"></span></div>
   </div>
 </div>
@@ -671,7 +671,7 @@ const KEYS = {
   uiScale: "rp.ui.scale", treeScale: "rp.tree.scale", density: "rp.tree.density", sort: "rp.tree.sort", zebra: "rp.tree.zebra",
   zebraSpan: "rp.tree.zebraSpan", zebraStrength: "rp.tree.zebraStrength", folderIcons: "rp.tree.folderIcons", iconStyle: "rp.tree.iconStyle",
   iconColor: "rp.tree.iconColor", typeBadges: "rp.tree.typeBadges", folderCounts: "rp.tree.folderCounts", wrapNames: "rp.tree.wrapNames",
-  reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays"
+  reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays", singleKeys: "rp.keys.single"
 };
 function load(key, valid, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v !== null && valid(v) ? v : fallback; } catch (e) { return fallback; }
@@ -697,7 +697,8 @@ const PREF_SPEC = { // name: [storage key, validator, default]
   typeBadges: [KEYS.typeBadges, isBool, true], folderCounts: [KEYS.folderCounts, isBool, true],
   wrapNames: [KEYS.wrapNames, isBool, false], reveal: [KEYS.reveal, isBool, true],
   defaultTab: [KEYS.defaultTab, oneOf(["folders", "added", "updated", "authors", "history"]), "folders"],
-  recentDays: [KEYS.recentDays, oneOf([0, 7, 30, 90]), 0] // 0: the latest 40 commits
+  recentDays: [KEYS.recentDays, oneOf([0, 7, 30, 90]), 0], // 0: the latest 40 commits
+  singleKeys: [KEYS.singleKeys, isBool, true] // /, ?, [ and t; off for WCAG 2.1.4. Ctrl+K and Cmd+K always work
 };
 const PREFS = Object.fromEntries(Object.entries(PREF_SPEC).map(([k, [key, valid, fallback]]) => [k, load(key, valid, fallback)]));
 const savePref = k => save(PREF_SPEC[k][0], PREFS[k]);
@@ -1611,6 +1612,7 @@ const settingRow = (label, control, opts = {}) => {
 };
 const settingToggle = (k, label, hint) => `<div class="settings-toggle-row"><span class="settings-toggle-name" id="lbl-${k}">${label}</span><button class="settings-toggle ${PREFS[k] ? "on" : ""}" data-toggle="${k}" role="switch" aria-checked="${PREFS[k]}" aria-labelledby="lbl-${k}"></button></div>${hint ? `<div class="settings-hint">${hint}</div>` : ""}`;
 const settingSub = rows => `<div class="settings-sub">${rows}</div>`;
+const SINGLE_KEYS_HINT = "<kbd>/</kbd> finds files, <kbd>?</kbd> lists the files in this folder, <kbd>[</kbd> hides or shows the panel and <kbd>t</kbd> moves to the file tree. Ctrl+K and Cmd+K find files either way.";
 
 function renderSettings() {
   settingRowSeq = 0;
@@ -1618,6 +1620,7 @@ function renderSettings() {
     <div class="settings-modal-section">Appearance</div>
     ${settingRow("Theme", settingSeg("theme", [["light", "Light"], ["dark", "Dark"], ["system", "System"]]), { hint: "System follows your computer. The button beside the build stamp switches between light and dark." })}
     ${settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size below." })}
+    ${settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT)}
     <div class="settings-modal-section">Tree</div>
     ${settingRow("Tree text", settingSeg("treeScale", SIZE_CHOICES), { value: settingPct(PREFS.treeScale), hint: "The folder tree and the New, Updated, Authors and History lists." })}
     ${settingRow("Folder indentation", settingSeg("indent", [["compact", "Compact"], ["default", "Default"], ["custom", "Custom"]]) + (PREFS.indent === "custom" ? `<div class="custom-indent-row"><label class="custom-indent-label" for="customIndentInput">Indentation</label><div class="custom-indent-input-wrap"><input type="number" id="customIndentInput" min="0.5" max="4.0" step="0.05" value="${PREFS.indentCustom}" /><span class="custom-indent-unit">rem</span></div></div>` : ""))}
@@ -1729,21 +1732,34 @@ function renderSearchPage(q) {
 }
 
 /* ───────────── Palette ───────────── */
-let palSel = 0, palRes = [];
+// palOpener: what had focus before the palette opened. Esc and a backdrop click give focus back to it.
+let palSel = 0, palRes = [], palOpener = null;
 function openPalette(q) {
-  $("#paletteBackdrop").classList.add("show");
+  const bd = $("#paletteBackdrop");
+  if (!bd.classList.contains("show")) palOpener = document.activeElement;
+  bd.classList.add("show");
   const inp = $("#paletteInput"); inp.value = q || ""; palSel = 0; drawPalette(); inp.focus();
 }
-function closePalette() { $("#paletteBackdrop").classList.remove("show"); }
+function closePalette(restore) {
+  const bd = $("#paletteBackdrop"); if (!bd.classList.contains("show")) return;
+  bd.classList.remove("show");
+  const back = palOpener; palOpener = null;
+  if (restore === "content") $("#mainBody").focus({ preventScroll: true });
+  else if (restore) { if (back && back !== document.body && back.isConnected) back.focus(); else $("#paletteInput").blur(); }
+}
+// A result opens its file and, as Enter on a tree row does, moves focus to the content.
+const pickPalette = i => { closePalette("content"); go(pageHref(palRes[i].f.path)); };
 function drawPalette() {
   const q = $("#paletteInput").value.trim();
   palRes = q ? searchFiles(q, "all", "all").slice(0, 10) : FILES.slice().sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 6).map(f => ({ f }));
   palSel = Math.min(palSel, Math.max(0, palRes.length - 1));
-  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note">No matches.</div>`);
+  $("#paletteList").setAttribute("aria-label", !palRes.length ? "No matching files" : q ? "Matching files" : "Recently updated");
+  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head" role="presentation" aria-hidden="true">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" id="palOpt${i}" role="option" aria-selected="${i === palSel}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note" role="presentation" aria-hidden="true">No matches.</div>`);
   $("#paletteAll").innerHTML = q ? `<a href="#/search?q=${encodeURIComponent(q)}" id="palAllLink">See all results</a>` : "";
-  const al = $("#palAllLink"); if (al) al.onclick = closePalette;
-  $("#paletteList").querySelectorAll(".palette-item").forEach(el => el.onclick = () => { closePalette(); go("#/p/" + palRes[+el.dataset.i].f.path); });
+  const al = $("#palAllLink"); if (al) al.onclick = () => closePalette(); // the search page takes focus
+  $("#paletteList").querySelectorAll(".palette-item").forEach(el => el.onclick = () => pickPalette(+el.dataset.i));
   const sel = $("#paletteList .sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
+  const inp = $("#paletteInput"); if (sel) inp.setAttribute("aria-activedescendant", sel.id); else inp.removeAttribute("aria-activedescendant");
 }
 
 /* ───────────── Routing ───────────── */
@@ -1963,12 +1979,20 @@ $("#navDockBtn").onclick = toggleNav;
 $("#navFloatClose").onclick = () => setFloating(false);
 // Skip links: buttons, not #anchors, because any unknown hash routes to home.
 $("#skipContent").onclick = () => $("#mainBody").focus();
-$("#skipTree").onclick = () => {
+// Show the panel if it is hidden (the phone drawer, or a collapsed panel as the Browse panel) and focus into it.
+function showPanelAndFocus(opener) {
   const p = $("#navPanel");
-  if (window.innerWidth <= 860) { if (!p.classList.contains("mobile-open")) { panelOpener = $("#skipTree"); p.classList.add("mobile-open"); } }
+  if (window.innerWidth <= 860) { if (!p.classList.contains("mobile-open")) { panelOpener = opener; p.classList.add("mobile-open"); } }
   else if (p.classList.contains("collapsed")) setFloating(true);
   syncPanelInert(); focusPanel();
-};
+}
+$("#skipTree").onclick = () => showPanelAndFocus($("#skipTree"));
+// The t key: the Folders tab, then the tree's Tab stop.
+function focusTree() {
+  const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  if (state.view !== "folders") selectNavTab($('.nav-tab[data-view="folders"]'));
+  showPanelAndFocus(opener);
+}
 $("#homeBtn").onclick = () => go("#/");
 $("#siteTitle").onclick = () => go("#/");
 $("#searchTrigger").onclick = () => openPalette();
@@ -1977,14 +2001,22 @@ $("#shareBtn").onclick = () => { const u = location.href; (navigator.clipboard ?
 $("#themeToggle").onclick = () => { PREFS.theme = isDarkUi() ? "light" : "dark"; savePref("theme"); applyTheme(); refreshSettings(); };
 // System theme: the CSS follows the OS by itself; the doc footer's theme buttons need redrawing.
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (PREFS.theme === "system") { applyDocTheme(); renderFooters(); $("#themeToggle").setAttribute("aria-pressed", isDarkUi()); } });
-$("#paletteBackdrop").onclick = e => { if (e.target.id === "paletteBackdrop") closePalette(); };
+$("#paletteBackdrop").onclick = e => { if (e.target.id === "paletteBackdrop") closePalette(true); };
+// Tab stays inside the palette: the input and, when shown, See all results.
+$("#paletteBackdrop").addEventListener("keydown", e => {
+  if (e.key !== "Tab") return;
+  const stops = [$("#paletteInput"), $("#palAllLink")].filter(Boolean), i = stops.indexOf(document.activeElement);
+  e.preventDefault(); stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+});
 $("#paletteInput").oninput = () => { palSel = 0; drawPalette(); };
 $("#paletteInput").onkeydown = e => {
   if (e.key === "ArrowDown") { palSel = Math.min(palSel + 1, palRes.length - 1); drawPalette(); e.preventDefault(); }
   else if (e.key === "ArrowUp") { palSel = Math.max(palSel - 1, 0); drawPalette(); e.preventDefault(); }
-  else if (e.key === "Enter" && palRes[palSel]) { closePalette(); go("#/p/" + palRes[palSel].f.path); }
-  else if (e.key === "Escape") closePalette();
+  else if (e.key === "Enter" && palRes[palSel]) { e.preventDefault(); pickPalette(palSel); }
+  else if (e.key === "Escape") { e.preventDefault(); closePalette(true); }
 };
+const SINGLE_KEYS = new Set(["/", "?", "[", "t"]);
+const stepsFiles = a => !a || a === document.body || a === document.documentElement || !!(a.closest && a.closest("#mainBody"));
 document.addEventListener("keydown", e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
@@ -1993,11 +2025,17 @@ document.addEventListener("keydown", e => {
   // Esc closes the phone drawer or the floating Browse panel, even from the filter box, and returns focus to its opener.
   if (e.key === "Escape" && !e.target.closest("#paletteBackdrop") && (closeDrawer(true) || ($("#navPanel").contains(e.target) && $("#navPanel").classList.contains("floating") && (setFloating(false), true)))) return;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "/") { e.preventDefault(); openPalette(); }
-  else if (e.key === "?") { const c = $("#fileCounter"); if (c) { e.preventDefault(); c.click(); } }
-  else if (e.key === "[") toggleNav();
+  // Single-key shortcuts, unless Settings turns them off. A reserved key does nothing when they are off.
+  if (SINGLE_KEYS.has(e.key)) {
+    if (!PREFS.singleKeys) return;
+    if (e.key === "/") { e.preventDefault(); openPalette(); }
+    else if (e.key === "?") { const c = $("#fileCounter"); if (c) { e.preventDefault(); c.click(); } }
+    else if (e.key === "[") toggleNav();
+    else { e.preventDefault(); focusTree(); }
+  }
   else if (e.key === "Escape") { closePalette(); if (!$("#settingsBackdrop").classList.contains("open")) setFloating(false); }
-  else if (state.route && state.route.kind === "p" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const b = $(e.key === "ArrowRight" ? "#nextBtn" : "#prevBtn"); if (b && !b.disabled) b.click(); }
+  // Left and Right step files only from the page itself or the content, never from the tree, a tab, a menu, a dialog or a field.
+  else if (state.route && state.route.kind === "p" && (e.key === "ArrowRight" || e.key === "ArrowLeft") && stepsFiles(document.activeElement)) { const b = $(e.key === "ArrowRight" ? "#nextBtn" : "#prevBtn"); if (b && !b.disabled) b.click(); }
 });
 window.addEventListener("hashchange", () => renderRoute());
 // Icons are decoration: their buttons and links carry the names. An SVG inside a rendered document is the author's, so it is left alone.

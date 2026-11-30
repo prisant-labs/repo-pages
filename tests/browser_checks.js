@@ -27,10 +27,10 @@ window.rpChecks = async function rpChecks() {
 
     // Layout and registry
     check("footer order", [...q(".nav-footer").children].map(e => e.id || e.className).join() === "settingsBtn,buildStamp,themeToggle");
-    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0 };
+    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0, singleKeys: true };
     check("defaults", JSON.stringify(Object.keys(want).map(k => defaults[k])) === JSON.stringify(Object.values(want)), Object.keys(want).filter(k => defaults[k] !== want[k]).join());
-    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99 };
-    check("stored values validated", Object.entries(bad).every(([k, v]) => !PREF_SPEC[k][1](v)));
+    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99, singleKeys: "off" };
+    check("stored values validated", Object.entries(bad).every(([k, v]) => PREF_SPEC[k] && !PREF_SPEC[k][1](v)));
 
     // Tree geometry at every size, icons on and off
     let geoBad = [], geoSeen = false;
@@ -410,6 +410,42 @@ window.rpChecks = async function rpChecks() {
         check("a name click opens the folder page and marks its row", onFolder && onFolder.length === 1 && onFolder[0] === doc.dir && roving().join() === doc.dir, `${onFolder && onFolder.join()} / ${roving().length} stops`);
       } else skip("tree semantics: no nested Markdown file");
       location.hash = savedHash || "#/"; await wait(250);
+    }
+
+    // Single-key shortcuts and the palette (docs/settings-spec.md, Keyboard shortcuts)
+    {
+      const press = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...opts }));
+      document.activeElement && document.activeElement.blur();
+      const before = () => ({ pal: q("#paletteBackdrop").classList.contains("show"), nav: q("#navPanel").className, menu: q("#menu").classList.contains("show"), focus: document.activeElement });
+      // The switch lives in Appearance, validates, defaults on and returns on Reset.
+      q("#settingsBtn").click();
+      const sections = qa("#settingsBody > *"), at = sections.findIndex(el => el.textContent === "Appearance"), next = sections.findIndex((el, i) => i > at && el.matches(".settings-modal-section"));
+      const toggle = q('#settingsBody [data-toggle="singleKeys"]'), inAppearance = !!toggle && sections.slice(at, next).some(el => el.contains(toggle));
+      const hint = toggle && toggle.closest(".settings-toggle-row").nextElementSibling;
+      const hintKeys = hint && hint.matches(".settings-hint") ? [...hint.querySelectorAll("kbd")].map(k => k.textContent) : [];
+      check("Single-key shortcuts is a switch in Appearance", inAppearance && toggle.getAttribute("role") === "switch" && PREF_SPEC.singleKeys && PREF_SPEC.singleKeys[2] === true && !PREF_SPEC.singleKeys[1]("off"));
+      check("the Single-key shortcuts hint lists every key it turns off, and Ctrl+K", typeof SINGLE_KEYS !== "undefined" && hintKeys.join() === [...SINGLE_KEYS].join() && /Ctrl\+K/.test(hint.textContent), hintKeys.join());
+      if (toggle) toggle.click();
+      const offStored = localStorage.getItem(KEYS.singleKeys || "-");
+      closeSettings();
+      // Off: /, ?, [ and t do nothing. Ctrl+K still opens Find.
+      const was = before(); ["/", "?", "[", "t"].forEach(k => press(k)); const now = before();
+      const offOk = PREFS.singleKeys === false && offStored === "false" && !now.pal && now.nav === was.nav && !now.menu && now.focus === was.focus;
+      press("k", { ctrlKey: true }); const chordOk = q("#paletteBackdrop").classList.contains("show"); closePalette();
+      check("with Single-key shortcuts off, /, ?, [ and t do nothing and Ctrl+K still works", offOk && chordOk, JSON.stringify({ offOk, chordOk }));
+      q("#settingsBtn").click(); q("#settingsReset").click(); closeSettings();
+      press("/"); const onAgain = q("#paletteBackdrop").classList.contains("show"); closePalette();
+      check("Reset turns Single-key shortcuts back on", PREFS.singleKeys === true && onAgain);
+
+      // The palette is a modal dialog: a combobox input, a listbox of options, and the highlighted option as the active descendant.
+      openPalette("tps");
+      const inp = q("#paletteInput"), list = q("#paletteList"), opts = qa("#paletteList .palette-item");
+      inp.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+      const optsNow = qa("#paletteList .palette-item"), sel = optsNow.filter(o => o.getAttribute("aria-selected") === "true");
+      check("the palette is a modal combobox with a listbox of options", q(".palette").getAttribute("aria-modal") === "true" && inp.getAttribute("role") === "combobox" && inp.getAttribute("aria-controls") === "paletteList"
+        && list.getAttribute("role") === "listbox" && !!list.getAttribute("aria-label") && opts.length > 1 && optsNow.every(o => o.getAttribute("role") === "option" && o.id)
+        && sel.length === 1 && sel[0] === optsNow[1] && inp.getAttribute("aria-activedescendant") === sel[0].id, `${opts.length} options, ${sel.length} selected`);
+      closePalette();
     }
 
     // Keyboard and screen readers: landmarks, headings, names and states (docs/settings-spec.md, Keyboard and screen readers)

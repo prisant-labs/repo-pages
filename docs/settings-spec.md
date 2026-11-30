@@ -24,6 +24,7 @@ Defaults are in bold. Every key uses the `rp.` prefix.
 |---|---|---|---|---|
 | Appearance | Theme | 3 options | Light, Dark, **System** | `rp.theme` |
 | Appearance | Interface text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.ui.scale` |
+| Appearance | Single-key shortcuts | Toggle | **On**, Off | `rp.keys.single` |
 | Tree | Tree text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.tree.scale` |
 | Tree | Folder indentation | 3 options | Compact, **Default**, Custom | `rp.tree.indent` |
 | Tree | Custom indentation | Number, shown for Custom | 0.5 to 4.0 rem, **1.25** | `rp.tree.indentCustom` |
@@ -97,6 +98,10 @@ One multiplier, `--ui-scale`, applies to the fixed font sizes of the interface. 
 - **Not changed:** icon buttons, header row heights and other pixel-sized controls keep their size.
 
 Do not change the root font size to do this. Document styles use `rem` as well, so that would scale the content too.
+
+### Single-key shortcuts
+
+WCAG 2.1.4 (Character Key Shortcuts) asks for a way to turn off shortcuts that use a single printable key. The switch covers `/`, `?`, `[` and `t`. It is on by default. When it is off, those keys do nothing at all, and Ctrl+K and Cmd+K still open Find. Reset turns it back on. The hint under the switch lists the keys, from the same list the code uses. [The decision record](internal/decisions/0001-single-key-shortcuts.md) gives the reasons.
 
 ## Tree
 
@@ -232,6 +237,9 @@ These preferences are not in the Settings popover. Reset does not touch them.
 
 These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real keys to test them, and `tests/browser_checks.js` tests the names and states.
 
+- **Find.** The palette is a modal dialog. Its input is a `combobox` that controls a `listbox`, each result is an `option`, and `aria-activedescendant` points at the highlighted one. Tab and Shift+Tab stay inside, between the input and See all results. Esc and a click on the backdrop close it and return focus to the control that had it before. Picking a result opens the file and moves focus to the content.
+- **Left and Right.** On a file page, Left and Right step to the previous and next file only while focus is on the page itself or in the content. They do nothing from the tree, a tab, a menu, the settings dialog, the palette, a popover, a header or panel button, or a form field.
+- **The `t` key.** `t` switches to the Folders tab, opens a hidden panel the way Skip to the file tree does, and focuses the tree's Tab stop.
 - **Skip links.** "Skip to content" and "Skip to the file tree" are the first two Tab stops. They are buttons, not `#` links, because any unknown hash routes to home. Skip to the file tree opens a collapsed panel as the floating Browse panel, or opens the phone drawer.
 - **A hidden panel takes no focus.** A collapsed panel that is not floating, and a closed phone drawer, are `inert`. If focus was inside when the panel closed, it moves to the control that brings the panel back.
 - **The drawer and Browse panel.** Opening the drawer moves focus to the tree's Tab stop, or else the first row of a list, or else the filter box. Esc closes the drawer or the Browse panel, even from the filter box, and returns focus to the control that opened it.
@@ -255,13 +263,28 @@ These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real ke
 - **Announcements.** A route change puts "Opened" and the page name in a hidden status region. The toast is a polite status, and error banners are alerts.
 - **Images.** A Markdown image with no `alt` attribute gets its file name. An empty `alt`, which `![](x)` gives, marks the image as decoration and is kept.
 
+## Keyboard shortcuts
+
+| Key | Does | Where it works | Single-key shortcuts off |
+|---|---|---|---|
+| Ctrl+K, Cmd+K | Opens Find | Everywhere, even in a text field | Still works |
+| `/` | Opens Find | Outside text fields | Does nothing |
+| `?` | Opens the jump list of files in this folder | On a file page outside text fields | Does nothing |
+| `[` | Hides or shows the panel | Outside text fields | Does nothing |
+| `t` | Moves to the file tree, opening the panel if needed | Outside text fields | Does nothing |
+| Left, Right | Previous or next file in the folder | On a file page, with focus on the page or in the content | Still works |
+| Esc | Closes the menu, popover, palette, drawer, Browse panel or settings | Everywhere | Still works |
+| Arrows, Home, End, Enter, Space | Move and act inside the tree, the tabs, menus, the palette and the width handle | While that control has focus | Still works |
+
+Reserved keys: `/`, `?`, `[` and `t`, and every chord with Ctrl, Cmd or Alt. The tree has no type-ahead, so a later type-ahead must not take these keys. Alt+Left and Alt+Right stay the browser's Back and Forward.
+
 ## Storage keys
 
 All keys come from the `KEYS` constant in the viewer. The prefix changes in one place if the project name changes.
 
 | Keys | Holds |
 |---|---|
-| `rp.theme`, `rp.ui.scale` | Appearance |
+| `rp.theme`, `rp.ui.scale`, `rp.keys.single` | Appearance |
 | `rp.tree.scale`, `rp.tree.indent`, `rp.tree.indentCustom`, `rp.tree.density`, `rp.tree.sort`, `rp.tree.guideLines` | Tree layout |
 | `rp.tree.zebra`, `rp.tree.zebraSpan`, `rp.tree.zebraStrength` | Alternating rows |
 | `rp.tree.folderIcons`, `rp.tree.iconStyle`, `rp.tree.iconColor` | Folder icons |

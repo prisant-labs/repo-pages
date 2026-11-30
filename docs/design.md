@@ -58,6 +58,7 @@ Use this wording exactly. A dash in the Hint column means the row has no hint.
 |---|---|---|---|
 | Appearance | Theme | Light, Dark, System | System follows your computer. The button beside the build stamp switches between light and dark. |
 | Appearance | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size below. |
+| Appearance | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
 | Tree | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
 | Tree | Folder indentation | Compact, Default, Custom | - |
 | Tree | Indentation, for Custom only | Number field with the unit `rem` | - |
