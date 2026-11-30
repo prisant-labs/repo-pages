@@ -545,6 +545,12 @@ class RepositoryTests(unittest.TestCase):
         vendor = self.root / "viewer/vendor"
         self.assertTrue((vendor / f"marked-{watch['marked']}.umd.js").exists())
         self.assertTrue((vendor / f"purify-{watch['dompurify']}.min.js").exists())
+        self.assertTrue((vendor / f"mermaid-{watch['@mermaid-js/tiny']}.tiny.js").exists())
+        # Every vendored script is on the watch list, so none can go stale unreported.
+        named = {f"marked-{watch['marked']}.umd.js", f"purify-{watch['dompurify']}.min.js",
+                 f"mermaid-{watch['@mermaid-js/tiny']}.tiny.js"}
+        self.assertEqual({p.name for p in vendor.glob("*.js")}, named)
+        self.assertEqual(len(watch), 3)
 
 
 class MarkdownScanTests(unittest.TestCase):
