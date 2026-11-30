@@ -542,6 +542,25 @@ try {
       // The drawn diagram is not a Tab stop: once links are taken out, Tab from the toggle goes past it.
       const stops = await page.evaluate(() => document.querySelector(".mermaid-svg svg") ? [...document.querySelectorAll(".mermaid-svg *")].filter(e => e.tabIndex >= 0 || e.matches("a[href], [tabindex]")).length : "no drawn diagram");
       check("a drawn diagram adds no Tab stops", stops === 0, `${stops} stops`);
+      // A diagram wider than the column scrolls in its own box: a named Tab stop, with a ring, that Right and Left scroll.
+      const wideReady = await page.evaluate(async () => {
+        const box = document.createElement("div"); box.id = "rpWideFixture"; document.querySelector("article.md-body").prepend(box);
+        const src = "flowchart LR\n" + Array.from({ length: 24 }, (_, i) => `  n${i}[Step number ${i}] --> n${i + 1}[Step number ${i + 1}]`).join("\n");
+        const r = await renderMd("```mermaid\n" + src + "\n```\n", ""); box.append(...r.node.childNodes);
+        await drawDiagrams(box);
+        const s = box.querySelector(".mermaid-svg"); return !!s && s.tabIndex === 0;
+      });
+      const wideFocus = wideReady && await keyFocus(page, "#rpWideFixture .mermaid-svg");
+      const scroll = () => page.evaluate(() => ({ left: document.querySelector("#rpWideFixture .mermaid-svg").scrollLeft, path: state.route.path, name: document.activeElement.getAttribute("aria-label") || "" }));
+      const s0 = wideFocus ? await scroll() : null;
+      if (wideFocus) { await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight"); await page.waitForTimeout(300); }
+      const s1 = wideFocus ? await scroll() : null;
+      if (wideFocus) { await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(300); }
+      const s2 = wideFocus ? await scroll() : null;
+      const wideRing = wideFocus ? await page.evaluate(RING, "#rpWideFixture .mermaid-svg") : { ok: false };
+      check("a wide diagram is a named Tab stop that Right and Left scroll, without stepping files", !!wideFocus && /^Diagram: /.test(s0.name) && s1.left > s0.left && s2.left < s1.left && s1.path === diagramDoc && s2.path === diagramDoc, JSON.stringify([wideReady, s0, s1, s2]));
+      check("a wide diagram's scroll box shows a visible focus ring", wideRing.ok, JSON.stringify(wideRing));
+      await page.evaluate(() => { const b = document.getElementById("rpWideFixture"); if (b) b.remove(); });
     } else res.skip.push("diagram keys: no org chart in the sample");
 
     // Outline links and in-document anchors move focus to the heading and leave the route alone.

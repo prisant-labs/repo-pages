@@ -49,10 +49,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const pageErrors = [];
   page.on("pageerror", e => pageErrors.push(e.message));
-  // Requests to another host, in order. A page may already load remote images, such as a README's badges,
-  // so the checks compare the list before and after their own diagram fixtures rather than require it empty.
+  // Requests to another host that reached the network, in order, from the page or any frame. They are recorded
+  // through routing and then stopped. A load the diagram frame's policy blocked never gets this far, so it is not
+  // counted. A page may already load remote images, such as a README's badges, so the checks compare the list
+  // before and after their own diagram fixtures rather than require it empty.
   const offOrigin = [];
-  page.on("request", r => { const u = r.url(); if (!/^(data|blob|about):/.test(u) && new URL(u).origin !== new URL(base).origin) offOrigin.push(u); });
+  await page.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== new URL(base).origin, r => { offOrigin.push(r.request().url()); r.abort(); });
   await page.exposeFunction("rpOffOrigin", () => offOrigin.slice());
   await page.goto(base + route);
   await page.waitForSelector("#settingsBtn");

@@ -179,9 +179,9 @@ const drawnRoute = (path, extra = {}) => ({
     const seen = await page.evaluate(where => ({
       blocks: [...document.querySelectorAll(".mermaid-block")].map(b => b.dataset.status),
       svg: document.querySelectorAll(`${where} .mermaid-block .mermaid-svg svg`).length,
-      loaded: typeof window.mermaid !== "undefined" && typeof window.mermaid.render === "function",
+      loaded: typeof window.mermaid === "undefined" && document.querySelectorAll("iframe.mermaid-frame[sandbox='allow-scripts']").length === 1,
     }), extra.where || "");
-    if (!seen.loaded) problems.push(`${path}: the Mermaid library is not defined in the page`);
+    if (!seen.loaded) problems.push(`${path}: the Mermaid library must run in one sandboxed frame, and not in the page`);
     if (!seen.svg || seen.blocks.some(s => s !== "drawn")) problems.push(`${path}: not every diagram${extra.where ? " in " + extra.where : ""} was drawn (${seen.blocks.join(", ")})`);
     return { ...seen, ...(extra.verify ? await extra.verify(page, problems) : {}) };
   },
@@ -216,11 +216,10 @@ async function runChecks(siteRoot, list, label) {
       const page = await context.newPage();
       const statuses = {}, requested = new Set(), away = [];
       page.on("pageerror", e => problems.push(`${label}${check.route}: page error: ${e.message}`));
-      page.on("request", r => {
-        const u = r.url();
-        if (/^(data|blob|about):/.test(u)) return;
-        if (new URL(u).origin === origin) requested.add(new URL(u).pathname); else away.push(u);
-      });
+      page.on("request", r => { const u = r.url(); if (!/^(data|blob|about):/.test(u) && new URL(u).origin === origin) requested.add(new URL(u).pathname); });
+      // Requests to another host that reached the network, from the page or any frame, recorded through routing and
+      // then stopped. A load the diagram frame's policy blocked never gets this far, so it is not counted.
+      await context.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== origin, r => { away.push(r.request().url()); r.abort(); });
       page.on("response", r => { if (new URL(r.url()).origin === origin) statuses[new URL(r.url()).pathname] = r.status(); });
       await page.goto(base + check.route);
       await page.waitForSelector(check.ready, { timeout: 15000 });
@@ -268,9 +267,12 @@ function buildFixture(files, withoutLibrary) {
 }
 
 const DIAGRAM = "```mermaid\nflowchart TD\n  A[Start] --> B[End]\n```\n";
-// Diagrams that name an outside resource, one for each kind of route that fetched with the viewer's guard off.
+// Diagrams that name an outside resource, one for each kind of route that reached another host without the frame.
+// The image shape shows its source as not supported; the others draw with the address taken out.
 const BEACONS = [
   'flowchart TD\n  A --> C@{ img: "https://rp-beacon.invalid/fixture-img.png", label: "c", w: 40, h: 40 }',
+  "classDiagram\n  class A\n  style A fill:#fff,fill:u;rl(//rp-beacon.invalid/fixture-semicolon)",
+  "sequenceDiagram\n  A->>B: $$x$$ <img src='//rp-beacon.invalid/fixture-katex'>",
   "classDiagram\n  class A\n  style A fill:url(//rp-beacon.invalid/fixture-class)",
   "stateDiagram-v2\n  A --> B\n  classDef c fill:u\\72l(//rp-beacon.invalid/fixture-state)\n  class A c",
   "block-beta\n  a b\n  style a fill:url(//rp-beacon.invalid/fixture-block)",
@@ -290,7 +292,7 @@ const fixtures = [
     checks: lib => [
       // The README card on the home page, and the notes beside an HTML page, draw their own diagrams.
       drawnRoute("README.md", { route: "#/", where: "#readmeSlot", lib }),
-      drawnRoute("page.md", { route: "#/p/page.html", where: "#notesSlot", lib, init: () => localStorage.setItem("rp.notes.mode", JSON.stringify("sidebar")) }),
+      drawnRoute("page.md", { route: "#/p/page.html", where: "#notesSlot", lib, init: () => { try { localStorage.setItem("rp.notes.mode", JSON.stringify("sidebar")); } catch (e) { /* a sandboxed frame has no storage */ } } }),
       drawnRoute("diagram.md", { lib,
         // The library draws .mermaid elements on load by itself unless the viewer turns that off first.
         async verify(page, problems) {
@@ -307,7 +309,7 @@ const fixtures = [
         async verify(page, problems) {
           await page.waitForFunction(settled, null, { timeout: 15000 }).catch(() => {});
           const seen = await page.evaluate(() => [...document.querySelectorAll(".mermaid-block")].map(b => b.dataset.status));
-          if (seen.length !== 5 || seen.some(s => s !== "unsupported")) problems.push(`beacon.md: each diagram must show its source as not supported (${seen.join(", ")})`);
+          if (seen.length !== 7 || seen[0] !== "unsupported" || seen.slice(1).some(s => s !== "drawn")) problems.push(`beacon.md: the image shape must show its source as not supported, and the rest must draw (${seen.join(", ")})`);
           return { blocks: seen };
         },
       },

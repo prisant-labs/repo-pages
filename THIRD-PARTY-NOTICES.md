@@ -23,7 +23,7 @@ Each library's own file also starts with its copyright notice, so the self-conta
 
 ## Mermaid
 
-Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), copied byte for byte from the `@mermaid-js/tiny` tarball. It travels with the library, so a site gets both or neither. The demo page inlines the library without that file, so the demo build puts the same text in a comment at the start of the script.
+Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), copied byte for byte from the `@mermaid-js/tiny` tarball. It travels with the library, so a site gets both or neither. The demo page inlines the library, as inert text, without that file, so the demo build puts the same text in a comment at its start.
 
 `mermaid-12.3.0.tiny.js` is one esbuild bundle. It holds Mermaid's own code and the libraries Mermaid depends on, including a second copy of DOMPurify that is separate from the viewer's. The file ends with a "Bundled license information" comment, so every site that carries the file carries that comment.
 

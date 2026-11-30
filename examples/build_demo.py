@@ -187,14 +187,16 @@ def script_tag(js: str) -> str:
 
 def vendor_script(path: Path) -> str:
     """A vendored library as a script tag. Mermaid's file carries no copyright notice of its own,
-    and the demo has no LICENSE-mermaid beside it, so its license text goes in a comment first."""
+    and the demo has no LICENSE-mermaid beside it, so its license text goes in a comment first.
+    Mermaid goes in as inert text: the viewer runs it only inside its sandboxed diagram frame."""
     js = path.read_text(encoding="utf-8")
-    if path.name.startswith("mermaid-"):
-        notice = (path.parent / "LICENSE-mermaid").read_text(encoding="utf-8")
-        if "*/" in notice:
-            raise SystemExit("LICENSE-mermaid holds */, which would end the comment that carries it")
-        js = "/*!\n" + notice + "*/\n" + js
-    return script_tag(js)
+    if not path.name.startswith("mermaid-"):
+        return script_tag(js)
+    notice = (path.parent / "LICENSE-mermaid").read_text(encoding="utf-8")
+    if "*/" in notice:
+        raise SystemExit("LICENSE-mermaid holds */, which would end the comment that carries it")
+    tag = script_tag("/*!\n" + notice + "*/\n" + js)
+    return '<script type="text/plain" id="rp-mermaid-lib">' + tag[len("<script>"):]
 
 
 def js_literal(value) -> str:

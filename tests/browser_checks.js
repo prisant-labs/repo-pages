@@ -1292,7 +1292,7 @@ window.rpChecks = async function rpChecks() {
       const until = async (test, ms = 8000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
       const visit = async (hash, ready) => { if (location.hash === hash) renderRoute(true); else location.hash = hash; return until(ready); };
       const attempt = async (name, fn) => { try { const r = await fn(); check(name, r === true, r === true ? undefined : String(r)); } catch (e) { check(name, false, e.message); } };
-      const org = "handbook/org-chart.md", image0 = window.Image, realMermaid = window.mermaid, boxes = [];
+      const org = "handbook/org-chart.md", boxes = [];
       const settle = () => typeof mermaidQueue !== "undefined" ? mermaidQueue : wait(0);
       // Render Markdown the way the file view does, into the open document, and draw its diagrams.
       const fixture = async md => {
@@ -1303,16 +1303,12 @@ window.rpChecks = async function rpChecks() {
         return box;
       };
       const diagram = async src => (await fixture("```mermaid\n" + src + "\n```\n")).querySelector(".mermaid-block");
-      // Off-origin requests: the runner records them; a manual run falls back to resource timing.
+      // Requests that reached the network for another host. The runner records them through request routing, so a
+      // load the frame's policy blocked is not counted. A manual run falls back to resource timing.
       const offOrigin = async () => typeof window.rpOffOrigin === "function" ? window.rpOffOrigin() : performance.getEntriesByType("resource").map(e => e.name).filter(u => !u.startsWith(location.origin));
       const leftovers = () => qa('[id^="rp-mm-"], [id^="drp-mm-"], [id^="irp-mm-"]').filter(e => !e.closest(".mermaid-block")).length;
-      // Mermaid's own raw output with the viewer's settings, for what DOMPurify would hide.
-      const raw = async (src, theme = "light") => {
-        mermaid.initialize(mermaidConfig(theme));
-        const id = "rp-mm-check-" + Math.random().toString(36).slice(2);
-        try { return (await mermaid.render(id, src)).svg; } catch (e) { return "ERROR " + String(e && e.message || e); }
-        finally { for (const x of [id, "d" + id, "i" + id]) { const n = document.getElementById(x); if (n) n.remove(); } }
-      };
+      // Mermaid's own raw output from the frame, with the viewer's settings, for what DOMPurify would hide.
+      const raw = (src, theme = "light") => renderInFrame(src, theme).then(r => r.svg, e => "ERROR " + String(e && e.message || e));
       if (BY_PATH[org]) {
         await visit("#/p/" + org, () => q('.mermaid-block:not([data-status="pending"])'));
         await attempt("the org chart draws as a diagram, with its source behind a Source toggle", () => {
@@ -1330,11 +1326,16 @@ window.rpChecks = async function rpChecks() {
             && (svg.querySelector("style") || {}).textContent?.length > 500 && !svg.querySelector("a, foreignObject, script");
           return ok || JSON.stringify({ role: svg && svg.getAttribute("role"), name, markers: svg && svg.querySelectorAll("marker").length });
         });
-        await attempt("the library does not draw .mermaid elements by itself", async () => {
-          // mermaid.startOnLoad is set only by the viewer's disarm. The library's own listener runs on window load.
+        await attempt("the library runs only in a frame sandboxed without same-origin, whose policy blocks every load", async () => {
+          // Nothing in the page can be drawn by the library itself: it is not there. A raw .mermaid element stays text.
           const box = await fixture('<div class="mermaid">graph TD; X-->Y</div>\n');
-          window.dispatchEvent(new Event("load")); await wait(400);
-          return (mermaid.startOnLoad === false && !box.querySelector(".mermaid svg") && box.querySelector(".mermaid").textContent.includes("X-->Y")) || `startOnLoad ${mermaid.startOnLoad}`;
+          window.dispatchEvent(new Event("load")); await wait(300);
+          const frames = qa("iframe.mermaid-frame"), f = frames[0], doc = f ? f.srcdoc : "";
+          const csp = (doc.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
+          const ok = typeof window.mermaid === "undefined" && !box.querySelector(".mermaid svg") && box.querySelector(".mermaid").textContent.includes("X-->Y")
+            && frames.length === 1 && f.getAttribute("sandbox") === "allow-scripts" && /^default-src 'none'; script-src 'nonce-[0-9a-f]{32}'; style-src 'unsafe-inline'$/.test(csp)
+            && doc.indexOf(csp) < doc.indexOf("<script") && getComputedStyle(f).display !== "none";
+          return ok || JSON.stringify({ mermaid: typeof window.mermaid, frames: frames.length, sandbox: f && f.getAttribute("sandbox"), csp });
         });
         await attempt("a diagram follows the theme, and redraws when it changes", async () => {
           const fill = () => { const s = q(".md-body .mermaid-svg svg"), n = s && s.querySelector(".node rect, .node polygon, .node path"); return n ? getComputedStyle(n).fill : ""; };
@@ -1346,6 +1347,24 @@ window.rpChecks = async function rpChecks() {
           const forced = q(".md-body .mermaid-block").dataset.theme;
           mdDocTheme = savedDoc[2]; PREFS.theme = savedPrefs.theme; applyTheme(); await settle();
           return (light[0] === "light" && dark[0] === "dark" && light[1] && dark[1] && light[1] !== dark[1] && forced === "light") || JSON.stringify({ light, dark, forced });
+        });
+        await attempt("labels measured in the frame fit their shapes in the page", () => {
+          // The frame measures text; the page shows it. If their fonts differed, a label would spill out of its box here.
+          const svg = q(".md-body .mermaid-svg svg"), bad = [];
+          for (const n of svg ? svg.querySelectorAll("g.node") : []) {
+            const shape = n.querySelector("rect, polygon, path, circle"), label = n.querySelector("text");
+            if (shape && label && label.getBBox().width > shape.getBBox().width + 1) bad.push(`${label.textContent.slice(0, 20)}: ${Math.round(label.getBBox().width)} > ${Math.round(shape.getBBox().width)}`);
+          }
+          return (!!svg && svg.querySelectorAll("g.node").length > 3 && !bad.length) || bad.join("; ") || "no nodes";
+        });
+        await attempt("a diagram keeps its natural size, and a wide one scrolls in a named box that takes focus", async () => {
+          const wide = await diagram("flowchart LR\n" + Array.from({ length: 24 }, (_, i) => `  n${i}[Step number ${i}] --> n${i + 1}[Step number ${i + 1}]`).join("\n"));
+          const ob = q(".md-body .mermaid-block .mermaid-svg"), osvg = ob.querySelector("svg"), wb = wide.querySelector(".mermaid-svg"), wsvg = wb.querySelector("svg");
+          const vbw = s => Number(s.getAttribute("viewBox").split(/[\s,]+/)[2]);
+          const ok = Math.abs(wsvg.getBoundingClientRect().width - vbw(wsvg)) < 1 && Math.abs(osvg.getBoundingClientRect().width - vbw(osvg)) < 1
+            && wb.scrollWidth > wb.clientWidth && wb.tabIndex === 0 && wb.getAttribute("role") === "group" && /^Diagram: .+/.test(wb.getAttribute("aria-label") || "")
+            && getComputedStyle(wb).overflowX === "auto" && (ob.scrollWidth > ob.clientWidth || (!ob.hasAttribute("tabindex") && !ob.hasAttribute("role")));
+          return ok || JSON.stringify({ wide: [wsvg.getBoundingClientRect().width, vbw(wsvg), wb.scrollWidth, wb.clientWidth, wb.tabIndex, wb.getAttribute("aria-label")], org: [osvg.getBoundingClientRect().width, vbw(osvg), ob.tabIndex] });
         });
         await attempt("a broken diagram shows its source and the whole message, and the page goes on", async () => {
           const box = await fixture("```mermaid\nflowchart TD\n  A -->\n```\n\nAfter the diagram.\n");
@@ -1367,15 +1386,35 @@ window.rpChecks = async function rpChecks() {
           const b = await diagram("flowchart TD\n  A --> B\n%% " + "x".repeat(MERMAID_MAX_TEXT));
           return (b.dataset.status === "large" && !b.querySelector("svg") && !/exceeded/.test(b.querySelector(".mermaid-svg").textContent) && b.querySelector("details").open) || b.dataset.status;
         });
+        await attempt("labels that mention url( or img: still draw", async () => {
+          const bad = [];
+          for (const src of ['flowchart TD\n  A["parse url(s) from config"] --> B', 'flowchart TD\n  A["img: logo.png"] --> B']) {
+            const b = await diagram(src);
+            if (b.dataset.status !== "drawn") bad.push(src.split("\n")[1].trim() + ": " + b.dataset.status);
+          }
+          return !bad.length || bad.join("; ");
+        });
+        await attempt("a slow layout is stopped at the timeout, the page stays responsive, and the next diagram draws", async () => {
+          // Mermaid's style-line handling slows with the cube of the line's length. This line is long enough to run for seconds.
+          const slow = 'flowchart TD\n  A["' + "style:".repeat(2000) + '"] --> B', saved = mermaidTimeout;
+          let last = performance.now(), worst = 0;
+          const iv = setInterval(() => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; }, 20);
+          mermaidTimeout = 1500;
+          let got;
+          try { got = await renderInFrame(slow, "light").then(() => "drew", e => e && e.timeout ? "timeout" : String(e.message)); }
+          finally { clearInterval(iv); mermaidTimeout = saved; }
+          const t0 = performance.now(), next = await diagram("flowchart TD\n  P --> Q"), nextMs = performance.now() - t0; // a fresh frame, not one still busy
+          const refused = await diagram(slow); // in the page, a style line this long is refused before it reaches the frame
+          return (got === "timeout" && worst < 400 && next.dataset.status === "drawn" && nextMs < 2500 && refused.dataset.status === "large" && qa("iframe.mermaid-frame").length === 1) || JSON.stringify({ got, worst: Math.round(worst), next: next.dataset.status, nextMs: Math.round(nextMs), refused: refused.dataset.status });
+        });
         await attempt("a directive or front matter cannot loosen security, labels, theme or limits", async () => {
-          window.__rpMmRan = false;
           const loose = await raw('%%{init: {"securityLevel": "loose", "htmlLabels": true, "flowchart": {"htmlLabels": true}}}%%\nflowchart TD\n  A["<img src=x onerror=window.__rpMmRan=true>"] --> B["<b>b</b><script>window.__rpMmRan=true</script>"]\n  click A call alert(1)');
           const front = await raw("---\nconfig:\n  securityLevel: loose\n  htmlLabels: true\n  theme: forest\n---\nflowchart TD\n  A --> B");
           const forest = await raw('%%{init: {"theme": "forest"}}%%\nflowchart TD\n  A --> B'), plain = await raw("flowchart TD\n  A --> B");
           const edges = await raw('%%{init: {"maxEdges": 100000}}%%\nflowchart TD\n' + Array.from({ length: 600 }, (_, i) => `  a${i} --> a${i + 1}`).join("\n"));
           const text = await raw('%%{init: {"maxTextSize": 99999999}}%%\nflowchart TD\n  A["' + "x".repeat(MERMAID_MAX_TEXT + 10) + '"] --> B'); // Mermaid drops %% comments before it measures
           const bad = [];
-          if (/onerror|<script|<foreignObject|<img/i.test(loose) || window.__rpMmRan) bad.push("loose directive took effect");
+          if (/onerror|<script|<foreignObject|<img/i.test(loose)) bad.push("loose directive took effect");
           if (/<foreignObject/i.test(front) || /cde498/i.test(front)) bad.push("front matter took effect");
           if (/cde498/i.test(forest) || /ERROR/.test(forest)) bad.push("theme directive took effect");
           if (!/Edge limit exceeded/.test(edges)) bad.push("maxEdges was raised");
@@ -1391,13 +1430,30 @@ window.rpChecks = async function rpChecks() {
           }
           return !bad.length || bad.join("; ");
         });
-        // Every route that fetched from another host with the guard off, found by trying each diagram type's
-        // style, class, link and image syntax. Each must be refused, shown as source, and fetch nothing.
+        // Mermaid scopes a diagram's CSS to its own #id. This checks that a classDef cannot break out of that scope.
+        await attempt("a diagram's styles stay inside the diagram", async () => {
+          const outline0 = getComputedStyle(document.body).outlineWidth, bad = [];
+          for (const src of ["flowchart TD\n  A --> B\n  classDef c fill:#f00}} body{outline:7px solid rgb(1, 2, 3)} #q{{x:y\n  class A c", "classDiagram\n  class A:::c\n  classDef c fill:#f00}} body{outline:7px solid rgb(1, 2, 3)} #q{{x:y"]) {
+            const b = await diagram(src), svg = b.querySelector("svg");
+            const rules = svg ? [...svg.querySelectorAll("style")].flatMap(s => [...s.sheet.cssRules]) : [];
+            if (rules.some(r => r instanceof CSSStyleRule && !r.selectorText.split(",").every(x => x.trim().startsWith("#" + svg.id)))) bad.push(src.split("\n")[0] + ": a rule outside #" + (svg && svg.id));
+          }
+          if (getComputedStyle(document.body).outlineWidth !== outline0) bad.push("the page's outline changed");
+          return !bad.length || bad.join("; ");
+        });
+        // Every known route by which a diagram reached another host: the style and image routes found with the first
+        // guard off, the reviewer's dropped-semicolon and $$...$$ routes, and YAML spellings of the image key.
+        // None may reach the network. An image shape shows its source as not supported.
         const B = n => "//rp-beacon.invalid/" + n, H = n => "https://rp-beacon.invalid/" + n;
-        const FETCH = {
+        const K = html => `sequenceDiagram\n  A->>B: $$x$$ ${html}`;
+        const IMAGE = {
           "flowchart image shape": `flowchart TD\n  A --> C@{ img: "${H("fc-img.png")}", label: "c", pos: "t", w: 40, h: 40, constraint: "off" }`,
           "flowchart image shape, quoted key": `flowchart TD\n  A --> C@{ "img": "${H("fc-img-quoted.png")}", label: "c", w: 40, h: 40 }`,
           "flowchart image shape, YAML escape": `flowchart TD\n  A --> C@{ "\\x69mg": "${H("fc-img-yaml.png")}", label: "c", w: 40, h: 40 }`,
+          "flowchart image shape, YAML alias": `flowchart TD\n  A --> C@{\n    label: &k img\n    *k : "${H("fc-img-alias.png")}"\n    w: 40\n    h: 40\n  }`,
+          "flowchart image shape, YAML explicit key": `flowchart TD\n  A --> C@{\n    ? img # c\n    : "${H("fc-img-explicit.png")}"\n  }`,
+        };
+        const FETCH = {
           "class style": `classDiagram\n  class A\n  style A fill:url(${B("class-style")})`,
           "class classDef": `classDiagram\n  class A:::bad\n  classDef bad fill:url(${B("class-classdef")})`,
           "class style, hex escape": `classDiagram\n  class A\n  style A fill:u\\72l(${B("class-escaped")})`,
@@ -1414,52 +1470,60 @@ window.rpChecks = async function rpChecks() {
           "C4 UpdateElementStyle": `C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $bgColor="url(${B("c4-style")})")`,
           "themeCSS directive": `%%{init: {"themeCSS": "rect{fill:url(${B("dir-themecss")})}"}}%%\nflowchart TD\n  A --> B`,
           "themeCSS front matter": `---\nconfig:\n  themeCSS: "rect{fill:url(${B("fm-themecss")})}"\n---\nflowchart TD\n  A --> B`,
+          "dropped semicolon, class style": `classDiagram\n  class A\n  style A fill:#fff,fill:u;rl(${B("semi-class-style")})`,
+          "dropped semicolon, class classDef": `classDiagram\n  class A:::bad\n  classDef bad fill:#fff,fill:u;rl(${B("semi-class-classdef")})`,
+          "dropped semicolon, state classDef": `stateDiagram-v2\n  A --> B\n  classDef c fill:#fff,fill:u;rl(${B("semi-state")})\n  class A c`,
+          "dropped semicolon, block style": `block-beta\n  a b\n  style a fill:#fff,fill:u;rl(${B("semi-block")})`,
+          "dropped semicolon, C4": `C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $fontColor="style:#f00", $bgColor="u;rl(${B("semi-c4")})")`,
+          "dropped semicolon, image-set": `classDiagram\n  class A\n  style A fill:#fff,background-image:image-se;t("${H("semi-imageset.png")}" 1x)`,
+          "$$ sequence message img": K(`<img src='${B("katex-msg")}'>`),
+          "$$ sequence actor img": `sequenceDiagram\n  actor A as $$x$$ <img src='${B("katex-actor")}'>\n  A->>A: hi`,
+          "$$ sequence participant img": `sequenceDiagram\n  participant A as $$x$$ <img src='${B("katex-part")}'>\n  A->>A: hi`,
+          "$$ video poster and link": K(`<link rel=stylesheet href='${B("katex-link.css")}'><video poster='${B("katex-poster")}'></video>`),
+          "$$ svg image and image tag": K(`<image src='${B("katex-imagetag")}'> <svg><image href='${B("katex-svgimage")}'/></svg>`),
+          "$$ class label img": `classDiagram\n  class A["$$x$$ <img src='${B("katex-class")}'>"]`,
+          "$$ css import and font": K(`<style>@import url(${B("katex-import.css")});@font-face{font-family:q;src:url(${B("katex-font")})} div{font-family:q;background:url(${B("katex-bg")})}</style><div>x</div>`),
+          "$$ meta refresh": K(`<meta http-equiv="refresh" content="0;url=${H("katex-refresh")}">`),
+          "$$ iframe and object": K(`<iframe src="${H("katex-iframe")}"></iframe><object data="${H("katex-object")}"></object>`),
         };
-        await attempt("a diagram that names an outside image or style is refused as not supported, and nothing is fetched", async () => {
+        await attempt("no diagram reaches another host: images, styles, dropped semicolons, $$ labels and YAML keys", async () => {
           const before = (await offOrigin()).length, bad = [];
-          for (const [name, src] of Object.entries(FETCH)) {
+          for (const [name, src] of Object.entries(IMAGE)) {
             const b = await diagram(src), note = b.querySelector(".mermaid-note").textContent;
-            b.closest(".rp-check-fixture").querySelectorAll("*").forEach(e => getComputedStyle(e).backgroundImage);
-            if (!(b.dataset.status === "unsupported" && b.querySelector(".mermaid-label").textContent === "Mermaid diagram (not supported)" && /not support/.test(note) && !/error|invalid|wrong|mistake/i.test(note) && b.querySelector("details").open)) bad.push(name);
+            if (!(b.dataset.status === "unsupported" && b.querySelector(".mermaid-label").textContent === "Mermaid diagram (not supported)" && /load images from another address/.test(note) && b.querySelector("details").open)) bad.push(`${name}: ${b.dataset.status}`);
+          }
+          for (const [name, src] of Object.entries(FETCH)) {
+            const b = await diagram(src), svg = b.querySelector("svg");
+            b.closest(".rp-check-fixture").querySelectorAll("*").forEach(e => { const s = getComputedStyle(e); s.backgroundImage; s.fill; });
+            if (svg && [...svg.querySelectorAll("*")].some(e => [...e.attributes].some(a => /rp-beacon/.test(a.value)))) bad.push(`${name}: an attribute kept the address`);
+            if (svg && [...svg.querySelectorAll("style")].some(s => /rp-beacon/.test(s.textContent))) bad.push(`${name}: a style kept the address`);
           }
           await wait(500);
           const fetched = (await offOrigin()).slice(before);
-          if (fetched.length) bad.push("fetched " + fetched.slice(0, 3).join(" "));
-          return (!bad.length && window.Image === image0) || bad.join("; ") || "window.Image was not restored";
-        });
-        await attempt("the Image a render sees loads nothing, set by property or by attribute", async () => {
-          // The second line of the guard: if the refusal above missed a spelling, an image shape still cannot fetch.
-          const before = (await offOrigin()).length, img = new InertImage();
-          img.src = H("inert-prop.png"); img.srcset = H("inert-srcset.png") + " 1x";
-          img.setAttribute("src", H("inert-attr.png")); img.setAttribute("SRCSET", H("inert-attr-srcset.png") + " 1x");
-          let decoded = "resolved";
-          try { await Promise.race([img.decode(), wait(3000).then(() => { throw new Error("timeout"); })]); } catch (e) { decoded = e.message; }
-          await wait(300);
-          const fetched = (await offOrigin()).slice(before);
-          return (img.src === "" && img.getAttribute("src") === null && img.getAttribute("srcset") === null && decoded !== "resolved" && decoded !== "timeout" && !fetched.length) || `src=${img.src} decode=${decoded} fetched=${fetched.join(" ")}`;
+          if (fetched.length) bad.push("reached " + fetched.slice(0, 3).join(" "));
+          return (!bad.length && qa("iframe.mermaid-frame").length === 1) || bad.join("; ") || "the frame was replaced";
         });
         await attempt("the inserted SVG keeps no outside url(), even from a style Mermaid passes through", () => {
           const css = '#x{fill:red}.n{background:url(//rp-beacon.invalid/sheet)}@import url(//rp-beacon.invalid/import);.m{fill:url(#ok)}';
-          const svg = cleanDiagram(`<svg xmlns="http://www.w3.org/2000/svg"><style>${css}</style><a href="https://example.com"><rect style="fill:u\\72l(//rp-beacon.invalid/inline);stroke:red" fill="url(//rp-beacon.invalid/attr)" marker-end="url(#ok)"/></a><image href="https://rp-beacon.invalid/image.png"/></svg>`);
+          const svg = cleanDiagram(`<svg xmlns="http://www.w3.org/2000/svg" id="x"><style>${css}</style><a href="https://example.com"><rect style="fill:u\\72l(//rp-beacon.invalid/inline);stroke:red" fill="url(//rp-beacon.invalid/attr)" marker-end="url(#ok)"/></a><image href="https://rp-beacon.invalid/image.png"/></svg>`, "x");
           const text = svg.outerHTML;
           return (!/rp-beacon/.test(text) && !svg.querySelector("a") && /url\(["']?#ok/.test(text) && /stroke: red/.test(text) && /fill: red/.test(text)) || text.slice(0, 300);
         });
         await attempt("a site without the library shows each diagram's source, with no error", async () => {
-          delete window.mermaid; mermaidLib = null;
+          dropMermaidFrame(); mermaidText = Promise.reject(new Error("HTTP 404")); mermaidText.catch(() => {});
           try {
             const b = await diagram("flowchart TD\n  A --> B");
             return (b.dataset.status === "failed" && /could not be loaded/.test(b.querySelector(".mermaid-note").textContent) && b.querySelector("details").open && b.querySelector("pre code").textContent.includes("A --> B")) || b.dataset.status;
-          } finally { window.mermaid = realMermaid; mermaidLib = null; }
+          } finally { mermaidText = null; dropMermaidFrame(); }
         });
-        await attempt("the demo carries Mermaid's license with its inlined script", () => {
-          const s = [...document.scripts].find(x => x.text.includes("__esbuild_esm_" + "mermaid_nm")); // split, so this file does not match itself
+        await attempt("the demo carries Mermaid's license with its library, as text the page does not run", () => {
+          const s = document.getElementById("rp-mermaid-lib");
           // The sample has a diagram, so the demo must carry the library, with its license first.
-          if (!s) return "the demo holds no Mermaid script";
-          return (s.text.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && s.text.indexOf("Knut Sveidqvist") < 2000) || "no license comment at the start of the Mermaid script";
+          if (!s) return "the demo holds no Mermaid library";
+          return (s.type === "text/plain" && s.text.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && s.text.indexOf("Knut Sveidqvist") < 2000 && typeof window.mermaid === "undefined") || "no license comment at the start, or the library ran in the page";
         });
       } else skip("diagrams: this site has no org chart sample");
       boxes.forEach(b => b.remove());
-      if (window.mermaid !== realMermaid) window.mermaid = realMermaid;
     }
 
     // Reveal off leaves the tree alone

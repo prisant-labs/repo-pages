@@ -906,7 +906,8 @@ class DemoEmbedTests(unittest.TestCase):
         self.assertNotIn("*/", notice)  # it sits in a /*! ... */ comment
         library = next(vendor.glob("mermaid-*.js"))
         tag = demo.vendor_script(library)
-        self.assertTrue(tag.startswith("<script>\n/*!\n" + notice + "*/\n"))
+        # Inert text with the license first: the viewer runs it only inside its sandboxed diagram frame.
+        self.assertTrue(tag.startswith('<script type="text/plain" id="rp-mermaid-lib">\n/*!\n' + notice + "*/\n"))
         self.assertIn("Copyright (c) 2014 - 2022 Knut Sveidqvist", tag)
         self.assertEqual(tag.lower().count("</script"), 1)  # only the closing tag: nothing inside can end it early
         # The library holds "<!--". After one, a "<script" inside would make the parser skip the real closing tag.
