@@ -7,12 +7,13 @@
      node tests/run_browser_checks.mjs <https-url>  check a deployed demo
 
    Install Playwright first: npm install --no-save --no-package-lock playwright
-   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser. */
+   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser, or RP_BROWSER_ENGINE
+   (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both. */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { engine, launch } from "./browser_engine.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CHECKS = join(HERE, "browser_checks.js");
@@ -42,8 +43,7 @@ function serve(folder) {
 
 const server = isUrl ? null : await serve(target);
 const base = isUrl ? target.replace(/\/?$/, "/") : `http://127.0.0.1:${server.address().port}/`;
-const channel = process.env.RP_BROWSER_CHANNEL || undefined;
-const browser = await chromium.launch({ channel });
+const browser = await launch();
 let failed = true;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });

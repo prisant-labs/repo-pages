@@ -19,7 +19,8 @@
    skips the heading assertion. Without it, a build with Markdown headings must list search shards.
 
    Install Playwright first: npm install --no-save --no-package-lock playwright
-   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser.
+   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser, or RP_BROWSER_ENGINE
+   (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both.
    Set RP_PYTHON to the Python that runs the generator for the fixtures (default: the first of python3 and python that runs). */
 import { createServer } from "node:http";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -28,7 +29,7 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { engine, launch } from "./browser_engine.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = resolve(HERE, "..");
 const args = process.argv.slice(2);
@@ -206,7 +207,7 @@ if (library && diagramDocs.length) {
 async function runChecks(siteRoot, list, label) {
   const server = await serve(siteRoot);
   const base = `http://127.0.0.1:${server.address().port}/`, origin = new URL(base).origin;
-  const browser = await chromium.launch({ channel: process.env.RP_BROWSER_CHANNEL || undefined });
+  const browser = await launch();
   let routes = 0;
   try {
     for (const check of list) {
@@ -421,7 +422,7 @@ async function checkSearchOff() {
   let browser;
   try {
     const { offRoot, onRoot } = makeSearchFixtures(scratch);
-    browser = await chromium.launch({ channel: process.env.RP_BROWSER_CHANNEL || undefined });
+    browser = await launch();
     const off = JSON.parse(await readFile(join(offRoot, "site-data.json"), "utf-8"));
     if (off.outputs && off.outputs.search) problems.push('"search": false still lists outputs.search in site-data.json');
     const on = await findWord(browser, onRoot, true);

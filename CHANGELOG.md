@@ -14,6 +14,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 - **A heading ordinal in the link.** A heading link can end in `?n=1&hl=words`, where `n` says which of the file's same-text headings it is and `hl` is the words to mark. Existing `#h-` links work as before.
 - **Keyboard and screen-reader fixes.** "Skip to content" and "Skip to the file tree" are now the first two Tab stops. Each kind of page has one heading and a `main` landmark, and a route change is announced. The info and Referenced by popovers are dialogs that take focus and give it back. Buttons with a state say whether they are pressed, settings rows are named groups, and icons and code line numbers are hidden from screen readers. A Markdown image with no alt text gets its file name.
 - **Keyboard checks.** `tests/run_keyboard_checks.mjs` presses real keys on the demo and runs on every pull request.
+- **Checks in Firefox and WebKit.** `RP_BROWSER_ENGINE=firefox` or `webkit` runs every check runner in that Playwright engine. CI still runs Chromium.
 - **Real links in lists.** Rows in the New, Updated, Authors and History tabs, on the home and search pages and in folder-page tables are now links. Ctrl-click, Cmd-click and middle-click open them in a new tab, and Copy link works. Before, they opened only in place. Outline links work the same way, and open the section in a new tab.
 - **A tab list for the sidebar tabs.** Left, Right, Home and End move between the Folders, New, Updated, Authors and History tabs, and Tab passes them in one stop. Screen readers hear which tab is selected.
 - **Keyboard sorting for CSV tables.** Each column heading is a button, so Enter sorts it. Screen readers hear the sort order, and focus stays on the column after the table redraws.
@@ -35,6 +36,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 - **`outputs` entries can be lists.** The viewer accepts one path or a list of paths, each a `.json` file under `_viewer/`. The refs file is unchanged.
 
 ### Fixed
+
+- **Image-shape diagrams say "not supported" in Firefox and Safari.** The viewer recognized the blocked image by Chromium's wording, so Firefox and WebKit said the diagram could not be drawn. It now reads the `EncodingError` that every engine raises. No image was loaded in any engine, before or after.
+- **Enter on a list link moves focus to the content in Firefox.** Firefox gives that click a `detail` of 1, so focus stayed on the page. An empty `pointerType` now counts as a keyboard click too.
+- **The sidebar is no longer an extra Tab stop in Firefox.** Firefox made its scrolling container a stop before the tree, with no name. The tree is one Tab stop again.
 
 - **The Find button has a name on a phone.** Its text is hidden below 860px, so a screen reader heard only "button". It now carries the label "Find files" at every width.
 - **The search page's result count is spoken.** The page is redrawn on every keystroke, which replaced the count's own status element before a screen reader could read it. One status region in the page shell now takes the count after typing pauses for half a second.

@@ -35,7 +35,7 @@ node tests/run_render_check.mjs /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
 ```
 
-Lines seven and eight build this repository as an ordinary site and check that its Markdown renders with the vendored libraries loaded by URL. The last line checks the setup page against the generator, the preflight, the template and the sample. Use `python` on Windows if `python3` is not found. To use an installed browser instead of downloading Chromium, set `RP_BROWSER_CHANNEL` to `msedge` or `chrome`.
+Lines seven and eight build this repository as an ordinary site and check that its Markdown renders with the vendored libraries loaded by URL. The last line checks the setup page against the generator, the preflight, the template and the sample. Use `python` on Windows if `python3` is not found. To use an installed browser instead of downloading Chromium, set `RP_BROWSER_CHANNEL` to `msedge` or `chrome`. To run the checks in Firefox or WebKit, install the engine with `npx playwright install firefox webkit` and set `RP_BROWSER_ENGINE` to `firefox` or `webkit`.
 
 The browser checks cover settings behavior and Referenced by. The keyboard checks press real keys for the focus rules in `docs/settings-spec.md`. A change to another view still needs a look in a browser:
 
