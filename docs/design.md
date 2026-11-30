@@ -182,6 +182,10 @@ The three tokens need defining in all three theme blocks: the default, the expli
 
 The existing hover token is `rgba(0,0,0,0.04)` in light and `rgba(255,255,255,0.05)` in dark, which is close to Medium. Painting a stripe as the row's own background would let hover replace it with a nearly equal color, so the hover would not show.
 
+## Chart and badge colors
+
+Chart fills and the file type badges use the six file type tokens (`--t-md`, `--t-html`, `--t-data`, `--t-code`, `--t-media`, `--t-other`). Each one meets 3:1 against `--bg`, `--nav-bg` and `--surface` in both themes (WCAG 1.4.11), so a chart needs no variant of its own. They were chosen as badge colors, so no single text color works on all of them. Each has a label token, `--on-md` and the other five, defined in all three theme blocks. In the light theme the label is white on md, code, media and other, and `#111` on html and data. In the dark theme it is `#111` on all six. Every label then has at least 4.5:1, and the lowest is 4.60 on light media, so do not lighten `--t-media`. Neighboring bars are separated by a 1px stroke in `--bg`, and color is never the only signal, because the chart has a text summary and a table of its values. Axis text is `--text-muted` and gridlines are `--nav-border`. The ratios were computed from the hex values in `viewer/index.html`. Recompute them whenever a `--t-*` value changes.
+
 ## Folder icons
 
 Every folder row holds both shapes, and the row's `.open` class chooses which one shows. A folder that opens or closes needs no icon change in code.

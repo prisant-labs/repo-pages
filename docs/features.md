@@ -26,8 +26,9 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - Markdown rendered with vendored `marked`, with every result passed through vendored DOMPurify.
 - Front matter `description` and `tags`, shown under the title and fed to search.
 - An "On this page" outline, and reader controls for text size, width and document theme.
-- Views for CSV (sortable and filterable), code, JSON, YAML, images, PDF and HTML, with download cards for other types.
+- Views for CSV (sortable and filterable, with a chart), code, JSON, YAML, images, PDF and HTML, with download cards for other types.
 - Paired notes, in `hide` and `sidebar` modes.
+- A Table and Chart switch on CSV files. The chart picks its columns from the values: a date, ISO week or number on the X axis draws a line, a category draws bars, and the Y axis starts on the last number column that varies. A file with no number column counts rows per category. The reader can change the X axis, the Y axis and the aggregation (sum or count of rows). A last row labeled Total is left out with a note, and a checkbox brings it back. Numbers must use a decimal point, and a column where fewer than 90 percent of the filled cells are numbers or dates counts as text. The chart shows 30 bars at most and groups the rest as Other, and it reduces a line of more than 2,000 points to its lowest and highest points. It is drawn in inline SVG with a text summary and a table of the plotted values for screen readers. The chart is part of the file view and has no setting.
 - GitHub, Raw and History links, a last-commit stamp, a "Built from" line and a data load error banner.
 - A "Referenced by" button on any file that other documents on the site link to, including a PDF, a CSV or an image. It lists each referring document with the section and sentence that hold the link, and each entry opens that section. The generator collects the links from Markdown, both Markdown syntax and HTML `<a href>` and `<img src>`.
 
@@ -40,6 +41,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - The sidebar tabs are a tab list with one Tab stop. Left and Right move between tabs, and Home and End reach the first and last.
 - Rows in the New, Updated, Authors and History lists, on the home and search pages, and in folder-page tables are real links. Ctrl-click, Cmd-click and middle-click open them in a new tab, and Copy link works.
 - Each sortable CSV column heading is a button. Enter sorts, and screen readers hear the sort order.
+- The CSV Table and Chart switch is two buttons that report whether they are pressed. The chart has a text summary and a table of its values, and the pickers are native selects. Left and Right in them do not step files.
 - Find is a modal dialog with a combobox and a list of options, and screen readers hear the highlighted result. Tab stays inside, and Esc returns focus to where it was.
 - `t` moves to the file tree from anywhere outside a text field, opening the panel if it is hidden.
 - A Single-key shortcuts switch in Settings turns off `/`, `?`, `[` and `t`. Ctrl+K and Cmd+K always open Find.

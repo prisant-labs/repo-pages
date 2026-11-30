@@ -467,6 +467,25 @@ try {
       check("Enter sorts a CSV column, the rows follow, aria-sort follows, and focus stays on the column", sorted.join() === "0:ascending:1,0:descending:1" && rowsOk, `${sorted.join()} rows ${rowsOk}`);
     } else res.skip.push("CSV sort: no CSV in the sample");
 
+    // CSV chart: the switch works from the keyboard, and Left and Right in its controls leave the file alone.
+    if (sample.csv) {
+      await open(page, "#/p/" + sample.csv, () => document.querySelector("#csvTable thead"));
+      const state0 = () => page.evaluate(() => ({ path: state.route.path, id: document.activeElement.dataset.view || document.activeElement.tagName, chart: !!document.getElementById("csvChart") && !document.getElementById("csvChart").hidden, pressed: document.querySelector('#csvSwitch [data-view="chart"]')?.getAttribute("aria-pressed"), table: !!document.getElementById("csvTableBox") && !document.getElementById("csvTableBox").hidden }));
+      const focused = await keyFocus(page, '#csvSwitch [data-view="chart"]');
+      await page.keyboard.press("Enter"); await page.waitForTimeout(200);
+      const on = await state0();
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+      const afterKey = await state0();
+      const sel = await keyFocus(page, "#csvChart select");
+      await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+      const afterSel = await state0();
+      const back = await keyFocus(page, '#csvSwitch [data-view="table"]');
+      await page.keyboard.press("Space"); await page.waitForTimeout(150);
+      const off = await state0();
+      check("Enter on the Chart button shows the chart, and Space on Table brings the table back", !!focused && on.chart && on.pressed === "true" && !on.table && on.id === "chart" && !!back && !off.chart && off.table && off.pressed === "false", JSON.stringify([on, off]));
+      check("Left and Right on the chart switch and its pickers do not step files", !!sel && afterKey.path === on.path && afterSel.path === on.path, `${on.path} -> ${afterKey.path} -> ${afterSel.path}`);
+    } else res.skip.push("CSV chart keys: no CSV in the sample");
+
     // Outline links and in-document anchors move focus to the heading and leave the route alone.
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-body h2, .md-body h3"));
     await page.waitForTimeout(300);
@@ -645,7 +664,7 @@ try {
     await ring("doc footer button", ".md-footer button:not([disabled])");
     const image = await page.evaluate(() => (FILES.find(f => IMAGE_EXT.has(f.ext)) || {}).path);
     if (image) { await open(page, "#/p/" + image, () => document.querySelector("[data-zoom]")); await ring("segmented button", ".media-view .seg button:not(.active)"); await ring("pressed segmented button", ".media-view .seg button.active"); }
-    if (sample.csv) { await open(page, "#/p/" + sample.csv, () => document.querySelector(".csv-bar input")); await ring("CSV filter input", ".csv-bar input"); await ring("CSV sort button", "#csvTable .csv-sort"); }
+    if (sample.csv) { await open(page, "#/p/" + sample.csv, () => document.querySelector(".csv-bar input")); await ring("CSV filter input", ".csv-bar input"); await ring("CSV sort button", "#csvTable .csv-sort"); await ring("CSV Table and Chart button", '#csvSwitch [data-view="table"]'); await ring("CSV chart picker", "#csvChart select", () => page.evaluate(() => document.querySelector('#csvSwitch [data-view="chart"]').click())); }
     await ring("palette input", "#paletteInput", async () => { await page.evaluate(() => openPalette()); });
     await page.keyboard.press("Escape");
     // The width handle shows a stripe, not an outline.
