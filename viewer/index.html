@@ -1016,6 +1016,7 @@ function loadMermaid() {
   const el = document.createElement("iframe"), f = { el };
   f.ready = new Promise((ok, no) => { f.ok = ok; f.fail = no; });
   f.ready.catch(() => { if (mermaidFrame === f) dropMermaidFrame(); });
+  setTimeout(() => f.fail(new Error("The diagram library did not load in time.")), 4 * MERMAID_TIMEOUT); // a fetch that never ends; a no-op once ready
   mermaidFrame = f;
   el.setAttribute("sandbox", "allow-scripts");
   el.setAttribute("aria-hidden", "true"); el.title = "Diagram renderer"; el.tabIndex = -1; el.className = "mermaid-frame";
@@ -1101,7 +1102,7 @@ function fitDiagram(box) {
   else { box.removeAttribute("tabindex"); box.removeAttribute("role"); box.removeAttribute("aria-label"); }
 }
 // The sanitized SVG as an image of a data: URL, sized from its viewBox. A blob: URL would carry this site's origin, and a
-// tab opened on it would run the drawing there. Browsers refuse to open a data: URL as a page, and it has no origin.
+// tab opened on it would run the drawing there. A data: URL has no origin, so a tab opened on it has none either.
 const svgDataUrl = text => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([text], { type: "image/svg+xml" })); });
 const diagramSize = svg => { const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number); return vb.length === 4 && vb.every(Number.isFinite) && vb[2] > 0 && vb[3] > 0 ? vb.slice(2) : null; };
 async function diagramImage(svg, name) {
@@ -1114,12 +1115,14 @@ async function diagramImage(svg, name) {
   return img;
 }
 // How many statements a diagram has, and how deeply its blocks nest. Both are cheap to count, and layout is not.
-function diagramShape(src) {
+// Words such as loop and box open a block only in a sequence diagram; elsewhere they can be node names.
+function diagramShape(src, kind) {
+  const opener = kind === "sequenceDiagram" ? /^(loop|alt|opt|par|critical|break|rect|box)\b/i : /^subgraph\b/i;
   let statements = 0, depth = 0, deepest = 0;
   for (const line of src.split(/\r?\n/)) {
     for (const part of line.split(";")) { const t = part.trim(); if (t && !t.startsWith("%%")) statements++; }
     const t = line.trim();
-    if (/\{$/.test(t) || /^(subgraph|loop|alt|opt|par|critical|break|rect|box)\b/i.test(t)) deepest = Math.max(deepest, ++depth);
+    if (/\{$/.test(t) || opener.test(t)) deepest = Math.max(deepest, ++depth);
     else if (/^\}/.test(t) || /^end$/i.test(t)) depth = Math.max(0, depth - 1);
   }
   return { statements, deepest };
@@ -1133,7 +1136,7 @@ async function drawDiagram(b) {
   const styled = src.split(/\r?\n/).filter(l => /style|classDef/i.test(l));
   if (styled.some(l => l.length > MERMAID_MAX_STYLE_LINE) || styled.reduce((n, l) => n + l.length, 0) > MERMAID_MAX_STYLE_TOTAL)
     return diagramShown(b, "large", `This diagram has style lines longer than this viewer draws (${MERMAID_MAX_STYLE_LINE} characters a line, ${MERMAID_MAX_STYLE_TOTAL.toLocaleString("en-US")} in all), so it shows the source.`);
-  const shape = diagramShape(src);
+  const shape = diagramShape(src, kind);
   if (shape.statements > MERMAID_MAX_STATEMENTS || shape.deepest > MERMAID_MAX_DEPTH)
     return diagramShown(b, "large", `This diagram has more statements or deeper nesting than this viewer draws (${MERMAID_MAX_STATEMENTS.toLocaleString("en-US")} statements, ${MERMAID_MAX_DEPTH} levels), so it shows the source.`);
   // After one layout runs out of time, the rest of the page shows source: a dropped frame's process may still be busy.

@@ -278,8 +278,9 @@ const BEACONS = [
   "block-beta\n  a b\n  style a fill:url(//rp-beacon.invalid/fixture-block)",
   'C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $bgColor="url(//rp-beacon.invalid/fixture-c4)")',
   // A url() escaped inside a custom property, which the browser keeps as written. It must not reach the drawing either,
-  // because a reader can open the drawing in a tab of its own.
-  "stateDiagram-v2\n  A --> B\n  classDef c --a:u\\72l(//rp-beacon.invalid/fixture-custom),mask-image:var(--a)\n  class A c",
+  // because a reader can open the drawing in a tab of its own. The address is absolute, because a tab opened on a
+  // blob: or data: URL cannot resolve one that starts with //.
+  "stateDiagram-v2\n  A --> B\n  classDef c --a:u\\72l(https://rp-beacon.invalid/fixture-custom),mask-image:var(--a),filter:var(--a)\n  class A c",
 ];
 const fixtures = [
   {

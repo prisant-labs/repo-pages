@@ -1540,7 +1540,7 @@ window.rpChecks = async function rpChecks() {
           return (!bad.length && qa("iframe.mermaid-frame").length === 1) || bad.join("; ") || "the frame was replaced";
         });
         await attempt("an SVG shown as an image loads nothing, though the same SVG drawn inline does", async () => {
-          // The page's own filter misses a url() hidden in a custom property. The <img> is what stops it.
+          // A raw SVG that never went through the sanitizer, with url() values hidden in custom properties. The <img> alone stops them.
           const U = n => "//rp-beacon.invalid/img-" + n;
           const text = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30" width="60" height="30"><style>rect{--a:u\\72l(${U("sheet")});mask-image:var(--a)}</style><rect width="20" height="20" style="--b:u\\72l(${U("inline")});mask-image:var(--b)"/><rect x="25" width="20" height="20" style="mask-image:var(--nope, u\\72l(${U("fallback")}))"/><image href="${U("image.png")}" width="5" height="5"/></svg>`;
           const before = (await offOrigin()).length;
@@ -1602,8 +1602,11 @@ window.rpChecks = async function rpChecks() {
           const nest = d => { let t = "a-->b"; for (let i = 0; i < d; i++) t = `state s${i} {\n${t}\n}`; return "stateDiagram-v2\n" + t; };
           const t0 = performance.now(), many = await diagram(rel(1001)), deep = await diagram(nest(101)), semis = await diagram("flowchart TD\n" + Array(1001).fill("a-->b").join(";")), ms = performance.now() - t0;
           const er = await diagram("erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name\n  }\n  ORDER }o--|| CUSTOMER : has");
+          // Outside a sequence diagram, a line that starts with loop or box is a node, not a block.
+          const nodes = await diagram("flowchart TD\n  loop --> box\n" + Array(150).fill("  loop").join("\n"));
           const st = [many, deep, semis].map(b => b.dataset.status), note = many.querySelector(".mermaid-note").textContent;
-          return (st.every(s => s === "large") && /1,000 statements, 100 levels/.test(note) && ms < 1000 && er.dataset.status === "drawn") || JSON.stringify({ st, er: er.dataset.status, ms: Math.round(ms), note: note.slice(0, 80) });
+          return (st.every(s => s === "large") && /1,000 statements, 100 levels/.test(note) && ms < 1000 && er.dataset.status === "drawn" && nodes.dataset.status === "drawn")
+            || JSON.stringify({ st, er: er.dataset.status, nodes: nodes.dataset.status, ms: Math.round(ms), note: note.slice(0, 80) });
         });
         // A layout that times out keeps the old frame's process busy until it ends, and a new frame can land in that process.
         await timed("a layout that times out after the reader leaves its page does not stop or mislabel the next page's diagrams", async () => {
