@@ -6,8 +6,14 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Added
 
+- **A heading index for search.** The generator now writes the headings of published Markdown files, ATX and setext, to shards under `_viewer/search/`, and lists them under `outputs.search` in `site-data.json`. It is on by default and adds no config key. Each heading carries its line, its position in the file and its level. The index holds only the heading text of files that are already published, so an excluded, hidden or unpublished file adds nothing to it. A file is cut at 256 KB of heading text and a site at 20 MB, and hitting either only warns in the run summary. The viewer does not use the index yet, so a reader sees no change.
 - **Keyboard and screen-reader fixes.** "Skip to content" and "Skip to the file tree" are now the first two Tab stops. Each kind of page has one heading and a `main` landmark, and a route change is announced. The info and Referenced by popovers are dialogs that take focus and give it back. Buttons with a state say whether they are pressed, settings rows are named groups, and icons and code line numbers are hidden from screen readers. A Markdown image with no alt text gets its file name.
 - **Keyboard checks.** `tests/run_keyboard_checks.mjs` presses real keys on the demo and runs on every pull request.
+
+### Changed
+
+- **Setext headings are read.** A title underlined with `===` or `---` now counts as a heading for Referenced by, so a link under one names that section.
+- **`outputs` entries can be lists.** The viewer accepts one path or a list of paths, each a `.json` file under `_viewer/`. The refs file is unchanged.
 
 ### Fixed
 

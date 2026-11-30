@@ -213,7 +213,9 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
 
     vendor = sorted((site / "_viewer" / "vendor").glob("*.js"))
     inject = "".join(script_tag(v.read_text(encoding="utf-8")) for v in vendor)
-    generated = {p: json.loads((site / p).read_text(encoding="utf-8")) for p in data.get("outputs", {}).values()}
+    # An output is one path or a list of paths, such as the search shards.
+    listed = [p for v in data.get("outputs", {}).values() for p in ([v] if isinstance(v, str) else v)]
+    generated = {p: json.loads((site / p).read_text(encoding="utf-8")) for p in listed}
     # File contents go in last, so no later replacement can touch text inside a file.
     embed = EMBED_JS.replace("__GENERATED__", js_literal(generated)).replace("__DATA__", js_literal(data))
     inject += script_tag(embed.replace("__FILES__", js_literal(files)))

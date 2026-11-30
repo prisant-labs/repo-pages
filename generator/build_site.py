@@ -30,7 +30,8 @@ Copies every published tracked file into the output folder at its own path,
 adds the viewer, and writes site-data.json with each file's size, last change
 and first add (from one `git log` pass), Markdown front matter, and a map of
 renamed paths. It also writes _viewer/refs.json, which lists for each file the
-Markdown documents that link to it. The viewer comes from --viewer, or from
+Markdown documents that link to it, and _viewer/search/, the headings of the
+published Markdown files. The viewer comes from --viewer, or from
 .github/site/ without it.
 
 Uses only the Python standard library. Needs the full git history: in
@@ -45,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import hashlib
 import html
 import json
 import os
@@ -255,6 +257,8 @@ FRONT_MATTER = re.compile(r"^---\r?\n[\s\S]*?\r?\n---\r?\n?")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")  # any indent: a fence in a list item is code too
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s+")
+SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
+THEMATIC = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 TABLE_ROW = re.compile(r"^\s{0,3}\|")
 TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{1,}:?\s*(?:\|\s*:?-{1,}:?\s*)*\|?\s*$")
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
@@ -409,7 +413,8 @@ def plain_text(s: str, nested: bool = True) -> str:
 def scan_markdown(text: str) -> dict:
     """Headings and inline links of a Markdown file.
 
-    headings: [{"level", "text", "line"}], in order.
+    headings: [{"level", "text", "line"}], in order: ATX (`# Title`) and setext (a title
+    underlined with `===` or `---`). A heading's ordinal is its index in this list.
     links: [{"dest", "image", "heading", "block", "start", "line"}], where heading is the
     index of the nearest heading above the link (-1 for none), block is the raw text of
     the paragraph, list item, table row or heading that holds it, start is the link's
@@ -462,6 +467,16 @@ def scan_markdown(text: str) -> dict:
             flush()
             headings.append({"level": len(h.group(1)), "text": plain_text(h.group(2) or ""), "line": n})
             add(h.group(2) or "", n)
+            flush()
+            continue
+        u = SETEXT.match(line)
+        if u and block and not LIST_ITEM.match(block[0]) and not block[0].lstrip().startswith(">"):
+            # An underline turns the paragraph above it into a heading, as marked reads it.
+            headings.append({"level": 1 if u.group(1)[0] == "=" else 2,
+                             "text": plain_text(" ".join(block)[:SCAN_BLOCK_CHARS]), "line": block_line})
+            flush()
+            continue
+        if THEMATIC.match(line):
             flush()
             continue
         if TABLE_ROW.match(line):
@@ -550,12 +565,32 @@ def folders_of(paths) -> set[str]:
     return out
 
 
-def collect_refs(repo: Path, files: list[str], renames: dict, tracked: list[str] | None = None) -> tuple[dict, list[dict]]:
+def is_markdown(path: str) -> bool:
+    return path.lower().endswith((".md", ".markdown"))
+
+
+def scan_files(repo: Path, files: list[str]) -> dict[str, dict]:
+    """scan_markdown of each published Markdown file, read once and shared by Referenced by and search.
+
+    Each scan also says whether the file held a NUL byte, which marks it as not text.
+    """
+    scans = {}
+    for src in files:
+        if is_markdown(src):
+            text = (repo / src).read_text(encoding="utf-8", errors="replace")
+            scans[src] = {**scan_markdown(text), "nul": "\x00" in text}
+    return scans
+
+
+def collect_refs(repo: Path, files: list[str], renames: dict, tracked: list[str] | None = None,
+                 scans: dict[str, dict] | None = None) -> tuple[dict, list[dict]]:
     """For each published file, the published Markdown files that link to it, and the broken links.
 
     Links to unpublished files are never recorded in refs, so an excluded name cannot leak.
     The broken links are for the run summary only and never go into the site.
     """
+    if scans is None:
+        scans = scan_files(repo, files)
     published = set(files)
     published_dirs = folders_of(files)
     in_repo = set(tracked if tracked is not None else files)
@@ -564,9 +599,9 @@ def collect_refs(repo: Path, files: list[str], renames: dict, tracked: list[str]
     found: dict[str, dict[str, list[dict]]] = {}
     broken: dict[tuple[str, str], dict] = {}
     for src in files:
-        if not src.lower().endswith((".md", ".markdown")):
+        scan = scans.get(src)
+        if scan is None:
             continue
-        scan = scan_markdown((repo / src).read_text(encoding="utf-8", errors="replace"))
         base = src.rsplit("/", 1)[0] if "/" in src else ""
         seen: set[tuple[str, str]] = set()
         for link in scan["links"]:
@@ -614,6 +649,78 @@ def broken_kind(target: str, image: bool, in_repo: set, repo_dirs: set, publishe
 
 
 # ── Config ──
+
+
+# ── Search index ──
+
+SEARCH_DIR = f"{VIEWER_DIR}/search"
+SEARCH_HEADING_CHARS = 300  # one heading is cut here, so a hostile file cannot make a huge row
+SEARCH_FILE_CHARS = 256 * 1024  # indexed heading text per file; later headings are left out
+SEARCH_SITE_CHARS = 20 * 1024 * 1024  # indexed text per site; later files, in path order, are left out
+SEARCH_SHARD_BYTES = 1_000_000  # a shard closes once it holds about this much
+SEARCH_SKIP_LIMIT = 20  # skipped files listed in the run summary; the rest are counted
+
+
+def collect_headings(scans: dict[str, dict], files: list[str]) -> tuple[list[list], dict]:
+    """The headings of each published Markdown file, as search rows, in path order.
+
+    A row is ["h", line, ordinal, text, level]. The ordinal is the heading's position among
+    all headings in the file, so it stays valid when an empty heading is not indexed. The
+    rows come from the published file list only, so an excluded, hidden or unpublished file
+    never contributes a row. A cap hit leaves text out and is reported, and never fails the build.
+    """
+    docs: list[list] = []
+    skipped: list[tuple[str, str]] = []
+    total = headings = 0
+    for path in files:
+        scan = scans.get(path)
+        if scan is None:
+            continue
+        if scan["nul"]:
+            skipped.append((path, "not text"))
+            continue
+        budget = min(SEARCH_FILE_CHARS, SEARCH_SITE_CHARS - total)
+        if budget <= 0:
+            skipped.append((path, "site limit"))
+            continue
+        rows, used = [], 0
+        for ordinal, h in enumerate(scan["headings"]):
+            text = h["text"][:SEARCH_HEADING_CHARS]
+            if not text:
+                continue
+            if used + len(text) > budget:
+                skipped.append((path, "file limit" if budget == SEARCH_FILE_CHARS else "site limit"))
+                break
+            rows.append(["h", h["line"], ordinal, text, h["level"]])
+            used += len(text)
+        total += used
+        headings += len(rows)
+        if rows:
+            docs.append([path, rows])
+    return docs, {"files": len(docs), "headings": headings, "chars": total, "skipped": skipped, "shards": 0, "bytes": 0}
+
+
+def search_shards(docs: list[list]) -> list[tuple[str, str]]:
+    """Split the documents into shards of about SEARCH_SHARD_BYTES, as (path, JSON text).
+
+    The file name carries a hash of the content, so a browser that cached an older shard
+    never reads it for a newer build.
+    """
+    groups: list[list[list]] = []
+    size = 0
+    for doc in docs:
+        n = len(json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        if not groups or size + n > SEARCH_SHARD_BYTES:
+            groups.append([])
+            size = 0
+        groups[-1].append(doc)
+        size += n
+    shards = []
+    for i, group in enumerate(groups):
+        text = json.dumps({"v": 1, "docs": group}, ensure_ascii=False, separators=(",", ":"))
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:10]
+        shards.append((f"{SEARCH_DIR}/index-{i}-{digest}.json", text))
+    return shards
 
 
 def repo_url(repo: Path) -> str:
@@ -679,11 +786,13 @@ def load_config(repo: Path) -> dict:
 # ── Build ──
 
 
-def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None = None) -> dict:
+def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None = None,
+          stats: dict | None = None) -> dict:
     """Write the site to out and return its site-data.json.
 
     When broken is a list, the broken links found in published Markdown are added to it.
-    They go to the run summary, never into the site.
+    When stats is a dict, it receives the search index's counts and skipped files.
+    Both go to the run summary, never into the site.
     """
     viewer = viewer or repo / SITE_DIR
     if not (viewer / "index.html").exists():
@@ -741,10 +850,20 @@ def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None
     }
     # Generated side files, listed so the viewer fetches only what this build wrote.
     # Every tracked path counts as in the repository: a symlink or submodule opens on GitHub.
-    refs, found_broken = collect_refs(repo, files, data["renames"], [path for _, path in rows])
+    scans = scan_files(repo, files)
+    refs, found_broken = collect_refs(repo, files, data["renames"], [path for _, path in rows], scans)
     if broken is not None:
         broken.extend(found_broken)
-    outputs = {"refs": REFS_FILE} if refs["refs"] else {}
+    docs, search = collect_headings(scans, files)
+    shards = search_shards(docs)
+    search["shards"], search["bytes"] = len(shards), sum(len(t.encode("utf-8")) for _, t in shards)
+    if stats is not None:
+        stats["search"] = search
+    outputs: dict = {}
+    if refs["refs"]:
+        outputs["refs"] = REFS_FILE
+    if shards:
+        outputs["search"] = [path for path, _ in shards]
     if outputs:
         data["outputs"] = outputs
 
@@ -762,6 +881,9 @@ def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None
     if "refs" in outputs:
         (out / VIEWER_DIR).mkdir(exist_ok=True)
         (out / REFS_FILE).write_text(json.dumps(refs, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    for path, text in shards:
+        (out / path).parent.mkdir(parents=True, exist_ok=True)
+        (out / path).write_text(text, encoding="utf-8")
     (out / DATA_FILE).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return data
 
@@ -813,7 +935,42 @@ def broken_report(broken: list[dict], limit: int = BROKEN_LIMIT) -> list[str]:
     return lines
 
 
-def summary(data: dict, limit: int = 1000, broken: list[dict] | None = None) -> str:
+SEARCH_WHY = {
+    "file limit": f"later headings left out, over {SEARCH_FILE_CHARS // 1024} KB of heading text in one file",
+    "site limit": f"left out, the site is over {SEARCH_SITE_CHARS // 1048576} MB of indexed text",
+    "not text": "left out, the file holds a NUL byte",
+}
+
+
+def search_line(search: dict) -> str:
+    kb = search["bytes"] / 1024
+    shards = f"{search['shards']} shard{'s' if search['shards'] != 1 else ''}"
+    return (f"Search index: {search['headings']} headings from {search['files']} Markdown files, "
+            f"{shards}, {kb:.1f} KB under {SEARCH_DIR}/")
+
+
+def skipped_lines(skipped: list[tuple[str, str]], limit: int = SEARCH_SKIP_LIMIT) -> list[str]:
+    lines = [safe(f"{clip(path)}: {SEARCH_WHY[why]}") for path, why in skipped[:limit]]
+    if len(skipped) > limit:
+        lines.append(f"... and {len(skipped) - limit} more")
+    return lines
+
+
+def search_report(search: dict | None) -> list[str]:
+    if not search or not search["shards"]:
+        return []
+    lines = ["", f"{search_line(search)}. It repeats only the heading text of published Markdown files."]
+    if search["skipped"]:
+        n = len(search["skipped"])
+        lines += ["", f"#### {n} file{'s' if n != 1 else ''} not fully searchable", "",
+                  "The search index has a size limit. The build carries on regardless.", "",
+                  "<details open><summary>Each file and why</summary>", "", "<pre>"]
+        lines += skipped_lines(search["skipped"])
+        lines += ["</pre>", "", "</details>"]
+    return lines
+
+
+def summary(data: dict, limit: int = 1000, broken: list[dict] | None = None, search: dict | None = None) -> str:
     """Markdown for the workflow run's summary page, so a reader can check what went public."""
     paths = [f["path"] for f in data["files"]]
     folders: dict[str, int] = {}
@@ -826,6 +983,7 @@ def summary(data: dict, limit: int = 1000, broken: list[dict] | None = None) -> 
     lines += ["", f"The site also shows commit subjects, and these author names: {html.escape(', '.join(authors))}."]
     if "refs" in data.get("outputs", {}):
         lines += ["", f"It also publishes `{REFS_FILE}`, which lists the links between published files."]
+    lines += search_report(search)
     lines += broken_report(broken or [])
     lines += ["", "<details><summary>Every published file</summary>", "", "<pre>"]
     lines += [html.escape(p) for p in paths[:limit]]
@@ -842,13 +1000,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--viewer", help="folder holding the viewer (default: .github/site in the repository)")
     args = parser.parse_args(argv)
     broken: list[dict] = []
-    data = build(Path(args.repo), Path(args.out), Path(args.viewer) if args.viewer else None, broken)
+    stats: dict = {}
+    data = build(Path(args.repo), Path(args.out), Path(args.viewer) if args.viewer else None, broken, stats)
     print(
         f"Built {len(data['files'])} files, {len(data['commits'])} commits, "
         f"{len(data['renames'])} renames into {args.out}/",
         file=sys.stderr,
     )
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    search = stats.get("search")
+    if search and search["shards"]:
+        print(search_line(search) + ".", file=sys.stderr)
+        skipped = search["skipped"]
+        if skipped:
+            print(f"Search index: {len(skipped)} file{'s' if len(skipped) != 1 else ''} not fully searchable.", file=sys.stderr)
+            if step_summary:
+                print("The run summary lists them.", file=sys.stderr)
+            else:
+                for line in skipped_lines(skipped):
+                    print("  " + html.unescape(line), file=sys.stderr)
     if broken:
         n = len(broken)
         print(f"Found {n} broken link{'s' if n != 1 else ''} in published Markdown.", file=sys.stderr)
@@ -861,7 +1031,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  ... and {n - BROKEN_LIMIT} more", file=sys.stderr)
     if step_summary:
         with open(step_summary, "a", encoding="utf-8") as handle:
-            handle.write(summary(data, broken=broken))
+            handle.write(summary(data, broken=broken, search=search))
     return 0
 
 

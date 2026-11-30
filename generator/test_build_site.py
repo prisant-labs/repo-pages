@@ -583,6 +583,33 @@ class MarkdownScanTests(unittest.TestCase):
         scan = module.scan_markdown("Intro [a](a.md)\n- one [b](b.md)\n- two\n| x | [c](c.md) |\n|---|---|\n| y | z |\n")
         self.assertEqual([x["block"] for x in scan["links"]], ["Intro [a](a.md)", "- one [b](b.md)", "| x | [c](c.md) |"])
 
+    def heads(self, text):
+        return [(h["level"], h["text"], h["line"]) for h in module.scan_markdown(text)["headings"]]
+
+    def test_setext_headings(self):
+        text = ("Title\n=====\n\nIntro text.\n\nSecond *level* [link](a.md)\n---\n\n"
+                "A paragraph\nover two lines\n===\n")
+        self.assertEqual(self.heads(text), [(1, "Title", 1), (2, "Second level link", 6), (1, "A paragraph over two lines", 9)])
+        scan = module.scan_markdown(text)
+        self.assertEqual([(x["dest"], x["heading"]) for x in scan["links"]], [("a.md", 1)])
+
+    def test_setext_and_atx_share_one_ordinal_sequence(self):
+        text = "# One\n\nTwo\n---\n\n### Three\n\nFour\n===\n"
+        self.assertEqual([h["text"] for h in module.scan_markdown(text)["headings"]], ["One", "Two", "Three", "Four"])
+
+    def test_dashes_that_are_not_headings(self):
+        text = ("---\nfront: matter\n---\n\n"
+                "- list item\n---\n\n> quote\n---\n\n"
+                "***\n\nabove\n\n---\n\n| a |\n|---|\n| b |\n\n- - -\n\n```\nCode\n---\n```\n\n    indented\n")
+        self.assertEqual(self.heads(text), [])
+        self.assertEqual(self.heads("Intro\n\n---\ntext\n---\nafter\n"), [(2, "text", 4)])
+
+    def test_setext_matches_marked(self):
+        # Reference results from marked 18.2.1, which the browser checks compare against.
+        self.assertEqual(self.heads("Foo\n---\nBar\n===\n"), [(2, "Foo", 1), (1, "Bar", 3)])
+        self.assertEqual(self.heads("Foo\n--\n"), [(2, "Foo", 1)])
+        self.assertEqual(self.heads("   Foo\n   ===\n"), [(1, "Foo", 1)])
+
     def test_mermaid_fence_is_noticed(self):
         self.assertTrue(module.scan_markdown("```mermaid\ngraph TD\n```\n")["mermaid"])
         self.assertFalse(module.scan_markdown("```js\nx\n```\n")["mermaid"])
@@ -641,7 +668,7 @@ class RefsTests(BuildTests):
         self.write("README.md", "Start with the [guide](docs/guide.md#data) and [itself](README.md).\n")
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         data, refs = self.refs()
-        self.assertEqual(data["outputs"], {"refs": "_viewer/refs.json"})
+        self.assertEqual(data["outputs"]["refs"], "_viewer/refs.json")
         self.assertEqual(sorted(refs["refs"]), ["data/ledger.csv", "docs/chart.png", "docs/guide.md"])
         [[src, mentions]] = refs["refs"]["data/ledger.csv"]
         self.assertEqual(src, "docs/guide.md")
@@ -793,6 +820,146 @@ class BrokenLinkTests(BuildTests):
         self.assertIn("Found 1 broken link", err.getvalue())
         self.assertNotIn("missing.md", err.getvalue())
         self.assertIn("a.md:1  missing.md", step.read_text(encoding="utf-8"))
+
+
+class SearchTests(BuildTests):
+    def shards(self, out, data):
+        return {p: json.loads((out / p).read_text(encoding="utf-8")) for p in data.get("outputs", {}).get("search", [])}
+
+    def rows(self, out, data):
+        """Every (path, row) in every shard."""
+        return [(path, row) for shard in self.shards(out, data).values() for path, rows in shard["docs"] for row in rows]
+
+    def test_headings_are_indexed_with_ordinal_level_text_and_line(self):
+        self.write("docs/guide.md", "---\ntitle: G\n---\n# Guide\n\nText.\n\n```\n# not a heading\n```\n\n## Setup *steps*\n\nTwo\n---\n\n#\n\n### Last\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        [(name, shard)] = self.shards(out, data).items()
+        self.assertRegex(name, r"^_viewer/search/index-0-[0-9a-f]{10}\.json$")
+        self.assertEqual(data["outputs"]["search"], [name])
+        self.assertEqual(shard["v"], 1)
+        self.assertEqual(shard["docs"], [["docs/guide.md", [
+            ["h", 4, 0, "Guide", 1],
+            ["h", 12, 1, "Setup steps", 2],
+            ["h", 14, 2, "Two", 2],
+            ["h", 19, 4, "Last", 3],  # the empty heading is not indexed, but it keeps its ordinal
+        ]]])
+        self.assertFalse(any(k == "refs" for k in data["outputs"]))
+
+    def test_non_markdown_and_headingless_files_add_nothing(self):
+        self.write("notes.txt", "# not markdown\n")
+        self.write("plain.md", "Just text, no headings.\n")
+        self.write("data.csv", "# a,b\n1,2\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        self.assertNotIn("outputs", data)
+        self.assertFalse((out / "_viewer/search").exists())
+
+    def test_excluded_hidden_symlinked_and_unpublished_files_contribute_nothing(self):
+        self.write("README.md", "# Public Title\n")
+        self.write("skip/secret.md", "# Excluded Secret\n\n[back](../README.md)\n")  # exclude: skip/** in the test config
+        self.write(".notes/hidden.md", "# Dotfolder Secret\n")
+        self.write(".dot.md", "# Dotfile Secret\n")
+        self.write(".github/notes.md", "# Workflow Secret\n")
+        self.write("docs/ok.md", "# Visible Heading\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.write("untracked.md", "# Untracked Secret\n")  # never committed, so never published
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.repo, input=b"README.md",
+                              check=True, capture_output=True).stdout.decode().strip()
+        run(self.repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},link.md")
+        data, out = self.build()
+        rows = self.rows(out, data)
+        self.assertEqual(sorted(p for p, _ in rows), ["README.md", "docs/ok.md"])
+        raw = "".join((out / p).read_text(encoding="utf-8") for p in data["outputs"]["search"])
+        for secret in ("Secret", "skip/", ".notes", ".dot", ".github", "untracked", "link.md"):
+            self.assertNotIn(secret, raw)
+        # With hidden files on, the dotfiles are published, so they are indexed. Excluded ones still are not.
+        (self.repo / ".github/repo-pages.json").write_text(json.dumps({"includeHidden": True, "exclude": ["skip/**"]}))
+        data, out = self.build()
+        paths = {p for p, _ in self.rows(out, data)}
+        self.assertIn(".dot.md", paths)
+        self.assertNotIn("skip/secret.md", paths)
+
+    def test_a_file_with_a_nul_byte_is_skipped(self):
+        self.write("bin.md", "# Binary\x00Heading\n")
+        self.write("ok.md", "# Fine\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        stats: dict = {}
+        out = Path(self.tmp.name) / "site"
+        data = module.build(self.repo, out, stats=stats)
+        self.assertEqual([p for p, _ in self.rows(out, data)], ["ok.md"])
+        self.assertEqual(stats["search"]["skipped"], [("bin.md", "not text")])
+
+    def test_caps_leave_text_out_and_say_so_without_failing(self):
+        self.write("a.md", "# One\n\n## Two\n\n## Three three three\n")
+        self.write("b.md", "# Bee\n")
+        self.write("c.md", "# See\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        with mock.patch.object(module, "SEARCH_FILE_CHARS", 8):
+            data = module.build(self.repo, out, stats=stats)
+        self.assertEqual([(p, r[3]) for p, r in self.rows(out, data)], [("a.md", "One"), ("a.md", "Two"), ("b.md", "Bee"), ("c.md", "See")])
+        self.assertEqual(stats["search"]["skipped"], [("a.md", "file limit")])
+        stats = {}
+        with mock.patch.object(module, "SEARCH_SITE_CHARS", 6):
+            data = module.build(self.repo, out, stats=stats)
+        self.assertEqual([p for p, _ in self.rows(out, data)], ["a.md", "a.md"])
+        self.assertEqual(stats["search"]["skipped"], [("a.md", "site limit"), ("b.md", "site limit"), ("c.md", "site limit")])
+        with mock.patch.object(module, "SEARCH_HEADING_CHARS", 3):
+            data = module.build(self.repo, out)
+        self.assertEqual(self.rows(out, data)[2][1][3], "Thr")
+
+    def test_shards_split_at_the_size_limit_and_hold_each_path_once(self):
+        for i in range(6):
+            self.write(f"d{i}.md", f"# Heading number {i}\n\n## Another {i}\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        with mock.patch.object(module, "SEARCH_SHARD_BYTES", 120):
+            data, out = self.build()
+        names = data["outputs"]["search"]
+        self.assertGreater(len(names), 1)
+        paths = [p for shard in self.shards(out, data).values() for p, _ in shard["docs"]]
+        self.assertEqual(paths, [f"d{i}.md" for i in range(6)])
+        self.assertEqual([n.split("-")[1] for n in names], [str(i) for i in range(len(names))])
+
+    def test_shard_names_follow_the_content(self):
+        self.write("a.md", "# One\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        first, _ = self.build()
+        again, _ = self.build()
+        self.assertEqual(first["outputs"]["search"], again["outputs"]["search"])
+        self.write("a.md", "# One changed\n")
+        commit(self.repo, "Edit", "Ann", "2026-01-02T10:00:00Z")
+        changed, _ = self.build()
+        self.assertNotEqual(first["outputs"]["search"], changed["outputs"]["search"])
+
+    def test_outputs_lists_refs_and_search_together(self):
+        self.write("a.md", "# A\n\n[b](b.md)\n")
+        self.write("b.md", "# B\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        self.assertEqual(data["outputs"]["refs"], "_viewer/refs.json")
+        self.assertIsInstance(data["outputs"]["search"], list)
+        self.assertTrue((out / "_viewer/refs.json").exists())
+
+    def test_hostile_heading_text_stays_text_and_bounded(self):
+        self.write("a.md", "# <img src=x onerror=alert(1)>\n\n# " + "x" * 5000 + "\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        rows = self.rows(out, data)
+        self.assertEqual(len(rows), 1)  # the tag is stripped, and the long one is cut
+        self.assertEqual(len(rows[0][1][3]), module.SEARCH_HEADING_CHARS)
+
+    def test_summary_reports_the_index_and_what_it_left_out(self):
+        data = {"files": [{"path": "a.md"}], "commits": []}
+        search = {"files": 2, "headings": 9, "chars": 80, "shards": 1, "bytes": 2048,
+                  "skipped": [("a<b>.md", "file limit")]}
+        text = module.summary(data, search=search)
+        self.assertIn("Search index: 9 headings from 2 Markdown files, 1 shard, 2.0 KB under _viewer/search/", text)
+        self.assertIn("a&lt;b&gt;.md: later headings left out", text)
+        self.assertNotIn("Search index", module.summary(data))
+        many = {**search, "skipped": [(f"f{i}.md", "site limit") for i in range(25)]}
+        self.assertIn("... and 5 more", module.summary(data, search=many))
 
 
 if __name__ == "__main__":

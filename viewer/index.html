@@ -734,9 +734,11 @@ function loadData(d) {
     if (f.ext === "html") { const p = f.path.replace(/\.html$/, ".md"); if (BY_PATH[p]) { f.pair = p; BY_PATH[p].pairOf = f.path; } }
   });
   RENAMES = d.renames || {};
-  // Generated side files. Only a plain name under _viewer/ is fetched, whatever the data file says.
+  // Generated side files. An entry is one path or a list of paths. Only a .json path under _viewer/ is
+  // fetched, whatever the data file says, and no segment may start with a dot, so ".." never passes.
   const out = d.outputs && typeof d.outputs === "object" ? d.outputs : {};
-  OUTPUTS = { refs: typeof out.refs === "string" && /^_viewer\/[\w.-]+\.json$/.test(out.refs) ? out.refs : "" };
+  const outputList = v => (Array.isArray(v) ? v.slice(0, 64) : [v]).filter(p => typeof p === "string" && /^_viewer\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.json$/.test(p));
+  OUTPUTS = { refs: outputList(out.refs)[0] || "", search: outputList(out.search) };
 }
 
 /* ───────────── Helpers ───────────── */
