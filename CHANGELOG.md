@@ -2,7 +2,9 @@
 
 All notable changes to repo-pages are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The action's inputs and the keys in `.github/repo-pages.json` are the public contract.
 
-## [Unreleased]
+## [1.4.0] - 2026-11-30
+
+This release adds keyboard and screen-reader support, heading search, CSV charts, a repository map and Mermaid diagrams. It adds one optional config key, `search`, and changes no action input or existing key, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.4.0` tag points to.
 
 ### Added
 
