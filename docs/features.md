@@ -33,6 +33,18 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - GitHub, Raw and History links, a last-commit stamp, a "Built from" line and a data load error banner.
 - A "Referenced by" button on any file that other documents on the site link to, including a PDF, a CSV or an image. It lists each referring document with the section and sentence that hold the link, and each entry opens that section. The generator collects the links from Markdown, both Markdown syntax and HTML `<a href>` and `<img src>`.
 
+### Map
+
+- A "Map" route draws the repository as nested rectangles, one for each file, sized by its bytes. Open it from the "Map" card on the home page or the "Map" link in a folder page's header. `#/map` is the whole repository and `#/map/<folder>` is one folder.
+- It shows up to three levels at a time: the folder's children, their children, and theirs. A folder with room has a name strip with its children inside. A folder with no room, and any folder at the third level, is one cell that says its file count and size when it is large enough. Selecting a folder cell zooms in, and the breadcrumb above the map goes back up. Selecting a file cell opens the file.
+- A cell is never drawn smaller than 24 by 16 pixels, and at most 1,500 cells are drawn, counting folder strips and the "too small" cell. Only the files that would draw smaller after the layout, and any past the cap, share one "N files too small" cell in a strip along the bottom of their folder. The strip is at most a quarter of the folder's height, so its area is not to scale. Files of about the same size are laid out as a grid when that is what fits. In a zoomed folder, selecting the strip zooms into that folder. At the top level of the map it is a button that moves focus to the table. A cell's name always holds its full path, size and type, even when the text on it is cut short. The map is drawn again, after a short pause, when the window width changes, and focus stays on the same cell, or moves to the nearest one if that cell is no longer drawn.
+- Color is the file type, with the same six colors as the type badges. A legend names them.
+- Area is the square root of the size, so one large file cannot hide the small ones. A folder's area is the sum of its files' areas. The details line and the table show true sizes and true shares.
+- A details line under the map gives the path, size, share of the folder, type and last change of the cell under the pointer or with focus.
+- A "Contents by size" table sits under the map. It lists the folder's children, largest first, with type, true size, share and last change. It is the way to reach every item without the map. It holds the largest 500 rows and says how many it leaves out, and "Show all" lists every one. Files inside a child folder are reached by opening that folder's row.
+- The map is one Tab stop. Right and Down move to the next cell in layout order, Left and Up to the previous one, and Home and End reach the ends. Layout order is the order the map is built in, each folder strip followed by its children, so it is not always the order across the screen. The cell that gets focus scrolls into view. Enter opens a file or zooms into a folder. Every cell is a link, or for the "too small" cell at the top level a button, named with its path, size and type.
+- It reads only fields the data file already has, so it needs no generator change and no setting.
+
 ### Keyboard and screen readers
 
 - "Skip to content" and "Skip to the file tree" are the first two Tab stops.
@@ -50,6 +62,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus.
 - The info and Referenced by popovers are dialogs. Focus moves in when one opens, and Esc or a Tab past either end closes it and returns focus to its button.
 - Next and Previous keep focus as the page changes. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
+- Each map cell is a link named with its path, size and type. The map is one Tab stop with arrow keys, and Left and Right step cells there, never files.
 - Each kind of page has one `h1`, the page has a `main` landmark, and a route change is announced. Toasts are announced, and error banners are alerts.
 - Buttons that show a state say whether they are pressed, settings rows are named groups, and icons are hidden from screen readers.
 - Focus rings stay visible inside clipping containers, on pressed buttons, and in forced-colors mode.

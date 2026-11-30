@@ -435,6 +435,30 @@
   .namecell { display: flex; align-items: center; gap: 0.45rem; word-break: break-word; }
   .namecell svg { width: 15px; height: 15px; fill: var(--text-muted); flex-shrink: 0; }
 
+  /* Map. Cells are real links placed in pixels. The 1px --bg line on the right and bottom of each one separates neighbors */
+  a.stat { color: inherit; text-decoration: none; }
+  .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; font-size: 0.78rem; margin-bottom: 0.7rem; }
+  .map-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; }
+  .map-crumbs .sep { color: var(--text-muted); }
+  .map-box { position: relative; width: 100%; overflow: hidden; }
+  .m-c { position: absolute; box-sizing: border-box; display: block; overflow: hidden; border: solid var(--bg); border-width: 0 1px 1px 0; padding: 0; text-indent: 5px; font-size: 0.68rem; line-height: 1.55; text-align: left; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; }
+  .m-file:focus-visible { outline: 2px solid var(--bg); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--text); } /* two rings, so it shows on any fill */
+  .m-file:hover { filter: brightness(1.12); }
+  .m-dir { background: var(--nav-bg); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--text-muted); }
+  .m-dir:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; box-shadow: inset 0 0 0 1px var(--text-muted), inset 0 0 0 4px var(--bg); }
+  .m-dir:hover { background: var(--hover); }
+  .m-sub { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--text-muted); }
+  button.m-more { font-family: inherit; cursor: pointer; }
+  @media (forced-colors: active) { .m-c { border: 1px solid CanvasText; } }
+  .map-info { min-height: 2.6em; margin: 0.6rem 0 0.4rem; font-size: 0.74rem; color: var(--text-muted); }
+  .map-info b { color: var(--text); word-break: break-all; }
+  .map-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0 0 1.4rem; font-size: 0.68rem; color: var(--text-muted); }
+  .map-key span { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .map-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .map-key i.folder { background: var(--nav-bg); box-shadow: inset 0 0 0 1px var(--text-muted); }
+  .map-key p { flex-basis: 100%; margin: 0.2rem 0 0; }
+  .map-page h2 { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin: 0 0 0.4rem; }
+
   /* Markdown. Every size multiplies --md-text-scale, so 100% renders the base sizes */
   .doc-page { min-height: 100%; display: flex; flex-direction: column; }
   .doc-wrap { flex: 1; display: flex; gap: 2rem; align-items: flex-start; padding: 2rem 2.5rem 3rem; }
@@ -751,18 +775,18 @@ function loadData(d) {
   FILES = (d.files || []).map(r => {
     const name = r.path.split("/").pop();
     const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
-    const info = EXT_INFO[ext] || [(ext || "file").toUpperCase().slice(0, 5), "other"];
+    const info = own(EXT_INFO, ext) ? EXT_INFO[ext] : [(ext || "file").toUpperCase().slice(0, 5), "other"];
     return {
       path: r.path, name, dir: r.path.includes("/") ? r.path.slice(0, r.path.lastIndexOf("/")) : "", ext, label: info[0], group: info[1],
       bytes: r.bytes, last: COMMITS[r.last] || none, added: COMMITS[r.added] || none, description: r.description || "", tags: r.tags || []
     };
   });
-  BY_PATH = Object.fromEntries(FILES.map(f => [f.path, f]));
+  BY_PATH = Object.assign(Object.create(null), Object.fromEntries(FILES.map(f => [f.path, f]))); // no prototype, so a file or folder named constructor is not found by accident
   FILES.forEach(f => {
     let acc = []; f.dir.split("/").filter(Boolean).forEach(s => { acc.push(s); DIRS.add(acc.join("/")); });
     if (f.ext === "html") { const p = f.path.replace(/\.html$/, ".md"); if (BY_PATH[p]) { f.pair = p; BY_PATH[p].pairOf = f.path; } }
   });
-  RENAMES = d.renames || {};
+  RENAMES = Object.assign(Object.create(null), d.renames);
   // Generated side files. An entry is one path or a list of paths. Only a .json path under _viewer/ is
   // fetched, whatever the data file says, and no segment may start with a dot, so ".." never passes.
   const out = d.outputs && typeof d.outputs === "object" ? d.outputs : {};
@@ -790,9 +814,10 @@ const routePart = p => p.split("/").map(encodeURIComponent).join("/"); // not fi
 // Text from the reader goes through enc, which cannot throw: a lone surrogate, such as half an emoji, becomes U+FFFD.
 const enc = t => encodeURIComponent(String(t).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd"));
 const clip = (t, n) => Array.from(t).slice(0, n).join(""); // by code point, so a pair is never cut
-const onSite = p => typeof p === "string" && Object.hasOwn(BY_PATH, p); // an own key only, so __proto__ and constructor are not files
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // an own key only, so __proto__ and constructor are never found by accident
+const onSite = p => typeof p === "string" && own(BY_PATH, p);
 const landQuery = land => { const q = land ? [Number.isInteger(land.n) && land.n >= 0 ? "n=" + land.n : "", land.hl ? "hl=" + enc(land.hl) : ""].filter(Boolean).join("&") : ""; return q ? "?" + q : ""; };
-const pageHref = (p, anchor, land) => "#/p/" + routePart(p) + (anchor ? "#" + enc(anchor) + landQuery(land) : ""), folderHref = p => "#/f/" + routePart(p);
+const pageHref = (p, anchor, land) => "#/p/" + routePart(p) + (anchor ? "#" + enc(anchor) + landQuery(land) : ""), folderHref = p => "#/f/" + routePart(p), mapHref = p => "#/map" + (p ? "/" + routePart(p) : "");
 const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;
 const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
@@ -1298,10 +1323,10 @@ const newestUnder = path => FILES.reduce((max, f) => f.path.startsWith(path + "/
 
 /* ───────────── Sidebar ───────────── */
 function buildTree(files) {
-  const root = { dirs: {}, files: [] };
+  const root = { dirs: Object.create(null), files: [] };
   files.forEach(f => {
     let node = root, acc = [];
-    f.path.split("/").slice(0, -1).forEach(seg => { acc.push(seg); node = node.dirs[seg] = node.dirs[seg] || { path: acc.join("/"), dirs: {}, files: [] }; });
+    f.path.split("/").slice(0, -1).forEach(seg => { acc.push(seg); node = node.dirs[seg] = node.dirs[seg] || { path: acc.join("/"), dirs: Object.create(null), files: [] }; });
     node.files.push(f);
   });
   return root;
@@ -1417,7 +1442,7 @@ function renderSidebar() {
     }
     if (!h) h = `<div class="empty-note">${since ? `Nothing in the last ${PREFS.recentDays} days for this filter.` : "Nothing here for this filter."}</div>`;
   } else if (state.view === "authors") {
-    const by = {};
+    const by = Object.create(null);
     files.forEach(f => (by[f.last.author] = by[f.last.author] || []).push(f));
     Object.keys(by).sort().forEach(a => {
       h += `<div class="group-head">${esc(a)} <span style="font-weight:400">· ${by[a].length}</span></div>` + by[a].sort((x, y) => y.last.date.localeCompare(x.last.date)).slice(0, 200).map(f => recentItem(f)).join("");
@@ -1473,7 +1498,7 @@ function closeMenu(refocus) {
 }
 // What a folder holds: its folders with file counts, then its files. The current path is highlighted.
 function folderMenu(prefix) {
-  const cur = state.route.path || "", within = prefix ? prefix + "/" : "", dirs = {}, files = [];
+  const cur = state.route.path || "", within = prefix ? prefix + "/" : "", dirs = Object.create(null), files = [];
   FILES.forEach(f => {
     if (!f.path.startsWith(within)) return;
     const rest = f.path.slice(within.length), at = rest.indexOf("/");
@@ -1503,7 +1528,7 @@ const NAV_REOPEN = `<button class="nav-reopen" id="navReopen" title="Toggle side
 function renderHeader() {
   const r = state.route, row2 = $("#headerRow2");
   const bc = $("#breadcrumb");
-  bc.innerHTML = r.kind === "p" ? crumbs(BY_PATH[r.path].dir) : r.kind === "f" ? crumbs(r.path) : r.kind === "search" ? "Find" : "";
+  bc.innerHTML = r.kind === "p" ? crumbs(BY_PATH[r.path].dir) : r.kind === "f" || r.kind === "map" ? crumbs(r.path) : r.kind === "search" ? "Find" : "";
   bc.scrollLeft = bc.scrollWidth;
   if (r.kind === "p") {
     const f = BY_PATH[r.path], sib = siblings(f), idx = sib.indexOf(f), many = sib.length > 1;
@@ -1539,7 +1564,9 @@ function renderHeader() {
     const tt = $("#tocToggle"); if (tt) tt.onclick = () => { state.tocOn = !state.tocOn; const toc = $(".toc"); if (toc) toc.classList.toggle("hidden", !state.tocOn); tt.textContent = state.tocOn ? "Hide outline" : "Show outline"; };
   } else if (r.kind === "f") {
     const n = FILES.filter(f => f.path.startsWith(r.path + "/")).length;
-    row2.innerHTML = `${NAV_REOPEN}<span style="display:flex;width:16px;height:16px">${FOLDER_SVG.replace("<svg", '<svg style="fill:var(--text-muted)"')}</span><h1 class="primary-filename">${esc(r.path.split("/").pop())}</h1><span class="file-counter">${n} files</span><div class="row2-right"><a class="src-link" href="${ghUrl("tree", r.path)}" target="_blank" rel="noopener">${ICON_EXT}GitHub</a></div>`;
+    row2.innerHTML = `${NAV_REOPEN}<span style="display:flex;width:16px;height:16px">${FOLDER_SVG.replace("<svg", '<svg style="fill:var(--text-muted)"')}</span><h1 class="primary-filename">${esc(r.path.split("/").pop())}</h1><span class="file-counter">${n} files</span><div class="row2-right"><a class="src-link" href="${esc(mapHref(r.path))}">Map</a><a class="src-link" href="${ghUrl("tree", r.path)}" target="_blank" rel="noopener">${ICON_EXT}GitHub</a></div>`;
+  } else if (r.kind === "map") {
+    row2.innerHTML = `${NAV_REOPEN}<h1 class="primary-filename">${esc(routeName(r))}</h1><div class="row2-right">${r.path ? `<a class="src-link to-main" href="${esc(folderHref(r.path))}">Folder page</a>` : ""}</div>`;
   } else {
     const sha = CONFIG.sha ? `<a href="${CONFIG.repoUrl}/commit/${CONFIG.sha}" target="_blank" rel="noopener">${esc(CONFIG.sha.slice(0, 7))}</a>` : "";
     const run = CONFIG.runUrl ? ` · <a href="${CONFIG.runUrl}" target="_blank" rel="noopener">build log</a>` : "";
@@ -1612,7 +1639,7 @@ function showInfo(f, anchor) {
 function renderHome() {
   const counts = {}; FILES.forEach(f => counts[f.group] = (counts[f.group] || 0) + 1);
   const stats = Object.keys(GROUP_LABEL).filter(g => counts[g]).map(g => `<button class="stat" data-group="${g}"><b>${counts[g]}</b><span><i class="g-${g}"></i>${GROUP_LABEL[g]}</span></button>`).join("");
-  const tops = {}; FILES.forEach(f => { const t = f.path.includes("/") ? f.path.split("/")[0] : null; if (t) tops[t] = (tops[t] || 0) + 1; });
+  const tops = Object.create(null); FILES.forEach(f => { const t = f.path.includes("/") ? f.path.split("/")[0] : null; if (t) tops[t] = (tops[t] || 0) + 1; });
   const cards = Object.keys(tops).sort().map(t => {
     const latest = FILES.filter(f => f.path.startsWith(t + "/")).sort((a, b) => b.last.date.localeCompare(a.last.date))[0];
     return `<a class="folder-card" href="${esc(folderHref(t))}" data-folder="${esc(t)}"><b>${FOLDER_SVG}${esc(t)}</b><span>${tops[t]} files · updated ${ago(latest.last.date)}</span></a>`;
@@ -1623,7 +1650,7 @@ function renderHome() {
   return `<div class="page">
     <h1 class="home-title">${esc(CONFIG.title || "Home")}</h1>
     <div class="home-lede">${esc(CONFIG.description || "")}</div>
-    <div class="stat-row">${stats}</div>
+    <div class="stat-row">${stats}<a class="stat" href="#/map"><b>Map</b><span>Files by size</span></a></div>
     <div class="section-label">Folders</div>
     <div class="folder-cards">${cards}</div>
     <div class="home-cols">${col("Recently added", added, "added")}${col("Recently updated", updated, "last")}</div>
@@ -1654,6 +1681,172 @@ async function fillReadme(f, base, token) {
     if (token !== routeToken) return;
     slot.replaceChildren(...r.node.childNodes);
   } catch (e) { if (token === routeToken) slot.innerHTML = `<div class="muted">Could not load ${esc(f.name)} (${esc(e.message)}).</div>`; }
+}
+
+/* ───────────── Map ───────────── */
+// Squarified treemap (Bruls, Huizing and van Wijk). items: [{weight}] by falling weight. Returns one {x, y, w, h} per item, in order, filling x, y, w, h.
+function treemapLayout(items, x, y, w, h) {
+  const total = items.reduce((s, i) => s + i.weight, 0);
+  if (!(total > 0) || !(w > 0) || !(h > 0)) return items.map(() => ({ x, y, w: 0, h: 0 }));
+  const area = items.map(i => Math.max(i.weight * w * h / total, 1e-9)), out = [];
+  for (let i = 0; i < area.length;) {
+    const side = Math.min(w, h);
+    let j = i, sum = 0, lo = Infinity, hi = 0, best = Infinity;
+    for (; j < area.length; j++) { // grow the row while its worst aspect ratio does not get worse
+      const s = sum + area[j], mn = Math.min(lo, area[j]), mx = Math.max(hi, area[j]), worst = Math.max(side * side * mx / (s * s), s * s / (side * side * mn));
+      if (worst > best) break;
+      sum = s; lo = mn; hi = mx; best = worst;
+    }
+    if (w >= h) { const cw = sum / h; let cy = y; for (let k = i; k < j; k++) { out[k] = { x, y: cy, w: cw, h: area[k] / cw }; cy += area[k] / cw; } x += cw; w -= cw; }
+    else { const rh = sum / w; let cx = x; for (let k = i; k < j; k++) { out[k] = { x: cx, y, w: area[k] / rh, h: rh }; cx += area[k] / rh; } y += rh; h -= rh; }
+    i = j;
+  }
+  return out;
+}
+// The folder tree for the map, built once. A file weighs the square root of its bytes, so one large file cannot hide the rest.
+// A folder weighs the sum of its children, and its bytes and files are true totals.
+let MAP_NODES = null;
+function mapTree() {
+  if (MAP_NODES) return MAP_NODES;
+  const mk = (path, name) => ({ path, name, kids: [], files: 0, bytes: 0, w: 0, last: "" }), nodes = new Map([["", mk("", "")]]);
+  FILES.forEach(f => {
+    let par = nodes.get(""), acc = "";
+    f.dir.split("/").filter(Boolean).forEach(s => { acc = acc ? acc + "/" + s : s; if (!nodes.has(acc)) { const n = mk(acc, s); nodes.set(acc, n); par.kids.push(n); } par = nodes.get(acc); });
+    const size = Number.isFinite(f.bytes) && f.bytes > 0 ? f.bytes : 0; // a missing or broken size weighs 1, like an empty file
+    par.kids.push({ file: f, path: f.path, name: f.name, files: 1, bytes: size, w: Math.sqrt(Math.max(size, 1)), last: f.last.date });
+  });
+  const sum = n => { if (!n.file) { n.kids.forEach(k => { sum(k); n.files += k.files; n.bytes += k.bytes; n.w += k.w; if (k.last > n.last) n.last = k.last; }); n.kids.sort((a, b) => b.w - a.w || a.path.localeCompare(b.path)); } };
+  sum(nodes.get(""));
+  return MAP_NODES = nodes;
+}
+const MAP_STRIP = 18, MAP_MIN_W = 24, MAP_MIN_H = 16, MAP_CAP = 1500, MAP_LEVELS = 3, MAP_ROWS = 500;
+const filesWord = n => n + (n === 1 ? " file" : " files");
+function mapName(n) {
+  if (n.merged) return `${n.path || "root"}, ${filesWord(n.files)} too small to draw, ${fmtBytes(n.bytes)}, ${n.zoom ? "select to zoom in" : "select to see them in the table"}`;
+  return n.file ? `${n.path}, ${fmtBytes(n.bytes)}, ${GROUP_LABEL[n.file.group]}` : `${n.path}, folder, ${filesWord(n.files)}, ${fmtBytes(n.bytes)}`;
+}
+// strip: the name strip of a folder whose children are drawn inside it. data-k tells cells apart, because a strip and the "smaller files" cell inside it share a path.
+function mapCell(n, r, strip) {
+  const dir = !n.file, label = r.w >= 48 && r.h >= 18, tag = n.merged && !n.zoom ? "button" : "a", key = (n.merged ? "agg:" : n.file ? "f:" : "d:") + n.path;
+  const sub = dir && !strip && !n.merged && r.w >= 70 && r.h >= 36 ? `<span class="m-sub">${filesWord(n.files)} · ${fmtBytes(n.bytes)}</span>` : "";
+  const link = tag === "a" ? ` href="${esc(n.file ? pageHref(n.path) : mapHref(n.path))}"` : ` type="button"`;
+  return `<${tag} class="m-c ${dir ? "m-dir" : "m-file g-" + n.file.group}${n.merged ? " m-more" : ""}"${link}${n.file ? ` data-file="${esc(n.path)}"` : ""} data-p="${esc(n.path)}" data-k="${esc(key)}" data-n="${strip ? 0 : n.files}"${n.merged ? ` data-m="1" data-b="${n.bytes}"` : ""} tabindex="-1" aria-label="${esc(mapName(n))}" style="left:${r.x.toFixed(2)}px;top:${r.y.toFixed(2)}px;width:${r.w.toFixed(2)}px;height:${r.h.toFixed(2)}px">${label ? esc(n.merged ? filesWord(n.files) + " too small" : n.name) + sub : ""}</${tag}>`;
+}
+// Lay out a folder's children in a rectangle. The cells that would draw smaller than MAP_MIN_W by MAP_MIN_H, and any past the budget, share one
+// "too small" cell in a strip along the bottom. The strip is at least MAP_MIN_H high and at most a quarter of the rectangle, so its area is not to scale.
+// Only the cells that are too small after a layout move into it, and the layout repeats until every drawn cell fits, so a folder that fits is never
+// collapsed. If that does not settle, the largest prefix that fits is found by bisection. At most budget cells come back.
+function mapFit(kids, x, y, w, h, budget, path, zoom) {
+  const n = kids.length, room = Math.max(1, budget), kMax = n <= room ? n : room - 1, A = MAP_MIN_W / MAP_MIN_H;
+  const wide = (ks, ox, oy, ow, oh) => treemapLayout(ks.map(c => ({ weight: c.w })), 0, 0, ow / A, oh).map(r => ({ x: ox + r.x * A, y: oy + r.y, w: r.w * A, h: r.h })); // as wide as the minimum, which also suits labels
+  const small = r => r.w < MAP_MIN_W - 0.05 || r.h < MAP_MIN_H - 0.05;
+  const lay = (keep, more) => {
+    if (!more.length) {
+      let rs = wide(keep, x, y, w, h), bad = keep.filter((c, i) => small(rs[i]));
+      // Files of about the same size fit a plain grid when the squarified rows leave a few cells too small
+      if (bad.length && keep.length > 1 && keep[0].w <= keep[keep.length - 1].w * 1.5) {
+        const cols = Math.max(1, Math.floor(w / MAP_MIN_W)), rows = Math.ceil(keep.length / cols);
+        if (rows * MAP_MIN_H <= h + 0.05) { rs = keep.map((c, i) => { const r = Math.floor(i / cols), inRow = r === rows - 1 ? keep.length - r * cols : cols; return { x: x + (i - r * cols) * (w / inRow), y: y + r * (h / rows), w: w / inRow, h: h / rows }; }); bad = []; }
+      }
+      return { items: keep, rs, bad };
+    }
+    const agg = { merged: true, path, zoom, files: more.reduce((s, c) => s + c.files, 0), bytes: more.reduce((s, c) => s + c.bytes, 0) };
+    const mw = more.reduce((s, c) => s + c.w, 0), kw = keep.reduce((s, c) => s + c.w, 0);
+    const ha = keep.length ? Math.min(h, Math.max(MAP_MIN_H, Math.min(h * mw / (mw + kw), h / 4))) : h, rs = keep.length ? wide(keep, x, y, w, h - ha) : [];
+    return { items: [...keep, agg], rs: [...rs, { x, y: y + h - ha, w, h: ha }], bad: keep.filter((c, i) => small(rs[i])), cramped: keep.length > 0 && h - ha < MAP_MIN_H };
+  };
+  let keep = kids.slice(0, kMax), more = kids.slice(kMax);
+  for (let pass = 0; pass < 30; pass++) {
+    const out = lay(keep, more);
+    if (!out.bad.length && !out.cramped) return out;
+    if (out.cramped) break;
+    keep = keep.filter(c => !out.bad.includes(c)); more = more.concat(out.bad);
+  }
+  let lo = 0, hi = kMax - 1; // not settled: take the largest prefix that fits, all of it in the strip at worst
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1, t = lay(kids.slice(0, mid), kids.slice(mid)); if (!t.bad.length && !t.cramped) lo = mid; else hi = mid - 1; }
+  return lay(kids.slice(0, lo), kids.slice(lo));
+}
+// Every cell the map draws, in layout order: up to three levels, at most MAP_CAP cells.
+function mapPlan(node, W, H) {
+  const out = []; let budget = MAP_CAP;
+  const place = (n, x, y, w, h, level) => {
+    const { items, rs } = mapFit(n.kids, x, y, w, h, budget, n.path, level > 0);
+    budget -= items.length;
+    items.forEach((k, i) => {
+      const r = rs[i];
+      if (k.file || k.merged || level >= MAP_LEVELS - 1 || r.w < 60 || r.h < MAP_STRIP + 16 || budget < 2) { out.push({ n: k, r }); return; }
+      out.push({ n: k, r: { x: r.x, y: r.y, w: r.w, h: MAP_STRIP }, strip: true });
+      place(k, r.x, r.y + MAP_STRIP, r.w, r.h - MAP_STRIP, level + 1);
+    });
+  };
+  place(node, 0, 0, W, H, 0);
+  return out;
+}
+const mapCells = (node, W, H) => mapPlan(node, W, H).map(e => mapCell(e.n, e.r, e.strip)).join("");
+function mapRows(node, limit) {
+  return node.kids.slice().sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path)).slice(0, limit).map(k => {
+    const share = node.bytes ? (100 * k.bytes / node.bytes).toFixed(1) + "%" : "-";
+    return `<tr><td><div class="namecell">${k.file ? tbadge(k.file) : FOLDER_SVG}<a href="${esc(k.file ? pageHref(k.path) : mapHref(k.path))}">${esc(k.name)}</a></div></td><td class="muted">${k.file ? GROUP_LABEL[k.file.group] : "Folder, " + filesWord(k.files)}</td><td class="num muted">${fmtBytes(k.bytes)}</td><td class="num muted">${share}</td><td class="num muted hide-sm">${ago(k.last)}</td></tr>`;
+  }).join("");
+}
+function renderMap(r) {
+  if (r.missing !== undefined) return `<div class="error-banner" role="alert"><b>${esc(r.missing)}</b> is not a folder on this site. <a href="#/map">Open the map of the whole site</a>.</div>`;
+  const node = mapTree().get(r.path), segs = r.path.split("/").filter(Boolean);
+  const parts = [["root", ""], ...segs.map((s, i) => [s, segs.slice(0, i + 1).join("/")])];
+  const trail = parts.map(([l, p], i) => i === parts.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${esc(mapHref(p))}">${esc(l)}</a>`).join(`<span class="sep" aria-hidden="true">/</span>`);
+  const groups = Object.keys(GROUP_LABEL).filter(g => FILES.some(f => f.group === g && f.path.startsWith(r.path ? r.path + "/" : "")));
+  const note = node.kids.length > MAP_ROWS ? `<p class="muted" id="mapNote">Showing the ${MAP_ROWS} largest of ${node.kids.length} items. <button class="src-link" id="mapMore" type="button">Show all ${node.kids.length}</button></p>` : "";
+  return `<div class="page map-page"><nav class="map-bar" aria-label="Map location"><span class="map-crumbs">${trail}</span></nav>
+    ${node.kids.length ? `<div class="map-box" id="mapBox"></div><div class="map-info" id="mapInfo">Hover or focus a cell to see its details.</div>
+    <div class="map-key">${groups.map(g => `<span><i class="g-${g}"></i>${GROUP_LABEL[g]}</span>`).join("")}<span><i class="folder"></i>Folder</span><p>Area is the square root of size, so a large file does not hide small ones. A folder's area is the sum of its files' areas. A cell too small to read is merged with its neighbors into a "too small" cell. Sizes and shares below are true.</p></div>
+    <h2 id="mapTable" tabindex="-1">Contents by size</h2><table class="files"><thead><tr><th>Name</th><th>Type</th><th class="num">Size</th><th class="num">Share</th><th class="num hide-sm">Updated</th></tr></thead><tbody id="mapRows">${mapRows(node, MAP_ROWS)}</tbody></table>${note}` : `<p class="muted">No published files in this folder.</p>`}</div>`;
+}
+let mapWatch = null;
+function startMap(r, token) {
+  if (mapWatch) mapWatch.disconnect();
+  const box = $("#mapBox"); if (!box) return;
+  const node = mapTree().get(r.path), info = $("#mapInfo"), idle = info.textContent, more = $("#mapMore");
+  let width = 0, spot = null, cells = [], timer = 0; // spot: the key of the roving cell, kept across a redraw
+  if (more) more.onclick = () => { $("#mapRows").innerHTML = mapRows(node, Infinity); $("#mapNote").remove(); $("#mapTable").focus(); };
+  const setRoving = el => { cells.forEach(c => { if (c !== el && c.tabIndex === 0) c.tabIndex = -1; }); el.tabIndex = 0; spot = el.dataset.k; };
+  const draw = () => {
+    const W = box.clientWidth; if (!W || token !== routeToken) return;
+    const was = box.querySelector('.m-c[tabindex="0"]'), from = was && { x: was.offsetLeft + was.offsetWidth / 2, y: was.offsetTop + was.offsetHeight / 2 }, had = box.contains(document.activeElement); width = W;
+    box.style.height = Math.max(300, Math.round(W * 0.6)) + "px";
+    box.innerHTML = mapCells(node, W, box.clientHeight);
+    cells = [...box.children];
+    let el = cells.find(c => c.dataset.k === spot);
+    const gone = !el; // the focused cell is no longer drawn: take the nearest one
+    if (gone && from) { const d = c => (c.offsetLeft + c.offsetWidth / 2 - from.x) ** 2 + (c.offsetTop + c.offsetHeight / 2 - from.y) ** 2; el = cells.reduce((b, c) => (!b || d(c) < d(b) ? c : b), null); }
+    el = el || cells[0];
+    setRoving(el); if (had) { el.focus({ preventScroll: true }); if (gone) el.scrollIntoView({ block: "nearest" }); }
+  };
+  const show = el => {
+    if (!el) { info.textContent = idle; return; }
+    const p = el.dataset.p, f = BY_PATH[p], share = b => node.bytes ? (100 * b / node.bytes).toFixed(1) + "% of this folder" : "";
+    if (el.dataset.m) { info.innerHTML = `<b>${esc(p || "root")}</b><br>${filesWord(+el.dataset.n)} too small to draw · ${fmtBytes(+el.dataset.b)} · ${share(+el.dataset.b)}. ${el.tagName === "A" ? "Select to zoom in." : "Select to see them in the table."}`; return; }
+    const n = f ? { file: f, path: p, bytes: f.bytes, last: f.last.date } : mapTree().get(p);
+    info.innerHTML = n.file
+      ? `<b>${esc(n.path)}</b><br>${fmtBytes(n.bytes)} · ${share(n.bytes)} · ${GROUP_LABEL[n.file.group]} · changed ${esc(ago(n.last))} by ${esc(n.file.last.author)}`
+      : `<b>${esc(n.path)}/</b><br>${filesWord(n.files)} · ${fmtBytes(n.bytes)} · ${share(n.bytes)} · newest change ${esc(ago(n.last))}. Select to zoom in.`;
+  };
+  box.addEventListener("focusin", e => { const c = e.target.closest(".m-c"); if (c) { setRoving(c); show(c); } });
+  box.addEventListener("focusout", () => show(null));
+  box.addEventListener("mouseover", e => { const c = e.target.closest(".m-c"); if (c) show(c); });
+  box.addEventListener("mouseleave", () => show(box.contains(document.activeElement) ? document.activeElement : null));
+  box.addEventListener("click", e => { if (e.target.closest(".m-more:not(a)")) { $("#mapTable").focus(); } });
+  // One Tab stop. Arrows go through the cells in layout order, which is not always the order on screen, and Left and Right never step files from here.
+  box.addEventListener("keydown", e => {
+    const i = cells.indexOf(document.activeElement);
+    if (i < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: cells.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); e.stopPropagation();
+    const c = cells[Math.max(0, Math.min(to, cells.length - 1))]; c.focus({ preventScroll: true }); c.scrollIntoView({ block: "nearest" });
+  });
+  draw();
+  mapWatch = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(() => { if (box.isConnected && box.clientWidth !== width) draw(); }, 100); });
+  mapWatch.observe(box);
 }
 
 function fileCard(f, why) {
@@ -2220,12 +2413,13 @@ function parseRoute() {
     const tail = at < 0 ? "" : rest.slice(at + 1), qAt = tail.search(/\?(?:n|hl)=/), query = new URLSearchParams(qAt < 0 ? "" : tail.slice(qAt + 1));
     const anchor = at < 0 ? null : decodePart(qAt < 0 ? tail : tail.slice(0, qAt));
     const occ = /^\d{1,6}$/.test(query.get("n") || "") ? Number(query.get("n")) : null, hl = clip(query.get("hl") || "", 120);
-    const known = p => onSite(p) ? p : Object.hasOwn(RENAMES, p) && onSite(RENAMES[p]) ? RENAMES[p] : null;
+    const known = p => onSite(p) ? p : own(RENAMES, p) && onSite(RENAMES[p]) ? RENAMES[p] : null;
     const path = known(decodePart(raw)) || known(raw);
     if (path) return { kind: "p", path, anchor, occ, hl };
     return { kind: "missing", path: decodePart(raw) };
   }
   if (h.startsWith("#/f/")) { const raw = h.slice(4).replace(/\/$/, ""), dec = decodePart(raw); return { kind: "f", path: DIRS.has(dec) || !DIRS.has(raw) ? dec : raw }; }
+  if (h === "#/map" || h.startsWith("#/map/")) { const raw = h.slice(6).replace(/\/$/, ""), dec = decodePart(raw), path = DIRS.has(dec) ? dec : DIRS.has(raw) ? raw : ""; return path || !raw ? { kind: "map", path } : { kind: "map", path: "", missing: dec }; }
   if (h.startsWith("#/search")) { const at = h.indexOf("?q="); return { kind: "search", q: at < 0 ? "" : decodePart(h.slice(at + 3)) }; }
   return { kind: "home" };
 }
@@ -2281,10 +2475,10 @@ function placeFocusAfterRoute(was) {
     const order = { nextBtn: ["nextBtn", "prevBtn", "fileCounter"], prevBtn: ["prevBtn", "nextBtn", "fileCounter"] }[was.id] || [was.id];
     const b = order.map(id => document.getElementById(id)).find(x => x && !x.disabled); if (b) { b.focus(); return; }
   }
-  if (was.closest && was.closest("#infoPopover, #menu")) $("#mainBody").focus({ preventScroll: true });
+  if (was.closest && was.closest('#infoPopover, #menu, #mapBox, a[href^="#/map"], .to-main')) $("#mainBody").focus({ preventScroll: true });
 }
-const routeKey = r => r ? r.kind + ":" + (r.path || "") : "";
-function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "missing" ? "File not found" : "Home"; }
+const routeKey = r => r ? (r.missing !== undefined ? "!" + r.kind + ":" + r.missing : r.kind + ":" + (r.path || "")) : "";
+function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "map" ? (r.missing !== undefined ? "Map: " + r.missing + " is not a folder" : "Map of " + (r.path || "the repository")) : r.kind === "missing" ? "File not found" : "Home"; }
 // A hidden status region tells a screen reader that the page changed. Cleared first, so the same name is read again.
 function announce(msg) { const s = $("#srStatus"); s.textContent = ""; clearTimeout(announce._t); announce._t = setTimeout(() => { s.textContent = msg; }, 60); }
 let searchTimer = 0;
@@ -2326,6 +2520,9 @@ async function renderRoute(force) {
     body.innerHTML = renderFolder(r.path); document.title = r.path + " · " + CONFIG.title;
     const rd = FILES.find(f => f.dir === r.path && /^readme\.md$/i.test(f.name));
     if (rd) fillReadme(rd, r.path, token);
+  } else if (r.kind === "map") {
+    body.innerHTML = renderMap(r); document.title = (r.path ? "Map of " + r.path : "Map") + " · " + CONFIG.title;
+    startMap(r, token);
   } else if (r.kind === "search") {
     body.innerHTML = renderSearchPage(r.q); document.title = "Find · " + CONFIG.title;
     loadSearch().then(refreshSearchPage);

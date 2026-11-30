@@ -674,10 +674,62 @@ try {
     check("with Single-key shortcuts off, real presses of /, ?, [ and t do nothing, and Ctrl+K works", quiet && chord, JSON.stringify({ quiet, chord }));
   }
 
+  // The map: one Tab stop, the arrow keys through its cells, Enter on a file and on a folder, and Left and Right never step files.
+  {
+    await open(page, "#/map", () => state.route.kind === "map" && state.route.path === "" && document.querySelector("#mapBox .m-c"));
+    const at = () => page.evaluate(() => { const a = document.activeElement; return { p: a.dataset.p || "", inBox: !!a.closest("#mapBox"), id: a.id, hash: location.hash, info: document.getElementById("mapInfo") ? document.getElementById("mapInfo").textContent : "", ti: a.getAttribute("tabindex"), k: a.dataset.k || "", i: [...document.querySelectorAll("#mapBox .m-c")].indexOf(a) }; });
+    await page.evaluate(() => document.getElementById("mainBody").focus());
+    await page.keyboard.press("Tab");
+    const stop = await at();
+    check("Tab from the page content enters the map at its one Tab stop", stop.inBox && stop.ti === "0", JSON.stringify(stop));
+    const seq = []; for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "ArrowUp"]) { await page.keyboard.press(k); seq.push((await at()).i); }
+    const back = await at();
+    check("each map arrow key lands on the expected cell, and Left and Right never step files", JSON.stringify(seq) === JSON.stringify([1, 2, 1, 0, 0]) && back.p === stop.p && back.hash === "#/map" && back.info.includes(back.p), JSON.stringify({ seq, back }));
+    await page.keyboard.press("Tab"); const out = await at();
+    check("a second Tab leaves the map", !out.inBox, JSON.stringify(out));
+    await page.keyboard.press("Shift+Tab"); const again = await at();
+    check("Shift+Tab returns to the cell that had focus", again.inBox && again.p === stop.p, JSON.stringify(again));
+    // End reaches a cell below the fold and scrolls it into view
+    await page.setViewportSize({ width: 1280, height: 500 }); await page.waitForTimeout(300);
+    await keyFocus(page, "#mapBox .m-c"); await page.keyboard.press("End"); await page.waitForTimeout(200);
+    const endView = await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), m = document.getElementById("mainBody").getBoundingClientRect(); return { top: r.top - m.top, bottom: m.bottom - r.bottom, i: [...document.querySelectorAll("#mapBox .m-c")].indexOf(document.activeElement), n: document.querySelectorAll("#mapBox .m-c").length }; });
+    check("End on the map scrolls the last cell into view", endView.i === endView.n - 1 && endView.top >= -1 && endView.bottom >= -1, JSON.stringify(endView));
+    // A redraw after a resize keeps focus on the same cell, including a folder strip
+    await page.evaluate(() => document.getElementById("mainBody").scrollTo(0, 0)); await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(300);
+    const stripKey = await page.evaluate(() => ([...document.querySelectorAll('#mapBox .m-dir[data-n="0"]')].pop() || { dataset: {} }).dataset.p || "");
+    if (stripKey) {
+      await keyFocus(page, `#mapBox [data-n="0"][data-p="${stripKey}"]`); await page.evaluate(() => { document.querySelector("#mapBox .m-c").__old = 1; }); await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForTimeout(500);
+      const kept = await at();
+      check("a redraw after a resize keeps focus on the same folder strip", kept.inBox && kept.p === stripKey && await page.evaluate(() => !document.querySelector("#mapBox .m-c").__old), JSON.stringify(kept));
+      await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(400);
+    } else res.skip.push("map resize focus: no folder strip");
+    const fileCell = await page.evaluate(() => document.querySelector("#mapBox .m-file").dataset.p), dirCell = await page.evaluate(() => (document.querySelector("#mapBox .m-dir") || {}).dataset.p || "");
+    await keyFocus(page, `#mapBox .m-file[data-p="${fileCell}"]`); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+    const opened = await page.evaluate(() => ({ route: state.route.path, kind: state.route.kind, id: document.activeElement.id }));
+    check("Enter on a map file cell opens the file and moves focus to the content", opened.kind === "p" && opened.route === fileCell && opened.id === "mainBody", JSON.stringify(opened));
+    await open(page, "#/map", () => state.route.kind === "map" && document.querySelector("#mapBox .m-c"));
+    if (dirCell) {
+      await keyFocus(page, `#mapBox .m-dir[data-p="${dirCell}"]`); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+      const zoomed = await page.evaluate(() => ({ route: state.route.path, kind: state.route.kind, id: document.activeElement.id, status: document.getElementById("srStatus").textContent }));
+      check("Enter on a map folder cell zooms in, moves focus to the content and announces it", zoomed.kind === "map" && zoomed.route === dirCell && zoomed.id === "mainBody" && zoomed.status === "Opened Map of " + dirCell, JSON.stringify(zoomed));
+      await keyFocus(page, "#mapBox .m-file"); const inZoom = await at();
+      await page.goBack(); await page.waitForTimeout(400);
+      const afterBack = await page.evaluate(() => ({ route: state.route.path, id: document.activeElement.id, tag: document.activeElement.tagName }));
+      check("Back from a zoomed map, with a cell focused, hands focus to the content", inZoom.inBox && afterBack.route === "" && afterBack.id === "mainBody", JSON.stringify({ inZoom: inZoom.inBox, afterBack }));
+    } else res.skip.push("map folder cell: the root map has none");
+    await open(page, "#/f/" + sample.first.split("/").slice(0, -1).join("/"), () => state.route.kind === "f" && document.querySelector("#headerRow2 a[href^='#/map']"));
+    await keyFocus(page, "#headerRow2 a[href^='#/map']"); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+    const viaLink = await page.evaluate(() => ({ kind: state.route.kind, id: document.activeElement.id }));
+    check("Enter on a folder page's Map link opens the map and moves focus to the content", viaLink.kind === "map" && viaLink.id === "mainBody", JSON.stringify(viaLink));
+  }
+
   // Visible focus for one control of each kind, in light and dark.
   const kinds = async () => {
     const out = [];
     const ring = async (name, sel, prepare) => { if (prepare) await prepare(); const got = await keyFocus(page, sel); out.push([name, got ? await page.evaluate(RING, sel) : { ok: false, why: "could not focus " + sel }]); };
+    await open(page, "#/map", () => state.route.kind === "map" && state.route.path === "" && document.querySelector("#mapBox .m-c"));
+    await ring("map file cell", "#mapBox .m-file");
+    await ring("map folder cell", "#mapBox .m-dir");
     await open(page, "#/p/" + sample.first, () => document.getElementById("fileCounter"));
     await ring("tree row", "#navView .tree-file");
     await ring("tab", ".nav-tab:not(.active)");
