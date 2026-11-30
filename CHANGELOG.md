@@ -17,6 +17,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Changed
 
+- **Space no longer opens a list row, and folder-page rows are no longer Tab stops.** List rows are links now, and Space does not follow a link. In a folder page, Tab reaches each name's link instead of the whole row, and a click anywhere on the row still opens it.
 - **Enter on a folder row opens the folder page.** It used to open or close the folder, which left the keyboard with no way to reach the folder page from the tree. Space, Right and Left now open and close folders. Clicking works as before.
 
 ### Changed

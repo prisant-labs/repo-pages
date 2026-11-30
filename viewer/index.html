@@ -1769,14 +1769,14 @@ function scrollToAnchor(id, focus) {
 }
 // Where focus goes after a route change. The header row is rebuilt, so a focused control in it, such as Next,
 // is found again by id; Next that is now disabled hands focus to Previous or the counter. A choice in a menu
-// or the popover ends there, so focus moves to the content, as it does after a list link that the change redrew.
+// or the popover ends there, so focus moves to the content.
 function placeFocusAfterRoute(was) {
   if (!was) return;
   if (was.id && !was.isConnected) {
     const order = { nextBtn: ["nextBtn", "prevBtn", "fileCounter"], prevBtn: ["prevBtn", "nextBtn", "fileCounter"] }[was.id] || [was.id];
     const b = order.map(id => document.getElementById(id)).find(x => x && !x.disabled); if (b) { b.focus(); return; }
   }
-  if (was.closest && (was.closest("#infoPopover, #menu") || (!was.isConnected && was.matches('a[href^="#/"]')))) $("#mainBody").focus({ preventScroll: true });
+  if (was.closest && was.closest("#infoPopover, #menu")) $("#mainBody").focus({ preventScroll: true });
 }
 const routeKey = r => r ? r.kind + ":" + (r.path || "") : "";
 function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "missing" ? "File not found" : "Home"; }
@@ -1900,7 +1900,7 @@ document.addEventListener("click", e => {
 }, true);
 document.addEventListener("click", e => {
   const anchor = e.target.closest("[data-anchor]");
-  if (anchor) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); scrollToAnchor(anchor.dataset.anchor, true); return; }
+  if (anchor) { if ((e.ctrlKey || e.metaKey || e.shiftKey || e.button) && anchor.getAttribute("href").startsWith("#/")) return; e.preventDefault(); scrollToAnchor(anchor.dataset.anchor, true); return; }
   const crumb = e.target.closest(".crumb");
   if (crumb) { openMenu(crumb, folderMenu(crumb.dataset.crumb)); return; }
   const counter = e.target.closest("#fileCounter");
@@ -1914,7 +1914,8 @@ document.addEventListener("click", e => {
   const link = (file || folder) && e.target.closest('a[href^="#/"]');
   if (link) {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the browser's job
-    e.preventDefault(); go(link.getAttribute("href")); closePanel(link); return;
+    // Enter on a link, a click with no pointer, ends the browsing there, so focus moves to the content, as for a tree row.
+    e.preventDefault(); go(link.getAttribute("href")); closePanel(link); if (e.detail === 0) $("#mainBody").focus({ preventScroll: true }); return;
   }
   if (file && !e.target.closest("a")) { go("#/p/" + file.dataset.file); closePanel(file); return; }
   if (folder) {

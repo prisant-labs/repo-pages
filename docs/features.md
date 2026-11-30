@@ -17,7 +17,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - Tabs for Folders, New, Updated, Authors and History. Updated groups files by commit.
 - A type filter, a name filter, and Expand and Collapse links.
 - Breadcrumb menus that list each folder's folders and files.
-- Previous and next arrows, a counter such as "3 / 6", and a jump list. The Left and Right arrow keys step through files, except while a tree row has focus, and `?` opens the list.
+- Previous and next arrows, a counter such as "3 / 6", and a jump list. The Left and Right arrow keys step through files, except while a tree row or a sidebar tab has focus, and `?` opens the list.
 - Folder pages, a home page with recent lists, a command palette (`/` or Cmd+K) and a search page.
 - Thin scrollbars in theme colors.
 

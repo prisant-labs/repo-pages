@@ -396,6 +396,13 @@ try {
       h = await here();
       check("Enter on a list link opens it and moves focus to the content", h.path === others[0] && h.id === "mainBody", `${h.path}, ${h.id}`);
     } else res.skip.push("list links: History holds fewer than two other files");
+    // A link in the content, on the home page, does the same, though the content is redrawn after the route changes.
+    await open(page, "#/", () => document.querySelector(".home-file"));
+    const homeLink = await page.evaluate(() => document.querySelector(".home-file").dataset.file);
+    await keyFocus(page, ".home-file");
+    await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+    const fromHome = await here();
+    check("Enter on a home page link opens it and moves focus to the content", fromHome.path === homeLink && fromHome.id === "mainBody", `${fromHome.path}, ${fromHome.id}`);
     await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
 
     // CSV: Enter on a column's button sorts, aria-sort follows, and focus stays on that column after the redraw.
@@ -456,7 +463,7 @@ try {
     await ring("doc footer button", ".md-footer button:not([disabled])");
     const image = await page.evaluate(() => (FILES.find(f => IMAGE_EXT.has(f.ext)) || {}).path);
     if (image) { await open(page, "#/p/" + image, () => document.querySelector("[data-zoom]")); await ring("segmented button", ".media-view .seg button:not(.active)"); await ring("pressed segmented button", ".media-view .seg button.active"); }
-    if (sample.csv) { await open(page, "#/p/" + sample.csv, () => document.querySelector(".csv-bar input")); await ring("CSV filter input", ".csv-bar input"); }
+    if (sample.csv) { await open(page, "#/p/" + sample.csv, () => document.querySelector(".csv-bar input")); await ring("CSV filter input", ".csv-bar input"); await ring("CSV sort button", "#csvTable .csv-sort"); }
     await ring("palette input", "#paletteInput", async () => { await page.evaluate(() => openPalette()); });
     await page.keyboard.press("Escape");
     // The width handle shows a stripe, not an outline.
@@ -508,6 +515,18 @@ try {
   await page.keyboard.press("Enter"); await page.waitForTimeout(350);
   const entered = await drawer();
   check("Enter in the drawer opens a file, closes the drawer and moves focus to the content", !entered.open && entered.path === pick[1] && entered.id === "mainBody", JSON.stringify(entered));
+  // A list link in the drawer: Enter closes the drawer and moves focus to the content.
+  await page.evaluate(() => document.getElementById("navReopen").focus());
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  await page.evaluate(() => document.querySelector('.nav-tab[data-view="history"]').click());
+  const listPick = await page.evaluate(() => (([...document.querySelectorAll("#navView .recent-item")].find(r => r.dataset.file !== state.route.path)) || {}).dataset);
+  if (listPick && listPick.file) {
+    await keyFocus(page, `#navView .recent-item[data-file="${listPick.file}"]`);
+    await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+    const listed = await drawer();
+    check("Enter on a list link in the drawer closes the drawer and moves focus to the content", !listed.open && listed.path === listPick.file && listed.id === "mainBody", JSON.stringify(listed));
+  } else res.skip.push("drawer list link: History holds no other file");
+  await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
   await ctx.close();
 } catch (e) {
   res.fail.push("checks stopped early: " + e.message.split("\n")[0]);
