@@ -9,15 +9,17 @@ repo-pages turns a git repository into a static website where every file is read
 | Path | What it is |
 |---|---|
 | `action.yml` | The GitHub Action adopters use. Its inner actions are pinned to commit SHAs |
-| `viewer/index.html` | The whole interface, in one file. It is about 140 KB, so search it instead of reading it all |
+| `viewer/index.html` | The whole interface, in one file. It is over 200 KB, so search it by name instead of reading it all |
 | `viewer/vendor/` | Vendored `marked` and DOMPurify. Follow `viewer/vendor/README.md` to update them |
 | `generator/` | `build_site.py`, `preflight.py` and their tests, using only the Python standard library |
 | `tests/vendor-watch/` | A list of vendored versions for Dependabot. Nothing installs it |
 | `templates/repo-pages.yml` | The one workflow file adopters add to their repository |
 | `setup/index.html` | The setup page, a form that writes an adopter's files. `demo.yml` publishes it at `/repo-pages/setup/` |
 | `examples/` | The Initech parody sample, its commit script and `build_demo.py` |
-| `tests/` | Browser checks, the setup page check and their runners |
+| `tests/` | The in-page browser checks, the real-key keyboard checks, the render check, the setup page check and their runners |
+| `tests/heading-cases.json` | Markdown snippets with the headings `marked` renders for each. The generator tests and the browser checks both hold their heading scans to it |
 | `docs/` | Features, settings spec, design notes, architecture and ideas |
+| `docs/internal/decisions/` | Decision records in MADR format, numbered from `0001` |
 | `_local/` | Gitignored working notes. Never commit it |
 
 ## Commands
@@ -46,6 +48,14 @@ Use `python` on Windows if `python3` is not found. Set `RP_BROWSER_CHANNEL=msedg
 - **Respect the registry.** Add a reader setting through `KEYS` and `PREF_SPEC`, so it gets validation and Reset. Validate everything read from browser storage.
 - **Respect the rejected list.** Do not add anything under "Deliberately left out" in `docs/settings-spec.md` without a new decision.
 - **Check geometry.** The guide line must pass through the chevron center in every indent mode at every Tree text size, and the browser checks test this. `docs/design.md` has the formulas, so keep them in step with the tree CSS.
+- **Build links with the route helpers.** Every link to a file or folder uses `pageHref` or `folderHref`, and every piece of user text in a URL goes through `enc`. Building a route by joining strings broke files whose names contain `#` or `%`.
+- **Look up paths as own properties.** A plain object keyed by repository path returns inherited properties for names such as `constructor` or `__proto__`. Use the viewer's `own(object, key)` helper, a `Map`, or an object made with `Object.create(null)`. Do not use `Object.hasOwn`, because no browser floor is documented and older Safari lacks it.
+- **Follow the keyboard and screen-reader patterns.** `docs/settings-spec.md` and `docs/design.md` describe them.
+  - **Routes:** a new route has one shell `h1`, sits inside `main`, and is announced through `announce`. Focus is placed by `placeFocusAfterRoute`.
+  - **Controls:** a control is a real button or link with a name. A pressed state uses `aria-pressed`. A set of tabs uses the tab list pattern. A popover is a dialog that takes focus and gives it back.
+  - **Keys:** Left and Right step files only when focus is on the page or in the content's text, never on a control. A new single-key shortcut must respect `rp.keys.single`, and any type-ahead must skip the reserved keys.
+- **Meet contrast in both themes.** Text needs 4.5 to 1, and focus rings and graphics need 3 to 1. Label a `--t-*` fill with its `--on-*` token. A focus ring inside an `overflow: hidden` box is inset, so it is not clipped. `tests/run_keyboard_checks.mjs` measures the rings.
+- **Prove each new check.** Run a new check against the viewer from before the change and confirm that it fails. A check that passes on the old code proves nothing.
 
 ## Docs to change with the code
 
@@ -57,6 +67,7 @@ Use `python` on Windows if `python3` is not found. Set `RP_BROWSER_CHANNEL=msedg
 | What gets published, or how untrusted files are handled | `SECURITY.md` and the README FAQ |
 | A vendored library | `viewer/vendor/README.md`, `THIRD-PARTY-NOTICES.md` and `tests/vendor-watch/package.json` |
 | Commands or repository rules | This file |
+| A decision with lasting consequences, such as a new setting or a reversed rule | A new record in `docs/internal/decisions/`, linked from the doc it changes |
 | The action, its inputs or the config keys | `templates/repo-pages.yml`, `docs/architecture.md`, `setup/index.html`, and the README's Quick start, agent prompt and FAQ |
 | The template, preflight messages or publish rules | `setup/index.html`. The setup check fails until the page matches |
 
