@@ -42,16 +42,19 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 | Lists | Start on tab, New and Updated show |
 | Documents | Text size (S, M, L or XL), Width, Doc theme |
 
-### Build
+### Publishing a repository
+
+- A GitHub Action that publishes any repository from one workflow file, with checks before it publishes and a list of what went public. The same summary lists the broken links and images in published Markdown, with file and line, and never fails the build over them.
+- A [setup page](https://projects.prisantlabs.com/repo-pages/setup/) that writes the workflow and config files from a form. It runs in the browser, sends nothing anywhere, and remembers only its theme and tab. A check compares its rules with the code on every pull request.
+- Versioned releases, with a major tag that adopters can follow.
+
+### Build and checks
 
 - A generator with its own tests, and a rename map that makes links in docs and old `#/p/` links follow renames.
 - Hash routes in the form `#/p/path`, `#/f/folder` and `#/search?q=`.
 - A one-page demo built from the real viewer and generator.
 - Browser checks for settings behavior and Referenced by, which the runner counts on every run. One of them renders every Markdown file with `marked` and fails if the generator's links differ from the rendered ones.
 - A workflow that runs the tests and checks on every relevant change, and publishes the demo from `main`.
-- A GitHub Action that publishes any repository from one workflow file, with checks before it publishes and a list of what went public. The same summary lists the broken links and images in published Markdown, with file and line, and never fails the build over them.
-- A [setup page](https://projects.prisantlabs.com/repo-pages/setup/) that writes the workflow and config files from a form. A check compares its rules with the code on every pull request.
-- Versioned releases, with a major tag that adopters can follow.
 
 ## Not built yet
 

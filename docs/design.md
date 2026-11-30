@@ -7,7 +7,7 @@ tags: [repo-pages, design, sidebar, settings-popover, tree-geometry, tokens, typ
 
 This document holds the measurements, colors and exact wording. [settings-spec.md](settings-spec.md) holds the behavior. All sizes below are in the units the viewer uses. The viewer's root font size is 115%, which makes `1rem` equal 18.4px in the screenshots. If your root size differs, `rem` values scale with it and `px` values do not.
 
-The screenshots use the Initech sample repo.
+The screenshots use the Initech sample repo. They were taken before 1.2.0, so the tree in them uses the older, wider indentation, and turning on folder icons in them still pushes files to the right. The measurements in this file are current. The screenshots will be retaken with the settings panel redesign, because most of them show the settings popover.
 
 ## Screenshots
 
