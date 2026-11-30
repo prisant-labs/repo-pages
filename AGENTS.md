@@ -10,7 +10,7 @@ repo-pages turns a git repository into a static website where every file is read
 |---|---|
 | `action.yml` | The GitHub Action adopters use. Its inner actions are pinned to commit SHAs |
 | `viewer/index.html` | The whole interface, in one file. It is over 200 KB, so search it by name instead of reading it all |
-| `viewer/vendor/` | Vendored `marked` and DOMPurify. Follow `viewer/vendor/README.md` to update them |
+| `viewer/vendor/` | Vendored `marked`, DOMPurify and Mermaid's tiny build. Follow `viewer/vendor/README.md` to update them |
 | `generator/` | `build_site.py`, `preflight.py` and their tests, using only the Python standard library |
 | `tests/vendor-watch/` | A list of vendored versions for Dependabot. Nothing installs it |
 | `templates/repo-pages.yml` | The one workflow file adopters add to their repository |
@@ -35,14 +35,14 @@ node tests/run_render_check.mjs /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
 ```
 
-Use `python` on Windows if `python3` is not found. Set `RP_BROWSER_CHANNEL=msedge` or `chrome` to use an installed browser instead of downloading Chromium. The generator tests, the browser checks and the keyboard checks on the demo, the render check on an ordinary build and the setup check must all pass before a merge, and `.github/workflows/demo.yml` repeats them on every pull request. In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` before passing a `#/p/...` route to either runner. The "Protect main" ruleset blocks direct pushes to `main`, allows squash merges only, and requires the workflow's `build` check. Read the results rather than assuming them.
+Use `python` on Windows if `python3` is not found. The render check also builds fixture repositories with `git` and the generator, so set `RP_PYTHON` if `python3` is not the right Python. Set `RP_BROWSER_CHANNEL=msedge` or `chrome` to use an installed browser instead of downloading Chromium. The generator tests, the browser checks and the keyboard checks on the demo, the render check on an ordinary build and the setup check must all pass before a merge, and `.github/workflows/demo.yml` repeats them on every pull request. In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` before passing a `#/p/...` route to either runner. The "Protect main" ruleset blocks direct pushes to `main`, allows squash merges only, and requires the workflow's `build` check. Read the results rather than assuming them.
 
 ## Rules
 
 - **Keep the repository neutral.** Name no company, organization or private repository, other than the fictional Initech sample and third-party projects. This covers code comments, docs, sample data, commit messages, branch names and pull request text.
 - **Keep the demo honest.** The demo must come from the current viewer and generator. Do not commit the built page, because its dates change on every build.
 - **Treat the demo as public.** Pushes to `main` publish it to <https://projects.prisantlabs.com/repo-pages/>. Anything in the viewer or `examples/` becomes readable by anyone.
-- **Keep the viewer dependency-free.** It has no frontend build step and loads nothing from the network. Add third-party code only with a pinned version, a recorded hash and an entry in `THIRD-PARTY-NOTICES.md`. Keep the MIT and Lucide notice comments at the top of `viewer/index.html`, because built pages must carry them.
+- **Keep the viewer dependency-free.** It has no frontend build step and loads no code from the network. One large optional library is vendored: Mermaid's tiny build, 2.85 MB. The generator copies it only into a site with a diagram, and the viewer runs it in a sandboxed frame on the first page that has one, never in the page. Add third-party code only with a pinned version, a recorded hash and an entry in `THIRD-PARTY-NOTICES.md`. Keep the MIT and Lucide notice comments at the top of `viewer/index.html`, because built pages must carry them.
 - **Keep the public contract.** The action's inputs and the keys in `.github/repo-pages.json` are public. A change that breaks them needs a new major version. A new generated file that is on by default, such as `_viewer/refs.json` or a later search index, is a minor version, because it breaks neither. Put such files under `_viewer/`, which no repository file can use, and list them under `outputs` in `site-data.json`.
 - **Pin what adopters inherit.** Keep every `uses:` in `action.yml` on a full commit SHA with a version comment.
 - **Respect the registry.** Add a reader setting through `KEYS` and `PREF_SPEC`, so it gets validation and Reset. Validate everything read from browser storage.
@@ -56,6 +56,9 @@ Use `python` on Windows if `python3` is not found. Set `RP_BROWSER_CHANNEL=msedg
   - **Keys:** Left and Right step files only when focus is on the page or in the content's text, never on a control. A new single-key shortcut must respect `rp.keys.single`, and any type-ahead must skip the reserved keys.
 - **Meet contrast in both themes.** Text needs 4.5 to 1, and focus rings and graphics need 3 to 1. Label a `--t-*` fill with its `--on-*` token. A focus ring inside an `overflow: hidden` box is inset, so it is not clipped. `tests/run_keyboard_checks.mjs` measures the rings.
 - **Prove each new check.** Run a new check against the viewer from before the change and confirm that it fails. A check that passes on the old code proves nothing.
+- **Trust nothing the page itself holds.** Rendered Markdown can create any element and any `id`, because DOMPurify keeps ids. Never take code, data or settings from an element found by id or selector at run time, except one the build placed there, checked for its tag and type, and read once at boot. On an ordinary build, code comes from fixed `_viewer/` URLs. A Markdown element posing as the Mermaid library once ran inside the diagram frame.
+- **Contain untrusted output; do not filter it.** A third-party library that renders repository text runs in the sandboxed frame, whose Content Security Policy blocks every load, and its result enters the page only as an `<img>` of a `data:` URL, after DOMPurify. Do not insert such SVG or HTML inline, and do not make a deny-list on the source the main defense. Two deny-lists and one CSS filter were bypassed in review before this design held. `SECURITY.md` lists what each layer stops.
+- **Review security changes with someone who did not write them.** Give the reviewer the code and the goals, not the author's conclusions, and have it run every case in a browser against reserved hosts such as `*.invalid`. Fixtures written by the author of a defense prove little about that defense.
 
 ## Docs to change with the code
 

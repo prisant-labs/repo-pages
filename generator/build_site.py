@@ -450,6 +450,26 @@ def unwrap(line: str) -> str:
     return line
 
 
+def mermaid_fence(line: str, list_col: int) -> bool:
+    """Whether line opens a fenced block that the viewer draws as a Mermaid diagram.
+
+    A backtick or tilde fence counts when the first word of its info string is mermaid, in any
+    case, and it is indented by up to three spaces, measured from the list item or block quote
+    that holds it. The test errs toward yes, because a missed diagram would show no picture,
+    while a false yes costs only the library's bytes.
+    """
+    inner = unwrap(line)
+    f = FENCE.match(inner)
+    if not f or (f.group(1)[0] == "`" and "`" in f.group(2)):
+        return False
+    words = f.group(2).split()
+    if not words or words[0].lower() != "mermaid":
+        return False
+    expanded = inner.expandtabs(4)
+    indent = len(expanded) - len(expanded.lstrip(" "))
+    return indent <= (3 if inner != line else list_col + 3)
+
+
 def setext_title(block: list[str], line: str, list_col: int) -> tuple[int, str] | None:
     """(level, text) when line underlines the paragraph in block, else None.
 
@@ -528,11 +548,11 @@ def scan_markdown(text: str) -> dict:
             if stripped.startswith(fence[0] * len(fence)) and not stripped.strip(fence[0]):
                 fence = None
             continue
+        mermaid = mermaid or mermaid_fence(line, list_col)
         f = FENCE.match(line)
         if f and not (f.group(1)[0] == "`" and "`" in f.group(2)):
             flush()
             fence = f.group(1)
-            mermaid = mermaid or f.group(2).strip().lower().startswith("mermaid")
             continue
         if not line.strip():
             flush()
@@ -908,6 +928,60 @@ def load_config(repo: Path) -> dict:
     return {}
 
 
+# ── Mermaid library ──
+#
+# The vendored Mermaid file is about 2.85 MB, so the build copies it, and its license file,
+# only into a site where a published Markdown file holds a Mermaid fence.
+
+MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid)$")
+# Deliberately looser than the scan, and independent of its fence state: a line that may open a
+# Mermaid fence anywhere, after any indent, list marker or block quote marker. A false yes costs
+# only the library's bytes, and a missed copy still shows the diagram's source.
+MERMAID_FENCE_LOOSE = re.compile(r"^[\ufeff \t>*+\-0-9.)]*(?:`{3,}|~{3,})\s*mermaid\b|<code\b[^>]*\blanguage-mermaid\b", re.I | re.M)
+
+
+def diagram_files(repo: Path, files: list[str]) -> int:
+    """How many published Markdown files may hold a Mermaid diagram, by the loose fence test."""
+    count = 0
+    for path in files:
+        if is_markdown(path) and MERMAID_FENCE_LOOSE.search((repo / path).read_text(encoding="utf-8", errors="replace")):
+            count += 1
+    return count
+
+
+def copy_vendor(viewer: Path, out: Path, diagrams: int) -> dict:
+    """Copy the viewer's vendor folder into the site, leaving out Mermaid when no file has a diagram.
+
+    Returns the counts for the run summary: how many files hold diagrams, whether the viewer
+    has a Mermaid library at all, and whether it was copied.
+    """
+    vendor = viewer / "vendor"
+    if not vendor.is_dir():
+        return {"files": diagrams, "library": False, "copied": False}
+    library = any(MERMAID_FILES.match(p.name) and p.suffix == ".js" for p in vendor.iterdir())
+
+    def skip(folder: str, names: list[str]) -> list[str]:
+        return [n for n in names if MERMAID_FILES.match(n)] if not diagrams and Path(folder) == vendor else []
+
+    shutil.copytree(vendor, out / VIEWER_DIR / "vendor", ignore=skip)
+    return {"files": diagrams, "library": library, "copied": library and bool(diagrams)}
+
+
+def mermaid_line(mermaid: dict | None) -> str:
+    """The run summary's line about the Mermaid library, or "" when the viewer has none."""
+    if not mermaid or not mermaid["library"]:
+        return ""
+    if not mermaid["copied"]:
+        return "Mermaid library not copied: no diagrams"
+    n = mermaid["files"]
+    return f"Mermaid library copied: {n} published Markdown file{'s hold' if n != 1 else ' holds'} diagrams"
+
+
+def mermaid_report(mermaid: dict | None) -> list[str]:
+    line = mermaid_line(mermaid)
+    return ["", line + "."] if line else []
+
+
 # ── Build ──
 
 
@@ -1010,9 +1084,9 @@ def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repo / p, dest)
     shutil.copy2(viewer / "index.html", out / "index.html")
-    vendor = viewer / "vendor"
-    if vendor.is_dir():
-        shutil.copytree(vendor, out / VIEWER_DIR / "vendor")
+    mermaid = copy_vendor(viewer, out, diagram_files(repo, files))
+    if stats is not None:
+        stats["mermaid"] = mermaid
     if "refs" in outputs:
         (out / VIEWER_DIR).mkdir(exist_ok=True)
         (out / REFS_FILE).write_text(json.dumps(refs, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -1127,7 +1201,7 @@ def redirected_report(redirected: list[str] | None) -> list[str]:
 
 
 def summary(data: dict, limit: int = 1000, broken: list[dict] | None = None, search: dict | None = None,
-            redirected: list[str] | None = None) -> str:
+            redirected: list[str] | None = None, mermaid: dict | None = None) -> str:
     """Markdown for the workflow run's summary page, so a reader can check what went public."""
     paths = [f["path"] for f in data["files"]]
     folders: dict[str, int] = {}
@@ -1140,6 +1214,7 @@ def summary(data: dict, limit: int = 1000, broken: list[dict] | None = None, sea
     lines += ["", f"The site also shows commit subjects, and these author names: {html.escape(', '.join(authors))}."]
     if "refs" in data.get("outputs", {}):
         lines += ["", f"It also publishes `{REFS_FILE}`, which lists the links between published files."]
+    lines += mermaid_report(mermaid)
     lines += redirected_report(redirected)
     lines += search_report(search)
     lines += broken_report(broken or [])
@@ -1168,6 +1243,8 @@ def main(argv: list[str] | None = None) -> int:
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
     search = stats.get("search")
     redirected = stats.get("redirected") or []
+    for line in mermaid_report(stats.get("mermaid"))[1:]:
+        print(line, file=sys.stderr)
     if redirected:
         print(f"Left out {len(redirected)} tracked file{'s' if len(redirected) != 1 else ''} whose working-tree path is a symlink or missing.", file=sys.stderr)
         if not step_summary:
@@ -1197,7 +1274,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  ... and {n - BROKEN_LIMIT} more", file=sys.stderr)
     if step_summary:
         with open(step_summary, "a", encoding="utf-8") as handle:
-            handle.write(summary(data, broken=broken, search=search, redirected=redirected))
+            handle.write(summary(data, broken=broken, search=search, redirected=redirected, mermaid=stats.get("mermaid")))
     return 0
 
 

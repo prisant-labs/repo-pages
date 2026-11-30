@@ -545,6 +545,12 @@ class RepositoryTests(unittest.TestCase):
         vendor = self.root / "viewer/vendor"
         self.assertTrue((vendor / f"marked-{watch['marked']}.umd.js").exists())
         self.assertTrue((vendor / f"purify-{watch['dompurify']}.min.js").exists())
+        self.assertTrue((vendor / f"mermaid-{watch['@mermaid-js/tiny']}.tiny.js").exists())
+        # Every vendored script is on the watch list, so none can go stale unreported.
+        named = {f"marked-{watch['marked']}.umd.js", f"purify-{watch['dompurify']}.min.js",
+                 f"mermaid-{watch['@mermaid-js/tiny']}.tiny.js"}
+        self.assertEqual({p.name for p in vendor.glob("*.js")}, named)
+        self.assertEqual(len(watch), 3)
 
 
 class MarkdownScanTests(unittest.TestCase):
@@ -632,6 +638,20 @@ class MarkdownScanTests(unittest.TestCase):
     def test_mermaid_fence_is_noticed(self):
         self.assertTrue(module.scan_markdown("```mermaid\ngraph TD\n```\n")["mermaid"])
         self.assertFalse(module.scan_markdown("```js\nx\n```\n")["mermaid"])
+
+    def test_mermaid_fence_forms(self):
+        # The viewer draws a code block whose language is mermaid, as marked reads the fence.
+        drawn = ["~~~mermaid\ngraph TD\n~~~\n", "~~~~ mermaid\nx\n~~~~\n", "```mermaid title\nx\n```\n",
+                 " ```mermaid\nx\n```\n", "   ```mermaid\nx\n```\n", "Intro\n```mermaid\nx\n```\n",
+                 "- item\n\n  ```mermaid\n  x\n  ```\n", "- ```mermaid\n  x\n  ```\n", "> ```mermaid\n> x\n> ```\n",
+                 "```Mermaid\nx\n```\n"]  # any case: a false yes costs only bytes
+        for text in drawn:
+            self.assertTrue(module.scan_markdown(text)["mermaid"], text)
+        code = ["    ```mermaid\nx\n```\n", "\t```mermaid\nx\n```\n", "```mermaidx\nx\n```\n", "```\nmermaid\n```\n",
+                "``` js mermaid\nx\n```\n", "```mer`maid\nx\n```\n", "Use `mermaid` here.\n",
+                "```md\n```mermaid\n```\n", "---\nx: |\n  ```mermaid\n---\n# T\n"]
+        for text in code:
+            self.assertFalse(module.scan_markdown(text)["mermaid"], text)
 
     def test_excerpt_is_plain_text_centered_on_the_link(self):
         self.assertEqual(module.excerpt("| [Form](f.pdf) | **PDF** | The top |", 2), "Form | PDF | The top")
@@ -876,6 +896,33 @@ class DemoEmbedTests(unittest.TestCase):
         for name in ("DATA", "FILES", "GENERATED"):
             self.assertIn(f"__{name}__", demo.EMBED_JS)  # the placeholders the build fills are the ones the template holds
         self.assertEqual(sorted(set(re.findall(r"__([A-Z]+)__", demo.EMBED_JS))), ["DATA", "FILES", "GENERATED"])
+
+    def test_the_demo_carries_the_mermaid_license_inside_its_script(self):
+        demo_spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")
+        demo = importlib.util.module_from_spec(demo_spec)
+        demo_spec.loader.exec_module(demo)
+        vendor = SCRIPT.parent.parent / "viewer/vendor"
+        notice = (vendor / "LICENSE-mermaid").read_text(encoding="utf-8")
+        self.assertNotIn("*/", notice)  # it sits in a /*! ... */ comment
+        library = next(vendor.glob("mermaid-*.js"))
+        tag = demo.vendor_script(library)
+        # Inert text with the license first: the viewer runs it only inside its sandboxed diagram frame.
+        self.assertTrue(tag.startswith('<script type="text/plain" id="rp-mermaid-lib">\n/*!\n' + notice + "*/\n"))
+        self.assertIn("Copyright (c) 2014 - 2022 Knut Sveidqvist", tag)
+        self.assertEqual(tag.lower().count("</script"), 1)  # only the closing tag: nothing inside can end it early
+        # The library holds "<!--". After one, a "<script" inside would make the parser skip the real closing tag.
+        self.assertEqual(tag.lower().count("<script"), 1)
+        self.assertNotIn("Knut Sveidqvist", demo.vendor_script(next(vendor.glob("marked-*.js"))))  # only Mermaid gains it
+        self.assertNotIn("<!--", tag)  # escaped, so nothing after it can change how the closing tag is read
+
+    def test_script_text_escapes_script_tags_and_comment_openers_in_any_case(self):
+        demo_spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")
+        demo = importlib.util.module_from_spec(demo_spec)
+        demo_spec.loader.exec_module(demo)
+        got = demo.script_text('a="</Script>"; b="<SCRIPT src=x>"; c=/<!--/; d="</sCrIpT"')
+        self.assertEqual(got, 'a="<\\/Script>"; b="\\x3CSCRIPT src=x>"; c=/\\x3C!--/; d="<\\/sCrIpT"')
+        for bad in ("</script", "<script", "<!--"):
+            self.assertNotIn(bad, got.lower())
 
 
 class SearchTests(BuildTests):
@@ -1156,6 +1203,147 @@ class SearchTests(BuildTests):
         self.assertNotIn("Search index", module.summary(data))
         many = {**search, "skipped": [(f"f{i}.md", "site limit") for i in range(25)]}
         self.assertIn("... and 5 more", module.summary(data, search=many))
+
+
+class MermaidCopyTests(BuildTests):
+    """The 2.85 MB Mermaid library and its license go only into a site with a published diagram."""
+
+    LIBRARY = "_viewer/vendor/mermaid-1.0.0.tiny.js"
+    LICENSE = "_viewer/vendor/LICENSE-mermaid"
+    DIAGRAM = "```mermaid\ngraph TD\n  A --> B\n```\n"
+
+    def setUp(self):
+        super().setUp()
+        (self.repo / ".github/site/vendor/mermaid-1.0.0.tiny.js").write_text("// mermaid")
+        (self.repo / ".github/site/vendor/LICENSE-mermaid").write_text("MIT")
+
+    def build_with_stats(self):
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        data = module.build(self.repo, out, stats=stats)
+        return data, out, stats
+
+    def assert_copied(self, files=1):
+        data, out, stats = self.build_with_stats()
+        self.assertEqual(stats["mermaid"], {"files": files, "library": True, "copied": True})
+        self.assertTrue((out / self.LIBRARY).exists())
+        self.assertTrue((out / self.LICENSE).exists())  # the license travels with the library
+        self.assertTrue((out / "_viewer/vendor/lib.js").exists())
+        noun = "file holds" if files == 1 else "files hold"
+        self.assertIn(f"Mermaid library copied: {files} published Markdown {noun} diagrams.",
+                      module.summary(data, mermaid=stats["mermaid"]))
+        return out
+
+    def assert_not_copied(self):
+        data, out, stats = self.build_with_stats()
+        self.assertEqual(stats["mermaid"], {"files": 0, "library": True, "copied": False})
+        self.assertFalse((out / self.LIBRARY).exists())
+        self.assertFalse((out / self.LICENSE).exists())
+        self.assertTrue((out / "_viewer/vendor/lib.js").exists())  # the other libraries are still copied
+        self.assertIn("Mermaid library not copied: no diagrams.", module.summary(data, mermaid=stats["mermaid"]))
+        return out
+
+    def test_a_backtick_fence_copies_the_library(self):
+        self.write("a.md", "# A\n\n" + self.DIAGRAM)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_a_tilde_fence_copies_the_library(self):
+        self.write("a.md", "~~~ mermaid\ngraph TD\n~~~\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_a_fence_indented_up_to_three_spaces_counts(self):
+        for n in (1, 2, 3):
+            with self.subTest(indent=n):
+                self.write("a.md", " " * n + self.DIAGRAM)
+                commit(self.repo, f"Indent {n}", "Ann", f"2026-01-0{n}T10:00:00Z")
+                self.assert_copied()
+
+    def test_a_fence_in_a_list_item_or_block_quote_counts(self):
+        self.write("a.md", "- Step one\n\n  ```mermaid\n  graph TD\n  ```\n")
+        self.write("b.markdown", "> ~~~mermaid\n> graph TD\n> ~~~\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied(files=2)
+
+    def test_no_fence_leaves_the_library_out(self):
+        self.write("a.md", "# A\n\nThe word mermaid, and `mermaid` in code.\n\n```js\nx\n```\n\n```mermaidx\nx\n```\n")
+        self.write("chart.mmd", "graph TD\n  A --> B\n")  # only Markdown files are drawn
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_not_copied()
+
+    def test_a_fence_indented_four_spaces_still_copies(self):
+        # It is code to marked, but the copy test is loose on purpose: a false yes costs only bytes.
+        self.write("a.md", "Intro.\n\n    " + self.DIAGRAM.replace("\n", "\n    "))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_a_fence_after_a_list_marker_fence_still_counts(self):
+        # A fence that opens on a list marker line confuses the scan's fence state, so the copy does not use it.
+        self.write("a.md", "- ```js\n  x\n  ```\n\nText.\n\n" + self.DIAGRAM)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_the_loose_fence_test_finds_every_drawn_form(self):
+        drawn = ["```mermaid", "~~~mermaid", "~~~~ mermaid", "````mermaid", "```mermaid title", " ```mermaid",
+                 "   ```mermaid", "    ```mermaid", "\t```mermaid", "- ```mermaid", "* ~~~mermaid", "+ ```mermaid",
+                 "1. ```mermaid", "1) ```mermaid", "> ```mermaid", "> - ```Mermaid", "```MERMAID"]
+        for line in drawn:
+            self.assertTrue(module.MERMAID_FENCE_LOOSE.search("Intro\n" + line + "\nx\n```\n"), line)
+        for line in ["```mermaidx", "``` js mermaid", "Use `mermaid` here.", "mermaid", "```", "text ```mermaid"]:
+            self.assertFalse(module.MERMAID_FENCE_LOOSE.search(line + "\n"), line)
+        # The viewer also draws a fence on a first line that starts with a byte-order mark, and raw HTML code blocks.
+        self.assertTrue(module.MERMAID_FENCE_LOOSE.search("﻿```mermaid\nflowchart TD\n```\n"))
+        for html in ['<pre><code class="language-mermaid">graph TD; A-->B</code></pre>', "<pre><code class='x language-mermaid'>", '<PRE><CODE CLASS="language-mermaid">']:
+            self.assertTrue(module.MERMAID_FENCE_LOOSE.search("Intro\n\n" + html + "\n"), html)
+        self.assertFalse(module.MERMAID_FENCE_LOOSE.search('<pre><code class="language-js">mermaid</code></pre>\n'))
+
+    def test_a_fence_after_a_byte_order_mark_copies_the_library(self):
+        (self.repo / "a.md").write_bytes(("﻿" + self.DIAGRAM).encode("utf-8"))  # written as bytes, the platform's codec may lack the mark
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_a_raw_html_mermaid_code_block_copies_the_library(self):
+        self.write("a.md", '# A\n\n<pre><code class="language-mermaid">graph TD; A-->B</code></pre>\n')
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_a_fence_in_an_excluded_hidden_or_unpublished_file_does_not_count(self):
+        self.write("a.md", "# A\n")
+        self.write("skip/excluded.md", self.DIAGRAM)  # excluded by the config
+        self.write(".notes/hidden.md", self.DIAGRAM)  # a hidden folder
+        self.write(".github/docs.md", self.DIAGRAM)  # excluded by default
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.write("draft.md", self.DIAGRAM)  # in the working tree, never committed
+        self.assert_not_copied()
+
+    def test_a_viewer_without_mermaid_says_nothing(self):
+        for name in ("mermaid-1.0.0.tiny.js", "LICENSE-mermaid"):
+            (self.repo / ".github/site/vendor" / name).unlink()
+        self.write("a.md", self.DIAGRAM)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out, stats = self.build_with_stats()
+        self.assertEqual(stats["mermaid"], {"files": 1, "library": False, "copied": False})
+        self.assertTrue((out / "_viewer/vendor/lib.js").exists())
+        self.assertNotIn("Mermaid", module.summary(data, mermaid=stats["mermaid"]))
+
+    def test_the_run_prints_and_summarizes_the_choice(self):
+        self.write("a.md", self.DIAGRAM)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        argv = ["--repo", str(self.repo), "--out", str(Path(self.tmp.name) / "site")]
+        step = Path(self.tmp.name) / "summary.md"
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(step)}), contextlib.redirect_stderr(err):
+            module.main(argv)
+        self.assertIn("Mermaid library copied: 1 published Markdown file holds diagrams.", err.getvalue())
+        self.assertIn("Mermaid library copied: 1 published Markdown file holds diagrams.", step.read_text(encoding="utf-8"))
+        self.write("a.md", "# No diagram\n")
+        commit(self.repo, "Edit", "Ann", "2026-01-02T10:00:00Z")
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {}, clear=False), contextlib.redirect_stderr(err):
+            os.environ.pop("GITHUB_STEP_SUMMARY", None)
+            module.main(argv)
+        self.assertIn("Mermaid library not copied: no diagrams.", err.getvalue())
 
 
 if __name__ == "__main__":

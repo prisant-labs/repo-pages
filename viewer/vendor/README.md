@@ -6,20 +6,23 @@ Third-party scripts the site viewer loads from the site itself instead of a CDN.
 |------|---------|------------------|---------|---------|
 | `marked-18.2.1.umd.js` | `marked@18.2.1` | `lib/marked.umd.js` | `bb95d4c15f1289f78486eaacebf3bb18688475ed58a040ef762ed49337090542` | MIT |
 | `purify-3.5.0.min.js` | `dompurify@3.5.0` | `dist/purify.min.js` | `f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67` | Apache-2.0 or MPL-2.0 |
+| `mermaid-12.3.0.tiny.js` | `@mermaid-js/tiny@12.3.0` | `dist/mermaid.tiny.js` | `c41f5236091b83f524c4940f97a16b2b14a76f21ff84aea4fd6b66421d8a2a9a` | MIT, with bundled libraries under other licenses |
 
-The viewer (`../index.html`) loads both on the first Markdown render and passes every `marked.parse` result through `DOMPurify.sanitize` before it reaches the page. If either file fails to load, Markdown shows as plain text.
+The viewer (`../index.html`) loads `marked` and DOMPurify on the first Markdown render and passes every `marked.parse` result through `DOMPurify.sanitize` before it reaches the page. If either file fails to load, Markdown shows as plain text.
 
-`LICENSE-marked`, `LICENSE-dompurify-apache` and `LICENSE-dompurify-mpl` are the packages' `LICENSE` and `LICENSE-MPL` files, copied byte for byte.
+`mermaid-12.3.0.tiny.js` is one script of 2,852,578 bytes that sets the global `mermaid`. It came from the tarball `mermaid-js-tiny-12.3.0.tgz`, whose SHA-256 is `e2d771a4cb702510fa0a0fb3e9e40f5ec172ff9819268b1fa5c6bd472397a6d2`. Because the file is large, the generator copies it, with `LICENSE-mermaid`, only into a site where a published Markdown file holds a Mermaid fence. The run summary says which way each build went. The viewer reads the file's text on the first page that has a diagram and runs it only inside a sandboxed frame. The demo carries the text in an inert `<script type="text/plain">`. The file carries its own copy of DOMPurify 3.4.17 and other libraries, and `../../THIRD-PARTY-NOTICES.md` lists them.
+
+`LICENSE-marked`, `LICENSE-dompurify-apache`, `LICENSE-dompurify-mpl` and `LICENSE-mermaid` are the packages' `LICENSE` and `LICENSE-MPL` files, copied byte for byte.
 
 ## Knowing when to update
 
-`tests/vendor-watch/package.json` lists the vendored versions. Nothing installs it. It exists so Dependabot reports new versions and security advisories for these files. A generator test checks that it matches the files here, so a Dependabot pull request fails CI until someone follows the steps below.
+`tests/vendor-watch/package.json` lists the vendored versions. Nothing installs it. It exists so Dependabot reports new versions and security advisories for these files. A generator test checks that it matches the files here, and that every script here is on it, so a Dependabot pull request fails CI until someone follows the steps below.
 
 ## Updating a library
 
-1. In a temporary folder, run `npm pack marked@<version>` (or `dompurify@<version>`) and unpack the tarball.
+1. In a temporary folder, run `npm pack marked@<version>` (or `dompurify@<version>` or `@mermaid-js/tiny@<version>`) and unpack the tarball.
 2. Copy the file named above into this folder with the new version in its name, and delete the old one.
-3. Run `shasum -a 256 <file>` and update the file name and hash here and the `MARKED_SRC` or `PURIFY_SRC` constant in `../index.html`.
+3. Run `shasum -a 256 <file>` and update the file name and hash here and the `MARKED_SRC`, `PURIFY_SRC` or `MERMAID_SRC` constant in `../index.html`. For Mermaid, also record the tarball's own hash.
 4. Copy the package's license files over the matching `LICENSE-*` files here.
-5. Update the version in `tests/vendor-watch/package.json` and `THIRD-PARTY-NOTICES.md`.
+5. Update the version in `tests/vendor-watch/package.json` and `THIRD-PARTY-NOTICES.md`. For Mermaid, read the "Bundled license information" comment at the end of the file again, and update the bundled list in `THIRD-PARTY-NOTICES.md` to match.
 6. Build the site locally and open a few Markdown files. `node tests/run_render_check.mjs <site>` checks one of them automatically, and CI runs it on every pull request.

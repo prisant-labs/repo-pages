@@ -24,6 +24,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 ### Reading
 
 - Markdown rendered with vendored `marked`, with every result passed through vendored DOMPurify.
+- Mermaid diagrams in Markdown, drawn with the vendored `@mermaid-js/tiny` build, which loads on the first page that has a diagram. A diagram follows the document theme and redraws when the theme changes, and its source sits behind a Source toggle. Links inside a diagram are taken out. Mindmap, architecture and zenuml diagrams show their source as not supported, as does an image shape, because the diagram frame cannot load its image. A diagram is shown as an image with alt text, so its text cannot be selected or found with the browser's search, and Mermaid tooltips and click actions do nothing. A diagram wider than the column keeps its size and scrolls sideways, opening on its middle, and its box is then a named Tab stop. A Gantt chart fills the column, and is never narrower than 700 pixels, so on a phone it scrolls. A diagram over 50,000 characters, one with a style line over 500 characters or 5,000 characters of style lines, one with more than 1,000 statements or blocks nested more than 100 deep, one that would be drawn over 20,000 pixels across or down, or one that takes over 8 seconds to lay out shows its source, and after one such timeout the page's remaining diagrams show their source too, and a diagram that fails to parse shows its source and the parser's message.
 - Front matter `description` and `tags`, shown under the title and fed to search.
 - Find and the search page also match the headings of Markdown files. A heading result shows the file and the heading, with the matched words marked, and opens the file at that heading, which gets a tint and the words marked. Names and paths rank first, and each file shows its three best headings. The heading index loads the first time a reader opens Find or the search page, not when the site opens. If it cannot load, a note says "Searching names only" and name search works as before. A site built with `"search": false` in its config has no index, so it always searches names only. A heading that appears twice in a file lands on the right one.
 - An "On this page" outline, and reader controls for text size, width and document theme.
@@ -97,7 +98,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 - Row hover actions, more quick-link chips and a home page fragment.
 - Notes modes `overlay` and `page`, and the `nav=` and `notes=` URL parameters.
 - Share with a direct-file link. Share copies the current URL today.
-- Mermaid rendering. Diagrams show as labelled source.
+- Mindmap and architecture diagrams, which the tiny Mermaid build leaves out, and a way to open a wide diagram larger.
 - Full-text search of passages, CSV rows and code. Search covers names, paths, descriptions, tags and Markdown headings, and does not yet read the text under a heading.
 - `404.html` recovery of old paths and split data files.
 - An automated hash test for the vendored libraries. The hashes are recorded in [viewer/vendor/README.md](../viewer/vendor/README.md).

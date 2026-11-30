@@ -3,9 +3,11 @@
 Build the repo-pages demo: one self-contained HTML file with sample content.
 
 Replays a commit script over a sample corpus into a temporary git repo, runs
-the real site generator on it, then folds the viewer, its two vendored
-libraries, site-data.json and every published file into a single page. Open
-the result straight from disk; nothing is fetched from the network.
+the real site generator on it, then folds the viewer, the vendored libraries
+the generator copied, site-data.json and every published file into a single
+page. The libraries are marked, DOMPurify and, because the sample has a
+diagram, Mermaid, whose license text goes in a comment before its code.
+Open the result straight from disk; nothing is fetched from the network.
 
 The demo is always built from the current viewer, so it cannot drift from it.
 Three lines in the viewer are swapped so files load from the page itself
@@ -64,6 +66,12 @@ SWAPS = [
      "const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${RP_EMBED.enc(p)}`;"),
     ("${CONFIG.repoUrl}/commits/${CONFIG.branch}/${fileUrl(f.path)}",
      "${CONFIG.repoUrl}/commits/${CONFIG.branch}/${RP_EMBED.enc(f.path)}"),
+    # The demo carries Mermaid as inert text. Take it once, at boot, before any content is drawn, and only from a
+    # text/plain script outside the content, so no element in a published file can stand in for it.
+    ("const MERMAID_INLINE = null;",
+     'const MERMAID_INLINE = (() => { const s = document.getElementById("rp-mermaid-lib"); '
+     'const ok = !!s && s.tagName === "SCRIPT" && s.type === "text/plain" && !s.closest("#mainBody"); '
+     'const text = ok ? s.textContent : null; if (s) s.remove(); return text; })();'),
 ]
 
 # Serves site-data.json and every file from inside the page. Blob URLs are
@@ -179,8 +187,30 @@ def replay(corpus: Path, history: dict, repo: Path) -> int:
     return len(commits)
 
 
+def script_text(js: str) -> str:
+    """Text that is safe inside a script element, as the HTML standard advises: no script end or start tag and no
+    comment opener, in any case. Each escape means the same inside a JavaScript string, regular expression or comment."""
+    js = re.sub(r"</(script)", r"<\\/\1", js, flags=re.I)
+    js = re.sub(r"<(script)", r"\\x3C\1", js, flags=re.I)
+    return re.sub(r"<(?=!--)", r"\\x3C", js)
+
+
 def script_tag(js: str) -> str:
-    return "<script>\n" + js.replace("</script", "<\\/script").replace("</SCRIPT", "<\\/SCRIPT") + "\n</script>\n"
+    return "<script>\n" + script_text(js) + "\n</script>\n"
+
+
+def vendor_script(path: Path) -> str:
+    """A vendored library as a script tag. Mermaid's file carries no copyright notice of its own,
+    and the demo has no LICENSE-mermaid beside it, so its license text goes in a comment first.
+    Mermaid goes in as inert text: the viewer runs it only inside its sandboxed diagram frame."""
+    js = path.read_text(encoding="utf-8")
+    if not path.name.startswith("mermaid-"):
+        return script_tag(js)
+    notice = (path.parent / "LICENSE-mermaid").read_text(encoding="utf-8")
+    if "*/" in notice:
+        raise SystemExit("LICENSE-mermaid holds */, which would end the comment that carries it")
+    tag = script_tag("/*!\n" + notice + "*/\n" + js)
+    return '<script type="text/plain" id="rp-mermaid-lib">' + tag[len("<script>"):]
 
 
 def js_literal(value) -> str:
@@ -222,7 +252,7 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
             files[p] = [mime, "b", base64.b64encode(raw).decode("ascii")]
 
     vendor = sorted((site / "_viewer" / "vendor").glob("*.js"))
-    inject = "".join(script_tag(v.read_text(encoding="utf-8")) for v in vendor)
+    inject = "".join(vendor_script(v) for v in vendor)
     # An output is one path or a list of paths, such as the search shards.
     listed = [p for v in data.get("outputs", {}).values() for p in ([v] if isinstance(v, str) else v)]
     generated = {p: json.loads((site / p).read_text(encoding="utf-8")) for p in listed}
