@@ -604,6 +604,13 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads(text), [])
         self.assertEqual(self.heads("Intro\n\n---\ntext\n---\nafter\n"), [(2, "text", 4)])
 
+    def test_an_underline_below_html_or_a_link_definition_makes_no_heading(self):
+        # marked 18.2.1 renders none of these as a heading, so counting one would shift every ordinal below it.
+        for text in ("<div>\n---\n", "<!-- c -->\n---\n", "<div>\nfoo\n---\n", "Intro\n\n<div>\n---\n", "[ref]: http://x.com\n---\n"):
+            self.assertEqual(self.heads(text), [], text)
+        self.assertEqual(self.heads("<b>Bold</b> title\n---\n"), [(2, "Bold title", 1)])
+        self.assertEqual(self.heads("<h2>Raw</h2>\n\n# Real\n"), [(1, "Real", 3)])  # a raw heading is not counted
+
     def test_setext_matches_marked(self):
         # Reference results from marked 18.2.1, which the browser checks compare against.
         self.assertEqual(self.heads("Foo\n---\nBar\n===\n"), [(2, "Foo", 1), (1, "Bar", 3)])

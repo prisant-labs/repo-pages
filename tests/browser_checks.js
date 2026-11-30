@@ -234,6 +234,29 @@ window.rpChecks = async function rpChecks() {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     check("Esc closes and returns focus", !q("#settingsBackdrop").classList.contains("open") && document.activeElement.id === "settingsBtn");
 
+    // Search index. Each row's ordinal, level and text must be the heading marked renders at that position.
+    if (!OUTPUTS.search || !OUTPUTS.search.length) skip("search index: this site has no search shards");
+    else {
+      await loadMarkdownLibs();
+      const squash = s => s.replace(/\s+/g, " ").trim();
+      const shards = await Promise.all(OUTPUTS.search.map(p => fetch(p).then(r => r.json())));
+      const wrong = [];
+      let rows = 0;
+      for (const [path, list] of shards.flatMap(s => s.docs)) {
+        const f = BY_PATH[path];
+        if (!f) { wrong.push(`${path} is not published`); continue; }
+        const div = document.createElement("div");
+        div.innerHTML = DOMPurify.sanitize(marked.parse(stripFrontMatter(await fetchText(f)), { gfm: true }));
+        const seen = [...div.querySelectorAll("h1, h2, h3, h4, h5, h6")];
+        for (const [, , ordinal, text, level] of list) {
+          rows++;
+          const h = seen[ordinal];
+          if (!h || Number(h.tagName[1]) !== level || squash(h.textContent) !== text) wrong.push(`${path} #${ordinal} "${text}" vs ${h ? h.tagName + ' "' + squash(h.textContent) + '"' : "nothing"}`);
+        }
+      }
+      check("search headings match rendered headings", rows > 0 && !wrong.length, wrong.slice(0, 3).join("; ") || `${rows} headings`);
+    }
+
     // Referenced by. The generator's links must match the links marked renders, file for file.
     const refs = typeof loadRefs === "function" ? await loadRefs() : null;
     if (!refs || !refs.size) skip("referenced by: this site has no refs.json");
@@ -259,26 +282,6 @@ window.rpChecks = async function rpChecks() {
       // Each entry opens its section: the stored heading must slug to a heading id in the rendered file.
       const lost = [...refs.values()].flatMap(e => e.rows.flatMap(r => r.mentions.filter(m => m.h && !headingIds[r.src].has("h-" + slugify(m.h))).map(m => `${r.src} "${m.h}"`)));
       check("referenced by headings land on a section", !lost.length, lost.slice(0, 3).join("; "));
-
-      // Search index. Each row's ordinal, level and text must be the heading marked renders at that position.
-      const shards = await Promise.all((OUTPUTS.search || []).map(p => fetch(p).then(r => r.json())));
-      const squash = s => s.replace(/\s+/g, " ").trim();
-      const wrong = [];
-      let rows = 0;
-      for (const [path, list] of shards.flatMap(s => s.docs)) {
-        const f = BY_PATH[path];
-        if (!f) { wrong.push(`${path} is not published`); continue; }
-        const div = document.createElement("div");
-        div.innerHTML = DOMPurify.sanitize(marked.parse(stripFrontMatter(await fetchText(f)), { gfm: true }));
-        const seen = [...div.querySelectorAll("h1, h2, h3, h4, h5, h6")];
-        for (const [, , ordinal, text, level] of list) {
-          rows++;
-          const h = seen[ordinal];
-          if (!h || Number(h.tagName[1]) !== level || squash(h.textContent) !== text) wrong.push(`${path} #${ordinal} "${text}" vs ${h ? h.tagName + ' "' + squash(h.textContent) + '"' : "nothing"}`);
-        }
-      }
-      if (!OUTPUTS.search || !OUTPUTS.search.length) skip("search index: this site has no search shards");
-      else check("search headings match rendered headings", rows > 0 && !wrong.length, wrong.slice(0, 3).join("; ") || `${rows} headings`);
 
       const untouched = parseRefs({ refs: { [FILES[0].path]: [["javascript:alert(1)", [{ h: "", x: "", a: "", k: "l" }]], [FILES[1].path, "bad"]] }, more: [] });
       check("forged refs are dropped", untouched.size === 0 && parseRefs(null).size === 0 && parseRefs({ refs: [] }).size === 0);

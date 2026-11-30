@@ -259,6 +259,13 @@ ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s+")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 THEMATIC = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
+# A paragraph that starts like one of these is not one, so an underline below it makes no heading.
+# marked reads an HTML block (a comment, a block-level tag, or a lone tag) and a link definition as such.
+HTML_BLOCK = re.compile(
+    r"^ {0,3}(?:<!--|<[?!]|</?(?:address|article|aside|blockquote|body|caption|center|dd|details|dialog|dir|div|dl|dt"
+    r"|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu"
+    r"|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr"
+    r"|track|ul)(?:\s|/?>|$)|</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?/?>\s*$)|^ {0,3}\[[^\]]+\]:\s", re.I)
 TABLE_ROW = re.compile(r"^\s{0,3}\|")
 TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{1,}:?\s*(?:\|\s*:?-{1,}:?\s*)*\|?\s*$")
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
@@ -470,7 +477,8 @@ def scan_markdown(text: str) -> dict:
             flush()
             continue
         u = SETEXT.match(line)
-        if u and block and not LIST_ITEM.match(block[0]) and not block[0].lstrip().startswith(">"):
+        if (u and block and not LIST_ITEM.match(block[0]) and not block[0].lstrip().startswith(">")
+                and not HTML_BLOCK.match(block[0])):
             # An underline turns the paragraph above it into a heading, as marked reads it.
             headings.append({"level": 1 if u.group(1)[0] == "=" else 2,
                              "text": plain_text(" ".join(block)[:SCAN_BLOCK_CHARS]), "line": block_line})
