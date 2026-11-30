@@ -338,6 +338,62 @@ window.rpChecks = async function rpChecks() {
       location.hash = savedHash || "#/"; await wait(250);
     }
 
+    // The file tree is a WAI-ARIA tree, and the mouse works on it as before (docs/settings-spec.md, Keyboard and screen readers)
+    {
+      const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
+      const pathOf = r => r.dataset.file !== undefined ? r.dataset.file : r.dataset.folder;
+      const rowsNow = () => qa("#navView .tree-folder, #navView .tree-file");
+      const rowFor = p => rowsNow().find(r => pathOf(r) === p);
+      const roving = () => rowsNow().filter(r => r.tabIndex === 0).map(pathOf);
+      const stored = () => JSON.parse(localStorage.getItem(KEYS.open) || "[]");
+      state.view = "folders"; syncNavTabs(); state.filter = ""; state.group = "all";
+      const doc = FILES.find(f => f.ext === "md" && f.dir.includes("/"));
+      if (doc) location.hash = "#/p/" + doc.path;
+      if (doc && await until(() => state.route && state.route.path === doc.path && document.title.startsWith(doc.name))) {
+        const top = doc.dir.split("/")[0], closedTop = [...DIRS].find(d => !d.includes("/") && d !== top);
+        DIRS.forEach(d => state.open.add(d)); if (closedTop) state.open.delete(closedTop); renderSidebar();
+        const view = q("#navView"), rows = rowsNow(), groups = qa("#navView .tree-children");
+        const treeOk = view.getAttribute("role") === "tree" && !!view.getAttribute("aria-label") && rows.length > 0 && rows.every(r => r.getAttribute("role") === "treeitem")
+          && groups.length > 0 && groups.every(g => g.getAttribute("role") === "group" && g.previousElementSibling && g.previousElementSibling.matches(".tree-folder"));
+        state.view = "added"; renderSidebar(); const listIsTree = q("#navView").getAttribute("role") === "tree";
+        state.view = "folders"; renderSidebar();
+        check("the Folders tab is a named tree of treeitems and groups", treeOk && !listIsTree);
+
+        const levelBad = rowsNow().filter(r => +r.getAttribute("aria-level") !== pathOf(r).split("/").length).map(pathOf), setBad = [];
+        [q("#navView"), ...qa("#navView .tree-children")].forEach(box => {
+          const kids = [...box.children].filter(c => c.matches(".tree-folder, .tree-file"));
+          kids.forEach((r, i) => { if (+r.getAttribute("aria-setsize") !== kids.length || +r.getAttribute("aria-posinset") !== i + 1) setBad.push(pathOf(r)); });
+        });
+        check("tree rows give their level and place among siblings", !levelBad.length && !setBad.length, [...levelBad, ...setBad].slice(0, 3).join());
+
+        const folders = qa("#navView .tree-folder"), currentOn = () => qa('#navView [aria-current="page"]').map(pathOf);
+        const expandedOk = folders.some(r => !r.classList.contains("open")) && folders.every(r => r.getAttribute("aria-expanded") === String(r.classList.contains("open"))) && !qa("#navView .tree-file[aria-expanded]").length;
+        const onFile = currentOn();
+        check("tree rows mark the open state and the open file", expandedOk && onFile.length === 1 && onFile[0] === doc.path, onFile.join());
+
+        const unnamed = rowsNow().filter(r => r.getAttribute("aria-label") !== r.querySelector(".tree-name").textContent
+          || [...r.querySelectorAll(".tbadge, .count-badge, .pair-dot, svg")].some(b => b.getAttribute("aria-hidden") !== "true")).map(pathOf);
+        check("a tree row is named by its name alone", !unnamed.length, unnamed.slice(0, 3).join());
+        const undescribed = folders.filter(r => {
+          const d = document.getElementById(r.getAttribute("aria-describedby") || "-"), n = FILES.filter(f => f.path.startsWith(pathOf(r) + "/")).length;
+          return !d || d !== r.querySelector(".count-badge") || d.textContent !== `${n} ${n === 1 ? "file" : "files"}`;
+        }).map(pathOf);
+        check("a folder's file count is its description", !undescribed.length, undescribed.slice(0, 3).join());
+
+        // Mouse: the chevron toggles and the name opens the folder page, as before; a clicked row becomes the roving row.
+        const chev = rowFor(top).querySelector(".chev"), routeWas = JSON.stringify(state.route);
+        chev.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        const closed = !state.open.has(top) && !stored().includes(top) && rowFor(top).getAttribute("aria-expanded") === "false" && JSON.stringify(state.route) === routeWas;
+        const rovingAfterChev = roving();
+        rowFor(top).querySelector(".chev").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        check("a chevron click toggles the folder and makes it the roving row", closed && state.open.has(top) && stored().includes(top) && rovingAfterChev.length === 1 && rovingAfterChev[0] === top, `${rovingAfterChev.length} stops`);
+        rowFor(doc.dir).querySelector(".tree-name").click();
+        const onFolder = await until(() => state.route && state.route.kind === "f" && state.route.path === doc.dir) && currentOn();
+        check("a name click opens the folder page and marks its row", onFolder && onFolder.length === 1 && onFolder[0] === doc.dir && roving().join() === doc.dir, `${onFolder && onFolder.join()} / ${roving().length} stops`);
+      } else skip("tree semantics: no nested Markdown file");
+      location.hash = savedHash || "#/"; await wait(250);
+    }
+
     // Keyboard and screen readers: landmarks, headings, names and states (docs/settings-spec.md, Keyboard and screen readers)
     {
       const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };

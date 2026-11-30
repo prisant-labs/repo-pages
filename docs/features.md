@@ -17,7 +17,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - Tabs for Folders, New, Updated, Authors and History. Updated groups files by commit.
 - A type filter, a name filter, and Expand and Collapse links.
 - Breadcrumb menus that list each folder's folders and files.
-- Previous and next arrows, a counter such as "3 / 6", and a jump list. The Left and Right arrow keys step through files, and `?` opens the list.
+- Previous and next arrows, a counter such as "3 / 6", and a jump list. The Left and Right arrow keys step through files, except while a tree row has focus, and `?` opens the list.
 - Folder pages, a home page with recent lists, a command palette (`/` or Cmd+K) and a search page.
 - Thin scrollbars in theme colors.
 
@@ -34,6 +34,8 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 ### Keyboard and screen readers
 
 - "Skip to content" and "Skip to the file tree" are the first two Tab stops.
+- The file tree is a WAI-ARIA tree with one Tab stop. Up and Down move between rows, Right opens a folder or moves into it, Left closes a folder or moves to its parent, and Home and End reach the first and last rows. Enter opens a file or a folder page and moves focus to the content. Space opens a file and keeps focus on its row, and opens or closes a folder.
+- Each tree row is named by its file or folder name, a folder's file count is its description, and the open file or folder is marked as the current page. Focus stays on the same row when the tree is rebuilt.
 - A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus.
 - The info and Referenced by popovers are dialogs. Focus moves in when one opens, and Esc or a Tab past either end closes it and returns focus to its button.
 - Next and Previous keep focus as the page changes. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
@@ -76,7 +78,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 - `404.html` recovery of old paths and split data files.
 - An automated hash test for the vendored libraries. The hashes are recorded in [viewer/vendor/README.md](../viewer/vendor/README.md).
 - Browser checks beyond settings behavior, such as one per file type.
-- Arrow keys and tree roles in the file tree, a tab list for the sidebar tabs, real links for list rows, and a switch that turns off single-key shortcuts. Today every tree row is a Tab stop, and Left and Right step files from most places on the page.
+- A tab list for the sidebar tabs, real links for list rows, and a switch that turns off single-key shortcuts. Today every row in the New, Updated, Authors and History lists is a Tab stop, and Left and Right step files from most places on the page outside the tree.
 
 [settings-spec.md](settings-spec.md#known-gaps) records any known gaps in what is built. [ideas.md](ideas.md) lists other features worth considering.
 

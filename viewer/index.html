@@ -752,11 +752,11 @@ function ago(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: d > 300 ? "numeric" : undefined });
 }
 const fmtDate = iso => iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "-";
-const tbadge = f => `<span class="tbadge g-${f.group}">${esc(f.label)}</span>`;
+const tbadge = (f, hidden) => `<span class="tbadge g-${f.group}"${hidden ? ' aria-hidden="true"' : ""}>${esc(f.label)}</span>`;
 const fileUrl = p => p.split("/").map(encodeURIComponent).join("/"); // the file itself, deployed beside the viewer
 const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;
 const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
-const CHEV = `<svg class="chev" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
+const CHEV = `<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
 // Tree folder icons (Settings > Folder icons). Outline is stroked; filled opens to a faded back and a solid front flap.
 const FOLDER_CLOSED_PATH = `<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>`;
 const FOLDER_OPEN_PATH = {
@@ -1017,18 +1017,26 @@ function newestIn(node) {
   if (node.newest === undefined) node.newest = Math.max(0, ...node.files.map(fileTime), ...Object.values(node.dirs).map(newestIn));
   return node.newest;
 }
-function renderTreeNode(node, forceOpen) {
+// The tree is a WAI-ARIA tree with a flat layout: each children box is a group beside its folder row, and
+// aria-level, aria-setsize and aria-posinset give the structure, so the guide-line geometry is untouched.
+// A row is named by its name alone. Badges are hidden, and a folder's file count is its description.
+// Every row starts at tabindex -1; syncTreeRoving gives exactly one row tabindex 0.
+let treeDescId = 0;
+function renderTreeNode(node, forceOpen, level = 1) {
   let h = "";
-  Object.keys(node.dirs).sort(folderCmp(name => newestIn(node.dirs[name]))).forEach(name => {
-    const d = node.dirs[name], open = forceOpen || state.open.has(d.path);
+  const dirs = Object.keys(node.dirs).sort(folderCmp(name => newestIn(node.dirs[name]))), files = node.files.slice().sort(fileCmp);
+  const size = dirs.length + files.length; let pos = 0;
+  const item = (name, current) => `role="treeitem" aria-level="${level}" aria-setsize="${size}" aria-posinset="${++pos}" aria-label="${esc(name)}"${current ? ' aria-current="page"' : ""}`;
+  dirs.forEach(name => {
+    const d = node.dirs[name], open = forceOpen || state.open.has(d.path), n = countFiles(d), id = "tdesc" + ++treeDescId;
     const active = state.route && state.route.kind === "f" && state.route.path === d.path;
-    h += `<div class="tree-folder ${open ? "open" : ""} ${active ? "active" : ""}" data-folder="${esc(d.path)}" tabindex="0" role="button" aria-expanded="${open}">${CHEV}${PREFS.folderIcons ? folderIcons() : ""}<span class="tree-name">${esc(name)}</span><span class="count-badge">${countFiles(d)}</span></div>`;
-    h += `<div class="tree-children ${open ? "" : "closed"}">${open ? renderTreeNode(d, forceOpen) : ""}</div>`;
+    h += `<div class="tree-folder ${open ? "open" : ""} ${active ? "active" : ""}" data-folder="${esc(d.path)}" tabindex="-1" ${item(name, active)} aria-expanded="${open}" aria-describedby="${id}">${CHEV}${PREFS.folderIcons ? folderIcons() : ""}<span class="tree-name">${esc(name)}</span><span class="count-badge" id="${id}" aria-hidden="true">${n}<span class="sr-only"> ${n === 1 ? "file" : "files"}</span></span></div>`;
+    h += `<div class="tree-children ${open ? "" : "closed"}" role="group">${open ? renderTreeNode(d, forceOpen, level + 1) : ""}</div>`;
   });
-  node.files.slice().sort(fileCmp).forEach(f => {
-    const active = state.route && state.route.kind === "p" && state.route.path === f.path;
-    const pair = f.pair ? `<span class="pair-dot" title="Has paired notes">+notes</span>` : "";
-    h += `<div class="tree-file ${active ? "active" : ""}" data-file="${esc(f.path)}" title="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<span class="tree-name">${esc(f.name)}</span>${pair}</div>`;
+  files.forEach(f => {
+    const active = state.route && state.route.kind === "p" && state.route.path === f.path, id = "tdesc" + ++treeDescId;
+    const pair = f.pair ? `<span class="pair-dot" title="Has paired notes" aria-hidden="true">+notes</span><span class="sr-only" id="${id}" aria-hidden="true">Has paired notes</span>` : "";
+    h += `<div class="tree-file ${active ? "active" : ""}" data-file="${esc(f.path)}" title="${esc(f.path)}" tabindex="-1" ${item(f.name, active)}${f.pair ? ` aria-describedby="${id}"` : ""}>${tbadge(f, true)}<span class="tree-name">${esc(f.name)}</span>${pair}</div>`;
   });
   return h;
 }
@@ -1037,11 +1045,61 @@ function revealActive() {
   const view = $("#navView"), act = view.querySelector(".active");
   if (act) { act.scrollIntoView({ block: "nearest" }); view.scrollLeft = 0; }
 }
+// Tree focus. One row, the roving row, has tabindex 0, so Tab passes the tree in one stop.
+// treeSpot is the path of the row that last had focus or was clicked. A pointer focus is not restored after a
+// rebuild, so a click leaves focus where it went before and Left and Right keep stepping files.
+let treeSpot = null, treePointerDown = false, treeFocusFromPointer = false;
+const treeRows = () => [...document.querySelectorAll('#navView [role="treeitem"]')];
+const rowPath = r => r.dataset.file !== undefined ? r.dataset.file : r.dataset.folder;
+function setRoving(row) { const old = $('#navView [role="treeitem"][tabindex="0"]'); if (old && old !== row) old.tabIndex = -1; row.tabIndex = 0; }
+// Focus a row without pulling a deep tree sideways, as revealActive does.
+function focusTreeRow(row) { const view = $("#navView"), x = view.scrollLeft; setRoving(row); row.focus({ preventScroll: true }); row.scrollIntoView({ block: "nearest" }); view.scrollLeft = x; }
+// After a rebuild: if a row had keyboard focus, the same path, or the nearest shown folder above it. Otherwise
+// the open row if shown, else the last focused or clicked row or the nearest shown folder above it, else the first row.
+function syncTreeRoving(hadFocus) {
+  const rows = treeRows(), refocus = hadFocus && !treeFocusFromPointer;
+  if (!rows.length) { if (refocus) $("#filterInput").focus(); return; }
+  const byPath = new Map(rows.map(r => [rowPath(r), r]));
+  const near = p => { for (; p; p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "") if (byPath.has(p)) return byPath.get(p); return null; };
+  const open = rows.find(r => r.hasAttribute("aria-current"));
+  const row = (refocus && near(treeSpot)) || open || near(treeSpot) || rows[0];
+  row.tabIndex = 0;
+  if (refocus) focusTreeRow(row);
+}
+// Opening or closing a folder, the same way for a click and a key.
+function toggleFolder(path) { state.open.has(path) ? state.open.delete(path) : state.open.add(path); saveOpen(); renderSidebar(); }
+$("#navView").addEventListener("mousedown", () => { treePointerDown = true; }, true);
+document.addEventListener("keydown", () => { treePointerDown = false; }, true);
+$("#navView").addEventListener("focusin", e => {
+  treeFocusFromPointer = treePointerDown; treePointerDown = false;
+  const r = e.target.closest('[role="treeitem"]'); if (r) { treeSpot = rowPath(r); setRoving(r); }
+});
+// The WAI-ARIA tree keys. Left and Right never reach the file stepping below, and there is no type-ahead,
+// so /, ? and [ still work from a row. Enter on a file or folder opens it and moves focus to the content;
+// Space opens a file and keeps focus on its row, and toggles a folder.
+$("#navView").addEventListener("keydown", e => {
+  const row = e.target.closest('[role="treeitem"]');
+  if (!row || e.altKey || e.ctrlKey || e.metaKey) return;
+  treeFocusFromPointer = false;
+  const rows = treeRows(), i = rows.indexOf(row), folder = row.classList.contains("tree-folder"), open = folder && row.classList.contains("open");
+  const to = r => { if (r) focusTreeRow(r); };
+  const parent = () => { const g = row.parentElement.closest(".tree-children"); return g && g.previousElementSibling; };
+  if (e.key === "ArrowDown") to(rows[i + 1]);
+  else if (e.key === "ArrowUp") to(rows[i - 1]);
+  else if (e.key === "Home") to(rows[0]);
+  else if (e.key === "End") to(rows[rows.length - 1]);
+  else if (e.key === "ArrowRight") { if (folder && !open) toggleFolder(row.dataset.folder); else if (folder) to(row.nextElementSibling.querySelector('[role="treeitem"]')); }
+  else if (e.key === "ArrowLeft") { if (open && !state.filter) toggleFolder(row.dataset.folder); else to(parent()); } // a filter holds every folder open
+  else if (e.key === "Enter") { (folder ? row.querySelector(".tree-name") : row).click(); $("#mainBody").focus({ preventScroll: true }); }
+  else if (e.key === " ") { if (folder) toggleFolder(row.dataset.folder); else go("#/p/" + row.dataset.file); }
+  else return;
+  e.preventDefault(); e.stopPropagation();
+});
 function recentItem(f, action) {
   return `<div class="recent-item" data-file="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")}</div></div>${action ? `<span class="act ${action}">${action}</span>` : ""}</div>`;
 }
 function renderSidebar() {
-  const files = visibleFiles();
+  const files = visibleFiles(); treeDescId = 0;
   $("#fileCount").textContent = state.filter || state.group !== "all" ? `${files.length} of ${FILES.length} files` : `${FILES.length} files`;
   $("#treeActions").style.display = state.view === "folders" ? "flex" : "none";
   let h = "";
@@ -1069,7 +1127,11 @@ function renderSidebar() {
     const hist = load(KEYS.history, isStrList, []).filter(p => BY_PATH[p]);
     h = hist.length ? `<div class="group-head">Recently opened in this browser</div>` + hist.map(p => recentItem(BY_PATH[p])).join("") + `<div class="empty-note"><button class="tree-action" id="clearHistory">Clear history</button></div>` : `<div class="empty-note">Files you open appear here. The list stays in this browser.</div>`;
   }
-  $("#navView").innerHTML = h;
+  const view = $("#navView"), hadTreeFocus = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#navView [role="treeitem"]'));
+  view.innerHTML = h;
+  if (view.querySelector('[role="treeitem"]')) { view.setAttribute("role", "tree"); view.setAttribute("aria-label", "File tree"); }
+  else { view.removeAttribute("role"); view.removeAttribute("aria-label"); }
+  syncTreeRoving(hadTreeFocus);
   // Alternating rows count visible rows only (closed folders render no children), across all nesting levels.
   // Each commit or author group restarts the count, so every group opens on the same shade.
   if (PREFS.zebra) {
@@ -1769,7 +1831,8 @@ function syncPanelInert(returnTo) {
 }
 // The drawer remembers what opened it, so Esc can hand focus back.
 let panelOpener = null;
-function focusPanel() { const t = $("#navView .active[tabindex]") || $("#navView [tabindex='0']") || $("#filterInput"); if (t) t.focus(); }
+// The roving tree row, else the first row of a list, else the filter box. Skip to the file tree and the drawer use it.
+function focusPanel() { const t = $('#navView [role="treeitem"][tabindex="0"]') || $("#navView [tabindex='0']") || $("#filterInput"); if (!t) return; if (t.matches('[role="treeitem"]')) focusTreeRow(t); else t.focus(); }
 function closeDrawer(refocus) {
   const p = $("#navPanel");
   if (window.innerWidth > 860 || !p.classList.contains("mobile-open")) return false;
@@ -1830,10 +1893,11 @@ document.addEventListener("click", e => {
   if (!e.target.closest(".info-wrap") && !e.target.closest("#infoPopover")) closePopover();
   // Picking from the panel closes the mobile drawer and the floating Browse panel.
   const closePanel = el => { if (!el.closest("#navView")) return; setFloating(false); closeDrawer(false); };
+  const row = e.target.closest('#navView [role="treeitem"]'); if (row) treeSpot = rowPath(row); // a clicked row becomes the roving row
   if (file && !e.target.closest("a")) { go("#/p/" + file.dataset.file); closePanel(file); return; }
   if (folder) {
     const p = folder.dataset.folder;
-    if (folder.classList.contains("tree-folder") && !e.target.closest(".tree-name")) { state.open.has(p) ? state.open.delete(p) : state.open.add(p); saveOpen(); renderSidebar(); return; }
+    if (folder.classList.contains("tree-folder") && !e.target.closest(".tree-name")) { toggleFolder(p); return; }
     go("#/f/" + p);
     closePanel(folder);
   }
@@ -1853,13 +1917,9 @@ $("#menu").addEventListener("keydown", e => {
 window.addEventListener("resize", () => { closeMenu(); syncPanelInert(); });
 window.addEventListener("blur", () => closeMenu()); // a click inside an HTML page's frame never reaches this document
 $("#mainBody").addEventListener("scroll", () => closeMenu(), { passive: true });
-// Rows that act as links or buttons open with Enter or Space too.
+// Rows that act as links open with Enter or Space too. Tree rows have their own keys, above.
 document.addEventListener("keydown", e => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-file][tabindex], [data-folder][tabindex]")) {
-    e.preventDefault();
-    if (e.target.classList.contains("tree-folder")) { const p = e.target.dataset.folder; state.open.has(p) ? state.open.delete(p) : state.open.add(p); saveOpen(); renderSidebar(); const again = document.querySelector(`.tree-folder[data-folder="${CSS.escape(p)}"]`); if (again) again.focus(); }
-    else e.target.click();
-  }
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-file][tabindex], [data-folder][tabindex]")) { e.preventDefault(); e.target.click(); }
 });
 document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); });
 document.querySelectorAll(".type-filter-btn").forEach(b => b.onclick = () => { state.group = b.dataset.g; syncTypeFilter(); renderSidebar(); });

@@ -9,6 +9,11 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 - **A heading index for search.** The generator now writes the headings of published Markdown files, ATX and setext, to shards under `_viewer/search/`, and lists them under `outputs.search` in `site-data.json`. It is on by default and adds no config key. Each heading carries its line, its position in the file and its level. The index holds only the heading text of files that are already published, so an excluded, hidden or unpublished file adds nothing to it. A file is cut at 2000 headings or 256 KB and a site at 20 MB, the index never needs more than the 64 shards the viewer reads, and hitting any limit only warns in the run summary. The viewer does not use the index yet, so a reader sees no change.
 - **Keyboard and screen-reader fixes.** "Skip to content" and "Skip to the file tree" are now the first two Tab stops. Each kind of page has one heading and a `main` landmark, and a route change is announced. The info and Referenced by popovers are dialogs that take focus and give it back. Buttons with a state say whether they are pressed, settings rows are named groups, and icons and code line numbers are hidden from screen readers. A Markdown image with no alt text gets its file name.
 - **Keyboard checks.** `tests/run_keyboard_checks.mjs` presses real keys on the demo and runs on every pull request.
+- **Arrow keys in the file tree.** The tree is now a single Tab stop that follows the WAI-ARIA tree pattern. Up and Down move between rows, Right and Left open, close and move between folder levels, and Home and End reach the ends. Enter opens a file and moves focus to the content, and Space opens it while keeping focus in the tree. Screen readers hear each row's name, level, position, open state and file count, and which row is the open page. Focus stays on the same row when the tree redraws, including after a Sort or filter change.
+
+### Changed
+
+- **Enter on a folder row opens the folder page.** It used to open or close the folder, which left the keyboard with no way to reach the folder page from the tree. Space, Right and Left now open and close folders. Clicking works as before.
 
 ### Changed
 

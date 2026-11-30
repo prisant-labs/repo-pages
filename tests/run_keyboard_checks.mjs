@@ -3,7 +3,7 @@
 
    tests/browser_checks.js runs inside the page, so it can only send synthetic events and cannot Tab.
    These checks press real keys through Playwright: skip links, the hidden panel, the phone drawer,
-   the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
+   the file tree's Tab stop and arrow keys, the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
    and visible focus rings in light, dark and forced-colors modes. docs/settings-spec.md has the rules.
 
    It needs the Initech demo, because it opens the sample's files by path.
@@ -243,6 +243,120 @@ try {
   check("focus stays in the doc footer when A+ reaches its limit", a.text === "-1", JSON.stringify(a));
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Enter"); await page.waitForTimeout(80); }
   await page.evaluate(() => { mdTextScale = 1; save(KEYS.mdTextScale, 1); applyMdReaderPrefs(); renderFooters(); });
+
+  // The file tree: one Tab stop, the arrow keys, Enter and Space, and focus kept across rebuilds.
+  {
+    const tree = () => page.evaluate(() => {
+      const pathOf = r => r ? (r.dataset.file !== undefined ? r.dataset.file : r.dataset.folder) : null;
+      const rows = [...document.querySelectorAll("#navView .tree-folder, #navView .tree-file")], el = document.activeElement;
+      return {
+        focus: pathOf(el && el.closest("#navView .tree-folder, #navView .tree-file")), id: el.id, rows: rows.length,
+        zero: rows.filter(r => r.tabIndex === 0).map(pathOf), shown: rows.filter(r => r.offsetParent).map(pathOf),
+        kind: state.route && state.route.kind, path: state.route && state.route.path,
+        open: [...state.open].sort(), stored: JSON.parse(localStorage.getItem(KEYS.open) || "[]").sort()
+      };
+    });
+    const press = async (key, n = 1) => { for (let i = 0; i < n; i++) await page.keyboard.press(key); await page.waitForTimeout(120); return tree(); };
+    const focusRow = (p, kind = "file") => keyFocus(page, `#navView [data-${kind}="${p}"]`);
+    const showOnly = dir => page.evaluate(d => { state.open.clear(); d.split("/").forEach((_, i, a) => state.open.add(a.slice(0, i + 1).join("/"))); saveOpen(); renderSidebar(); }, dir);
+    const t = await page.evaluate(() => {
+      const by = {}; FILES.forEach(f => { if (f.dir.includes("/")) (by[f.dir] = by[f.dir] || []).push(f); });
+      const dir = Object.keys(by).sort().find(d => by[d].length >= 3), sib = siblings(by[dir][0]);
+      const other = sib.find(f => f !== sib[1] && !sib[1].path.toLowerCase().includes(f.name.toLowerCase()));
+      return { dir, top: dir.split("/")[0], parent: dir.slice(0, dir.lastIndexOf("/")), first: sib[0].path, mid: sib[1].path, other: other.path, otherName: other.name };
+    });
+
+    // One Tab stop: the open file's row, else the last focused row, else the first row.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await page.evaluate(() => document.getElementById("expandAll").click());
+    let s = await tree();
+    check("the open file's row is the one Tab stop in the tree", s.rows >= 20 && s.zero.length === 1 && s.zero[0] === t.mid, `${s.rows} rows, ${s.zero.length} stops`);
+    await keyFocus(page, "#collapseAll");
+    const into = await press("Tab"), past = await press("Tab");
+    check("Tab passes the tree in one stop", into.focus === t.mid && past.focus === null, `${into.focus}, then ${past.focus}`);
+    await open(page, "#/", () => state.route && state.route.kind === "home");
+    await keyFocus(page, "#navView .tree-folder");
+    const last = (await press("ArrowDown", 2)).focus;
+    await keyFocus(page, "#settingsBtn");
+    await page.evaluate(() => renderSidebar());
+    s = await tree();
+    check("with no open file, the last focused row is the Tab stop", !!last && s.zero.length === 1 && s.zero[0] === last, `${last}: ${s.zero.slice(0, 3).join()}`);
+    const fresh = await ctx.newPage();
+    await fresh.goto(base + "#/");
+    await fresh.waitForFunction(() => typeof state !== "undefined" && state.route && document.querySelector("#navView .tree-folder, #navView .tree-file"), null, { timeout: 15000 });
+    check("on a first visit to home, the first row is the Tab stop", await fresh.evaluate(() => { const rows = [...document.querySelectorAll("#navView .tree-folder, #navView .tree-file")]; return rows[0].tabIndex === 0 && rows.filter(r => r.tabIndex === 0).length === 1; }));
+    await fresh.close();
+
+    // Right opens a closed folder, then moves to its first child; Down and Up skip closed folders; Home and End.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await page.evaluate(() => document.getElementById("collapseAll").click());
+    await focusRow(t.top, "folder");
+    s = await press("ArrowRight");
+    check("Right opens a closed folder and keeps focus", s.focus === t.top && s.open.includes(t.top) && s.zero.join() === t.top, JSON.stringify([s.focus, s.zero.length]));
+    const shownOpen = s.shown;
+    s = await press("ArrowRight");
+    check("Right on an open folder moves to its first child", s.focus === shownOpen[shownOpen.indexOf(t.top) + 1], s.focus);
+    const at = s.shown.indexOf(s.focus);
+    const down = await press("ArrowDown", 3), up = await press("ArrowUp", 2);
+    check("Down and Up move through the shown rows", down.focus === s.shown[at + 3] && up.focus === s.shown[at + 1], `${down.focus}, ${up.focus}`);
+    const end = await press("End"), endDown = await press("ArrowDown"), home = await press("Home"), homeUp = await press("ArrowUp");
+    check("End and Home reach the last and first rows, without wrapping", end.focus === s.shown[s.shown.length - 1] && endDown.focus === end.focus && home.focus === s.shown[0] && homeUp.focus === home.focus, [end.focus, endDown.focus, home.focus, homeUp.focus].join());
+
+    // Right on a file does nothing; Left goes up, closing open folders on the way; Left on a closed top-level folder does nothing.
+    await showOnly(t.dir);
+    await focusRow(t.mid);
+    s = await press("ArrowRight");
+    check("Right on a file does nothing and does not step files", s.focus === t.mid && s.path === t.mid, `${s.focus}, route ${s.path}`);
+    const toParent = await press("ArrowLeft"), closes = await press("ArrowLeft"), upAgain = await press("ArrowLeft");
+    check("Left on a file moves to its folder, and Left on an open folder closes it", toParent.focus === t.dir && closes.focus === t.dir && !closes.open.includes(t.dir), `${toParent.focus}, ${closes.focus}`);
+    check("Left on a closed folder moves to its parent", upAgain.focus === t.parent, upAgain.focus);
+    await focusRow(t.top, "folder");
+    await press("ArrowLeft"); // closes it
+    s = await press("ArrowLeft");
+    check("Left on a closed top-level folder does nothing and does not step files", s.focus === t.top && !s.open.includes(t.top) && s.path === t.mid, `${s.focus}, route ${s.path}`);
+
+    // A key toggle changes state.open and its stored copy exactly as a chevron click does, and keeps focus on the row.
+    const clicked = [];
+    for (let i = 0; i < 2; i++) { await page.click(`#navView [data-folder="${t.top}"] .chev`); await page.waitForTimeout(120); const c = await tree(); clicked.push(c.open.join() + "|" + c.stored.join()); }
+    const keyed = [];
+    await focusRow(t.top, "folder");
+    for (let i = 0; i < 2; i++) { const k = await press("Space"); keyed.push(k.open.join() + "|" + k.stored.join()); if (k.focus !== t.top || k.zero.join() !== t.top) keyed.push("focus " + k.focus); }
+    check("Space toggles a folder like a click and keeps focus on it", JSON.stringify(keyed) === JSON.stringify(clicked), keyed.filter(k => k.startsWith("focus")).join() || "state differs");
+    s = await press("ArrowRight"); const rOpen = s.open.includes(t.top) && s.stored.includes(t.top) && s.focus === t.top;
+    s = await press("ArrowLeft"); const lClosed = !s.open.includes(t.top) && !s.stored.includes(t.top) && s.focus === t.top;
+    check("Right and Left update the open folders and their stored copy, and keep focus", rOpen && lClosed);
+
+    // Enter opens and moves focus to the content; Space opens a file and keeps focus on its row.
+    await showOnly(t.dir);
+    await focusRow(t.other);
+    s = await press("Enter"); await page.waitForTimeout(200); s = await tree();
+    check("Enter on a file opens it and moves focus to the content", s.path === t.other && s.id === "mainBody", `${s.path}, ${s.id}`);
+    await focusRow(t.dir, "folder");
+    await press("Enter"); await page.waitForTimeout(200); s = await tree();
+    check("Enter on a folder opens its folder page and moves focus to the content", s.kind === "f" && s.path === t.dir && s.id === "mainBody", `${s.kind}:${s.path}, ${s.id}`);
+    await focusRow(t.mid);
+    await press("Space"); await page.waitForTimeout(200); s = await tree();
+    check("Space on a file opens it and keeps focus on its row", s.path === t.mid && s.focus === t.mid && s.zero.join() === t.mid, `${s.path}, ${s.focus}`);
+
+    // A Sort or filter change keeps focus on the same path, or on the nearest shown folder above it.
+    await page.evaluate(() => { PREFS.sort = "updated"; applyPrefs(); });
+    const sorted = await tree();
+    await page.evaluate(() => { PREFS.sort = "name"; applyPrefs(); });
+    check("a Sort change keeps focus on the same row", sorted.focus === t.mid && (await tree()).focus === t.mid, sorted.focus);
+    await page.evaluate(q => { state.filter = q; renderSidebar(); }, t.otherName.toLowerCase());
+    const filtered = await tree();
+    await page.evaluate(() => { state.filter = ""; renderSidebar(); });
+    check("a filter that hides the row moves focus to its folder", filtered.focus === t.dir, filtered.focus);
+
+    // A real mouse click opens a file, makes it the roving row and leaves focus out of the tree, so Right still steps files.
+    await showOnly(t.dir);
+    await page.click(`#navView [data-file="${t.first}"] .tree-name`); await page.waitForTimeout(250);
+    const byMouse = await tree();
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+    s = await tree();
+    check("a mouse click makes the row the Tab stop, and Right still steps files", byMouse.path === t.first && byMouse.focus === null && byMouse.zero.join() === t.first && s.path === t.mid, `${byMouse.focus}, ${byMouse.zero.length} stops, then ${s.path}`);
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
+  }
 
   // Visible focus for one control of each kind, in light and dark.
   const kinds = async () => {
