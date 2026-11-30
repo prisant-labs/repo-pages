@@ -244,7 +244,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 - **There is nothing to host or copy.** The output is static files, and the viewer loads nothing from the network. Your repository holds one workflow file.
 - **Fixes reach you.** A site that follows `@v1` picks up each release on its next rebuild, and a pinned site can take them as pull requests.
 - **It checks before it publishes.** The action refuses a private repository whose site is public, and it names the exact setting when something is missing.
-- **The demo cannot drift.** Each build uses the viewer and generator from the same commit. It publishes only if the generator tests, the render check, the browser checks and the setup page check pass.
+- **The demo cannot drift.** Each build uses the viewer and generator from the same commit. It publishes only if the generator tests, the render check, the browser and keyboard checks and the setup page check pass.
 - **Untrusted content is treated as data.** Rendered Markdown passes through DOMPurify, and `sandboxHtml` isolates HTML pages you do not fully trust. [SECURITY.md](SECURITY.md) has the details.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -292,7 +292,7 @@ To keep the site private, add `require-private-site: 'true'` under `with:` in th
 
 **Why does the Updated tab show one author for everything?** The site was built from a shallow clone. Build with full history.
 
-**How current is the live demo?** A workflow rebuilds it on every push to `main` that touches the viewer, generator, sample, checks, setup page or template. It publishes only if the tests and browser checks pass.
+**How current is the live demo?** A workflow rebuilds it on every push to `main` that touches the viewer, generator, sample, checks, setup page or template. It publishes only if the tests, browser checks and keyboard checks pass.
 
 **Is there a form that writes the files?** Yes. The [setup page](https://projects.prisantlabs.com/repo-pages/setup/) covers every action input, every config key and the common workflow choices. Its rules are copied from the action, the generator and the template, and a check compares them with the code on every pull request, so they cannot drift. It runs in your browser, sends nothing anywhere, and remembers only its theme and tab.
 
@@ -387,7 +387,7 @@ The `if:` skips the rebuild when the bot's run fails. A `workflow_run` run build
 | **Viewer** | One HTML file, plus `marked` and DOMPurify at pinned versions |
 | **Generator** | One Python script, using only the standard library |
 | **Sample** | 88 parody files and a script of 41 commits |
-| **Checks** | Generator tests, a render check, the browser checks and a setup page check, required on every pull request |
+| **Checks** | Generator tests, a render check, the browser and keyboard checks and a setup page check, required on every pull request |
 | **License** | [MIT](LICENSE) |
 
 ### Repo structure

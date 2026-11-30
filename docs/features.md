@@ -31,6 +31,16 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - GitHub, Raw and History links, a last-commit stamp, a "Built from" line and a data load error banner.
 - A "Referenced by" button on any file that other documents on the site link to, including a PDF, a CSV or an image. It lists each referring document with the section and sentence that hold the link, and each entry opens that section. The generator collects the links from Markdown, both Markdown syntax and HTML `<a href>` and `<img src>`.
 
+### Keyboard and screen readers
+
+- "Skip to content" and "Skip to the file tree" are the first two Tab stops.
+- A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus.
+- The info and Referenced by popovers are dialogs. Focus moves in when one opens, and Esc or a Tab past either end closes it and returns focus to its button.
+- Next and Previous keep focus as the page changes. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
+- Each kind of page has one `h1`, the page has a `main` landmark, and a route change is announced. Toasts are announced, and error banners are alerts.
+- Buttons that show a state say whether they are pressed, settings rows are named groups, and icons are hidden from screen readers.
+- Focus rings stay visible inside clipping containers, on pressed buttons, and in forced-colors mode.
+
 ### Reader settings
 
 The gear opens a popover with four sections. [settings-spec.md](settings-spec.md) has every value and default.
@@ -66,6 +76,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 - `404.html` recovery of old paths and split data files.
 - An automated hash test for the vendored libraries. The hashes are recorded in [viewer/vendor/README.md](../viewer/vendor/README.md).
 - Browser checks beyond settings behavior, such as one per file type.
+- Arrow keys and tree roles in the file tree, a tab list for the sidebar tabs, real links for list rows, and a switch that turns off single-key shortcuts. Today every tree row is a Tab stop, and Left and Right step files from most places on the page.
 
 [settings-spec.md](settings-spec.md#known-gaps) records any known gaps in what is built. [ideas.md](ideas.md) lists other features worth considering.
 
@@ -75,7 +86,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 |---|---|
 | Never keep two renderers of the same panel | Copies drift, so the Browse panel reuses the docked panel element |
 | Use one SVG sprite, and render lists over 200 rows on scroll | The page stays small on large repositories |
-| Use real buttons and links, with tree roles | The tree works with a keyboard and a screen reader |
+| Use real buttons and links, and give every control a name and a state | The viewer works with a keyboard and a screen reader |
 | Close the phone drawer after a pick | The page stays visible |
 | Generate key tables from the key registry where possible | Docs stay in step with the code |
 | Validate everything read from browser storage | A bad stored value must not break the layout |

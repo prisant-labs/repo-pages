@@ -297,6 +297,108 @@ window.rpChecks = async function rpChecks() {
       location.hash = savedHash || "#/"; await wait(250);
     }
 
+    // Keyboard and screen readers: landmarks, headings, names and states (docs/settings-spec.md, Keyboard and screen readers)
+    {
+      const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
+      const visit = async (hash, ready) => { location.hash = hash; return until(ready); };
+      const shellH1 = () => qa("h1").filter(h => !h.closest(".md-body")).map(h => h.textContent.trim());
+      const pressedMatches = els => els.length > 0 && els.every(b => b.getAttribute("aria-pressed") === String(b.classList.contains("active")));
+      const named = id => { const el = id && document.getElementById(id); return el ? el.textContent.trim() : ""; };
+
+      const banners = qa("header").filter(h => !h.closest("main, article, aside, nav, section"));
+      check("one main landmark holds the content", qa("main").length === 1 && q("main").id === "mainBody" && banners.length === 1);
+      const navNames = qa("nav").map(n => n.getAttribute("aria-label"));
+      check("navigation landmarks have unique names", navNames.every(Boolean) && new Set(navNames).size === navNames.length, navNames.join());
+
+      const doc = FILES.find(f => f.ext === "md" && f.dir.includes("/")), folder = doc && doc.dir;
+      const headings = [];
+      if (await visit("#/", () => state.route && state.route.kind === "home")) headings.push(["home", shellH1(), CONFIG.title || "Home"]);
+      if (doc && await visit("#/p/" + doc.path, () => document.title.startsWith(doc.name) && q("h1.primary-filename"))) headings.push(["file", shellH1(), doc.name]);
+      if (folder && await visit("#/f/" + folder, () => state.route && state.route.kind === "f" && q("h1.primary-filename"))) headings.push(["folder", shellH1(), folder.split("/").pop()]);
+      if (await visit("#/search?q=tps", () => q("#searchPageInput"))) headings.push(["search", shellH1(), "Find files"]);
+      const badH1 = headings.filter(([, got, want]) => got.length !== 1 || got[0] !== want).map(([k, got]) => `${k}: ${got.join("|") || "none"}`);
+      check("one h1 on each kind of page", headings.length === 4 && !badH1.length, badH1.join("; ") || `${headings.length} routes`);
+      check("search result count is a status", q(".result-count") && q(".result-count").getAttribute("role") === "status");
+      const facets = qa(".facet");
+      check("search facets say which is pressed", pressedMatches(facets));
+
+      const withToc = FILES.find(f => f.ext === "md" && f.path === savedHash.slice(4)) || doc;
+      await visit("#/p/" + withToc.path, () => document.title.startsWith(withToc.name) && q(".md-body"));
+      await until(() => q(".toc"), 1500);
+      const toc = q(".toc");
+      if (toc) check("the outline is a named nav without a heading", toc.tagName === "NAV" && toc.getAttribute("aria-label") === "On this page" && !toc.querySelector("h1, h2, h3, h4, h5, h6"));
+      else skip("outline: the page has fewer than two sections");
+
+      // Buttons that open the info popover, and the popover itself
+      const info = q("#infoBtn");
+      check("info button announces its popover", info && info.getAttribute("aria-haspopup") === "dialog" && info.getAttribute("aria-controls") === "infoPopover" && info.getAttribute("aria-expanded") === "false");
+      if (info) {
+        info.click();
+        const pop = q("#infoPopover");
+        check("an open popover is a named dialog", pop.classList.contains("show") && pop.getAttribute("role") === "dialog" && pop.getAttribute("aria-label") === "File info" && info.getAttribute("aria-expanded") === "true");
+        closePopover();
+        check("a closed popover resets its button", info.getAttribute("aria-expanded") === "false");
+      }
+      await loadRefs(); await until(() => q("#refsBtn"), 1500);
+      const refsBtn = q("#refsBtn");
+      if (refsBtn) check("referenced by button announces its popover", refsBtn.getAttribute("aria-haspopup") === "dialog" && refsBtn.getAttribute("aria-controls") === "infoPopover");
+      else skip("referenced by button attributes: the open file has no references");
+
+      // Names and states in the header and the panel
+      const counter = q("#fileCounter");
+      if (counter) check("file counter states position and purpose", /^File \d+ of \d+, jump to a file in this folder$/.test(counter.getAttribute("aria-label")), counter.getAttribute("aria-label"));
+      else skip("file counter name: the open file's folder holds one file");
+      check("sidebar toggle says whether the panel shows", q("#navReopen") && q("#navReopen").getAttribute("aria-expanded") === String(!q("#navPanel").inert) && !!q("#navReopen").getAttribute("aria-label"));
+      check("light and dark button says which is on", q("#themeToggle").getAttribute("aria-pressed") === String(isDarkUi()) && !!q("#themeToggle").getAttribute("aria-label"));
+      const collapseNames = ["#navCollapseBtn", "#collapseAll"].map(s => q(s).getAttribute("aria-label") || q(s).textContent.trim());
+      check("the two Collapse buttons have distinct names", collapseNames[0] !== collapseNames[1], collapseNames.join(" / "));
+      check("nav tabs say which is pressed", pressedMatches(qa(".nav-tab")));
+      check("type filter says which is pressed", pressedMatches(qa(".type-filter-btn")));
+      check("file count is a status", q("#fileCount").getAttribute("role") === "status");
+      check("toast is a polite status", q("#toast").getAttribute("role") === "status" && q("#toast").getAttribute("aria-live") === "polite");
+      q("#shareBtn").click();
+      check("Share puts its result in the toast", await until(() => q("#toast").textContent === "Link copied" || q("#toast").textContent === location.href, 1500), q("#toast").textContent);
+
+      // Settings: the dialog is named by its title, and every row of options is a named group
+      const gear = q("#settingsBtn");
+      gear.click();
+      const dlg = q("#settingsDialog"), tracks = qa("#settingsBody .indent-track");
+      check("settings dialog is named by its title", dlg && named(dlg.getAttribute("aria-labelledby")) === "Settings");
+      check("each settings option row is a named group", tracks.length > 0 && tracks.every(t => t.getAttribute("role") === "group" && named(t.getAttribute("aria-labelledby"))), `${tracks.filter(t => !named(t.getAttribute("aria-labelledby"))).length} unnamed`);
+      check("gear says the settings are open", gear.getAttribute("aria-expanded") === "true" && gear.getAttribute("aria-controls") === "settingsDialog");
+      closeSettings();
+      check("gear says the settings are closed", gear.getAttribute("aria-expanded") === "false");
+
+      // A route change is announced, and a missing file is an alert
+      const other = FILES.find(f => f.ext === "md" && f !== withToc);
+      await visit("#/p/" + other.path, () => document.title.startsWith(other.name));
+      check("a route change is announced", await until(() => q("#srStatus").textContent === "Opened " + other.name, 1500), q("#srStatus").textContent);
+      await visit("#/p/no/such/file.md", () => state.route && state.route.kind === "missing");
+      check("a missing file is an alert", q("#mainBody .error-banner") && q("#mainBody .error-banner").getAttribute("role") === "alert");
+
+      // Pressed states on pages that have them
+      const paired = FILES.find(f => f.pair);
+      if (paired && await visit("#/p/" + paired.path, () => document.title.startsWith(paired.name) && q(".seg [data-go]"))) check("Prototype, Notes, Hide and Sidebar say which is pressed", pressedMatches(qa(".row2-right .seg button")));
+      else skip("Prototype and Notes: no HTML file has paired notes");
+      const image = FILES.find(f => IMAGE_EXT.has(f.ext));
+      if (image && await visit("#/p/" + image.path, () => q("[data-zoom]"))) {
+        check("image zoom says which is pressed", pressedMatches(qa("[data-zoom]")));
+        q('[data-zoom="2"]').click();
+        check("image zoom state follows a press", pressedMatches(qa("[data-zoom]")) && q('[data-zoom="2"]').getAttribute("aria-pressed") === "true");
+      } else skip("image zoom: no image in the sample");
+
+      // Images and decoration
+      const code = FILES.find(f => f.ext === "py" || f.ext === "js");
+      if (code && await visit("#/p/" + code.path, () => q(".code-line"))) check("code line numbers are hidden from screen readers", qa(".code-line .ln").every(n => n.getAttribute("aria-hidden") === "true"));
+      const shownSvgs = qa("svg").filter(s => !s.closest(".md-body"));
+      check("icons are hidden from screen readers", shownSvgs.length > 0 && shownSvgs.every(s => s.getAttribute("aria-hidden") === "true" || s.hasAttribute("role")), `${shownSvgs.filter(s => s.getAttribute("aria-hidden") !== "true").length} exposed`);
+      const md = await renderMd("![](media/stapler.svg)\n\n![Red stapler](a/b.png)\n\n<img src=\"x/My%20chart.png\">", "");
+      const alts = [...md.node.querySelectorAll("img")].map(i => i.getAttribute("alt"));
+      // ![](x) gives alt="", which marks the image as decoration and is kept. Only an image with no alt at all is read as its URL.
+      check("document images without alt text get the file name", JSON.stringify(alts) === JSON.stringify(["", "Red stapler", "My chart.png"]), JSON.stringify(alts));
+      check("file card icon is hidden from screen readers", /class="big" aria-hidden="true"/.test(fileCard(FILES[0], "")));
+    }
+
     // Reveal off leaves the tree alone
     const target = FILES.find(f => f.dir.includes("/") && "#/p/" + f.path !== savedHash);
     if (target) {

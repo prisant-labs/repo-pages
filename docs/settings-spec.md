@@ -228,6 +228,20 @@ These preferences are not in the Settings popover. Reset does not touch them.
 | Notes mode | `hide`, `sidebar` | `hide` | The default for any file with paired notes |
 | History | List of recently viewed files | Empty | Shown in the History tab, with "Clear history". Each stored entry is checked before use |
 
+## Keyboard and screen readers
+
+These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real keys to test them, and `tests/browser_checks.js` tests the names and states.
+
+- **Skip links.** "Skip to content" and "Skip to the file tree" are the first two Tab stops. They are buttons, not `#` links, because any unknown hash routes to home. Skip to the file tree opens a collapsed panel as the floating Browse panel, or opens the phone drawer.
+- **A hidden panel takes no focus.** A collapsed panel that is not floating, and a closed phone drawer, are `inert`. If focus was inside when the panel closed, it moves to the control that brings the panel back.
+- **The drawer and Browse panel.** Opening the drawer moves focus to the open file's row, or else the first row, or else the filter box. Esc closes the drawer or the Browse panel, even from the filter box, and returns focus to the control that opened it.
+- **Popovers.** The info and Referenced by popovers are dialogs named "File info" and "Referenced by N files". Opening one moves focus into it. Esc, or Tab past the last item, or Shift+Tab past the first, closes it and returns focus to its button.
+- **Focus after a route change.** The header row is rebuilt on every route, so a focused Next, Previous, counter or panel button is found again by its id. When Next becomes disabled, focus moves to Previous. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
+- **Settings.** The close button, Esc and a click on the backdrop each return focus to the gear. The panel is not modal, so Tab can leave it without closing it.
+- **Doc footer.** When A+ or A− reaches its limit and becomes disabled, focus moves to the other one.
+- **Announcements.** A route change puts "Opened" and the page name in a hidden status region. The toast is a polite status, and error banners are alerts.
+- **Images.** A Markdown image with no `alt` attribute gets its file name. An empty `alt`, which `![](x)` gives, marks the image as decoration and is kept.
+
 ## Storage keys
 
 All keys come from the `KEYS` constant in the viewer. The prefix changes in one place if the project name changes.
