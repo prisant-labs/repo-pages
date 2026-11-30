@@ -698,9 +698,9 @@ try {
     await page.evaluate(() => document.getElementById("mainBody").scrollTo(0, 0)); await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(300);
     const stripKey = await page.evaluate(() => ([...document.querySelectorAll('#mapBox .m-dir[data-n="0"]')].pop() || { dataset: {} }).dataset.p || "");
     if (stripKey) {
-      await keyFocus(page, `#mapBox [data-n="0"][data-p="${stripKey}"]`); await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForTimeout(500);
+      await keyFocus(page, `#mapBox [data-n="0"][data-p="${stripKey}"]`); await page.evaluate(() => { document.querySelector("#mapBox .m-c").__old = 1; }); await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForTimeout(500);
       const kept = await at();
-      check("a redraw after a resize keeps focus on the same folder strip", kept.inBox && kept.p === stripKey, JSON.stringify(kept));
+      check("a redraw after a resize keeps focus on the same folder strip", kept.inBox && kept.p === stripKey && await page.evaluate(() => !document.querySelector("#mapBox .m-c").__old), JSON.stringify(kept));
       await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(400);
     } else res.skip.push("map resize focus: no folder strip");
     const fileCell = await page.evaluate(() => document.querySelector("#mapBox .m-file").dataset.p), dirCell = await page.evaluate(() => (document.querySelector("#mapBox .m-dir") || {}).dataset.p || "");

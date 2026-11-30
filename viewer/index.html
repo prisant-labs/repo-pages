@@ -1712,7 +1712,8 @@ function mapTree() {
   FILES.forEach(f => {
     let par = nodes.get(""), acc = "";
     f.dir.split("/").filter(Boolean).forEach(s => { acc = acc ? acc + "/" + s : s; if (!nodes.has(acc)) { const n = mk(acc, s); nodes.set(acc, n); par.kids.push(n); } par = nodes.get(acc); });
-    par.kids.push({ file: f, path: f.path, name: f.name, files: 1, bytes: f.bytes, w: Math.sqrt(Math.max(f.bytes, 1)), last: f.last.date });
+    const size = Number.isFinite(f.bytes) && f.bytes > 0 ? f.bytes : 0; // a missing or broken size weighs 1, like an empty file
+    par.kids.push({ file: f, path: f.path, name: f.name, files: 1, bytes: size, w: Math.sqrt(Math.max(size, 1)), last: f.last.date });
   });
   const sum = n => { if (!n.file) { n.kids.forEach(k => { sum(k); n.files += k.files; n.bytes += k.bytes; n.w += k.w; if (k.last > n.last) n.last = k.last; }); n.kids.sort((a, b) => b.w - a.w || a.path.localeCompare(b.path)); } };
   sum(nodes.get(""));
@@ -1726,26 +1727,44 @@ function mapName(n) {
 }
 // strip: the name strip of a folder whose children are drawn inside it. data-k tells cells apart, because a strip and the "smaller files" cell inside it share a path.
 function mapCell(n, r, strip) {
-  const dir = !n.file, label = r.w >= 48 && r.h >= 18, tag = n.merged && !n.zoom ? "button" : "a", key = n.path + (n.merged ? "…" : "");
+  const dir = !n.file, label = r.w >= 48 && r.h >= 18, tag = n.merged && !n.zoom ? "button" : "a", key = (n.merged ? "agg:" : n.file ? "f:" : "d:") + n.path;
   const sub = dir && !strip && !n.merged && r.w >= 70 && r.h >= 36 ? `<span class="m-sub">${filesWord(n.files)} · ${fmtBytes(n.bytes)}</span>` : "";
   const link = tag === "a" ? ` href="${esc(n.file ? pageHref(n.path) : mapHref(n.path))}"` : ` type="button"`;
   return `<${tag} class="m-c ${dir ? "m-dir" : "m-file g-" + n.file.group}${n.merged ? " m-more" : ""}"${link}${n.file ? ` data-file="${esc(n.path)}"` : ""} data-p="${esc(n.path)}" data-k="${esc(key)}" data-n="${strip ? 0 : n.files}"${n.merged ? ` data-m="1" data-b="${n.bytes}"` : ""} tabindex="-1" aria-label="${esc(mapName(n))}" style="left:${r.x.toFixed(2)}px;top:${r.y.toFixed(2)}px;width:${r.w.toFixed(2)}px;height:${r.h.toFixed(2)}px">${label ? esc(n.merged ? filesWord(n.files) + " too small" : n.name) + sub : ""}</${tag}>`;
 }
-// Lay out a folder's children in a rectangle. A child that would draw smaller than the minimum, and every child past the budget, joins one "smaller files" cell.
-// That cell gets at least one and a half times the minimum area and at most a quarter of the map (a third of the weight of the cells beside it), so its area is not to scale. The layout repeats until nothing is too small.
+// Lay out a folder's children in a rectangle. The cells that would draw smaller than MAP_MIN_W by MAP_MIN_H, and any past the budget, share one
+// "too small" cell in a strip along the bottom. The strip is at least MAP_MIN_H high and at most a quarter of the rectangle, so its area is not to scale.
+// Only the cells that are too small after a layout move into it, and the layout repeats until every drawn cell fits, so a folder that fits is never
+// collapsed. If that does not settle, the largest prefix that fits is found by bisection. At most budget cells come back.
 function mapFit(kids, x, y, w, h, budget, path, zoom) {
-  const total = kids.reduce((s, k) => s + k.w, 0), floor = total * MAP_MIN_W * MAP_MIN_H * 1.5 / Math.max(w * h, 1);
-  let keep = kids.slice(0, Math.max(1, budget)), more = kids.slice(keep.length), items, rs, boost = 1;
-  for (let guard = 0; guard < 60; guard++) {
-    const m = more.length ? { merged: true, path, zoom, files: more.reduce((s, k) => s + k.files, 0), bytes: more.reduce((s, k) => s + k.bytes, 0), w: Math.max(floor * boost, Math.min(more.reduce((s, k) => s + k.w, 0), keep.reduce((s, k) => s + k.w, 0) / 3)) } : null;
-    items = (m ? [...keep, m] : keep.slice()).sort((a, b) => b.w - a.w);
-    rs = treemapLayout(items.map(it => ({ weight: it.w })), x, y, w, h);
-    const tooSmall = i => rs[i].w < MAP_MIN_W || rs[i].h < MAP_MIN_H, bad = items.filter((it, i) => !it.merged && tooSmall(i));
-    if (bad.length && keep.length > 1) { keep = keep.filter(k => !bad.includes(k)); more = more.concat(bad); continue; }
-    if (m && tooSmall(items.indexOf(m)) && items.length > 1 && boost < 1e6) { boost *= 3; continue; } // a sliver is not enough: give the cell more area
-    break;
+  const n = kids.length, room = Math.max(1, budget), kMax = n <= room ? n : room - 1, A = MAP_MIN_W / MAP_MIN_H;
+  const wide = (ks, ox, oy, ow, oh) => treemapLayout(ks.map(c => ({ weight: c.w })), 0, 0, ow / A, oh).map(r => ({ x: ox + r.x * A, y: oy + r.y, w: r.w * A, h: r.h })); // as wide as the minimum, which also suits labels
+  const small = r => r.w < MAP_MIN_W - 0.05 || r.h < MAP_MIN_H - 0.05;
+  const lay = (keep, more) => {
+    if (!more.length) {
+      let rs = wide(keep, x, y, w, h), bad = keep.filter((c, i) => small(rs[i]));
+      // Files of about the same size fit a plain grid when the squarified rows leave a few cells too small
+      if (bad.length && keep.length > 1 && keep[0].w <= keep[keep.length - 1].w * 1.5) {
+        const cols = Math.max(1, Math.floor(w / MAP_MIN_W)), rows = Math.ceil(keep.length / cols);
+        if (rows * MAP_MIN_H <= h + 0.05) { rs = keep.map((c, i) => { const r = Math.floor(i / cols), inRow = r === rows - 1 ? keep.length - r * cols : cols; return { x: x + (i - r * cols) * (w / inRow), y: y + r * (h / rows), w: w / inRow, h: h / rows }; }); bad = []; }
+      }
+      return { items: keep, rs, bad };
+    }
+    const agg = { merged: true, path, zoom, files: more.reduce((s, c) => s + c.files, 0), bytes: more.reduce((s, c) => s + c.bytes, 0) };
+    const mw = more.reduce((s, c) => s + c.w, 0), kw = keep.reduce((s, c) => s + c.w, 0);
+    const ha = keep.length ? Math.min(h, Math.max(MAP_MIN_H, Math.min(h * mw / (mw + kw), h / 4))) : h, rs = keep.length ? wide(keep, x, y, w, h - ha) : [];
+    return { items: [...keep, agg], rs: [...rs, { x, y: y + h - ha, w, h: ha }], bad: keep.filter((c, i) => small(rs[i])), cramped: keep.length > 0 && h - ha < MAP_MIN_H };
+  };
+  let keep = kids.slice(0, kMax), more = kids.slice(kMax);
+  for (let pass = 0; pass < 30; pass++) {
+    const out = lay(keep, more);
+    if (!out.bad.length && !out.cramped) return out;
+    if (out.cramped) break;
+    keep = keep.filter(c => !out.bad.includes(c)); more = more.concat(out.bad);
   }
-  return { items, rs };
+  let lo = 0, hi = kMax - 1; // not settled: take the largest prefix that fits, all of it in the strip at worst
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1, t = lay(kids.slice(0, mid), kids.slice(mid)); if (!t.bad.length && !t.cramped) lo = mid; else hi = mid - 1; }
+  return lay(kids.slice(0, lo), kids.slice(lo));
 }
 // Every cell the map draws, in layout order: up to three levels, at most MAP_CAP cells.
 function mapPlan(node, W, H) {
@@ -1792,12 +1811,15 @@ function startMap(r, token) {
   const setRoving = el => { cells.forEach(c => { if (c !== el && c.tabIndex === 0) c.tabIndex = -1; }); el.tabIndex = 0; spot = el.dataset.k; };
   const draw = () => {
     const W = box.clientWidth; if (!W || token !== routeToken) return;
-    const had = box.contains(document.activeElement); width = W;
+    const was = box.querySelector('.m-c[tabindex="0"]'), from = was && { x: was.offsetLeft + was.offsetWidth / 2, y: was.offsetTop + was.offsetHeight / 2 }, had = box.contains(document.activeElement); width = W;
     box.style.height = Math.max(300, Math.round(W * 0.6)) + "px";
     box.innerHTML = mapCells(node, W, box.clientHeight);
     cells = [...box.children];
-    const el = cells.find(c => c.dataset.k === spot) || cells[0];
-    setRoving(el); if (had) el.focus({ preventScroll: true });
+    let el = cells.find(c => c.dataset.k === spot);
+    const gone = !el; // the focused cell is no longer drawn: take the nearest one
+    if (gone && from) { const d = c => (c.offsetLeft + c.offsetWidth / 2 - from.x) ** 2 + (c.offsetTop + c.offsetHeight / 2 - from.y) ** 2; el = cells.reduce((b, c) => (!b || d(c) < d(b) ? c : b), null); }
+    el = el || cells[0];
+    setRoving(el); if (had) { el.focus({ preventScroll: true }); if (gone) el.scrollIntoView({ block: "nearest" }); }
   };
   const show = el => {
     if (!el) { info.textContent = idle; return; }
@@ -2455,7 +2477,7 @@ function placeFocusAfterRoute(was) {
   }
   if (was.closest && was.closest('#infoPopover, #menu, #mapBox, a[href^="#/map"], .to-main')) $("#mainBody").focus({ preventScroll: true });
 }
-const routeKey = r => r ? r.kind + ":" + (r.missing !== undefined ? "missing:" + r.missing : r.path || "") : "";
+const routeKey = r => r ? (r.missing !== undefined ? "!" + r.kind + ":" + r.missing : r.kind + ":" + (r.path || "")) : "";
 function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "map" ? (r.missing !== undefined ? "Map: " + r.missing + " is not a folder" : "Map of " + (r.path || "the repository")) : r.kind === "missing" ? "File not found" : "Home"; }
 // A hidden status region tells a screen reader that the page changed. Cleared first, so the same name is read again.
 function announce(msg) { const s = $("#srStatus"); s.textContent = ""; clearTimeout(announce._t); announce._t = setTimeout(() => { s.textContent = msg; }, 60); }

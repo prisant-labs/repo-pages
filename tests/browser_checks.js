@@ -485,7 +485,7 @@ window.rpChecks = async function rpChecks() {
     // Keyboard and screen readers: landmarks, headings, names and states (docs/settings-spec.md, Keyboard and screen readers)
     {
       const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
-      const visit = async (hash, ready) => { location.hash = hash; return until(ready); };
+      const visit = async (hash, ready) => { if (location.hash === hash) renderRoute(true); else location.hash = hash; return until(ready); };
       const shellH1 = () => qa("h1").filter(h => !h.closest(".md-body")).map(h => h.textContent.trim());
       const pressedMatches = els => els.length > 0 && els.every(b => b.getAttribute("aria-pressed") === String(b.classList.contains("active")));
       const named = id => { const el = id && document.getElementById(id); return el ? el.textContent.trim() : ""; };
@@ -750,7 +750,7 @@ window.rpChecks = async function rpChecks() {
     // Map: the layout, the route, its cells, the table fallback, the keys and the label colors (docs/features.md, Map)
     {
       const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
-      const visit = async (hash, ready) => { location.hash = hash; return until(ready); };
+      const visit = async (hash, ready) => { if (location.hash === hash) renderRoute(true); else location.hash = hash; return until(ready); };
       const onMap = () => state.route && state.route.kind === "map" && q("#mapBox .m-c, #mainBody .error-banner");
       const rootMap = () => onMap() && state.route.path === "" && state.route.missing === undefined;
       // The map code may be missing, as on an older viewer. These stand-ins let every check run and fail by name.
@@ -784,11 +784,12 @@ window.rpChecks = async function rpChecks() {
       check("the map planner exists", planOk);
       if (planOk) {
         const flat = (n, bytes) => { const kids = Array.from({ length: n }, (_, i) => ({ file: { group: "md" }, path: "x/f" + i, name: "f" + i, files: 1, bytes: bytes(i), w: Math.sqrt(Math.max(bytes(i), 1)), last: "" })).sort((a, b) => b.w - a.w); return { path: "x", name: "x", kids, files: n, bytes: kids.reduce((s, k) => s + k.bytes, 0), w: kids.reduce((s, k) => s + k.w, 0), last: "" }; };
-        const judge = (name, node, W, H, filesTotal) => {
+        const judge = (name, node, W, H, filesTotal, rectH = 0) => {
           const plan = mapPlan(node, W, H), problems = [], rs = plan.map(e => e.r), t0 = performance.now();
           if (plan.length > 1500) problems.push(plan.length + " cells");
           const small = plan.filter(e => !e.strip && (e.r.w < 23.9 || e.r.h < 15.9)).length; if (small) problems.push(small + " below 24x16");
           for (let i = 0; i < rs.length && problems.length < 4; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01) { problems.push("overlap"); break; } }
+          const tall = plan.filter(e => e.n.merged && rectH && e.r.h > Math.max(16, rectH / 4) + 0.01).length; if (tall) problems.push("a too-small cell takes more than a quarter of the height");
           const counted = plan.reduce((s, e) => s + (e.strip ? 0 : e.n.files), 0); if (counted !== filesTotal) problems.push(`${counted} of ${filesTotal} files accounted for`);
           check(name, !problems.length, problems.join("; ") + ` (${plan.length} cells)`); return plan;
         };
@@ -800,9 +801,39 @@ window.rpChecks = async function rpChecks() {
         const nest = { path: "", name: "", kids: [flat(3000, i => 800 + i), flat(10, i => 5000)].map((k, i) => Object.assign(k, { path: "d" + i, name: "d" + i })), files: 3010, bytes: 1, w: 1, last: "" };
         nest.kids.forEach(k => k.kids.forEach(c => { c.path = k.path + "/" + c.name; })); nest.w = nest.kids.reduce((s, k) => s + k.w, 0); nest.kids.sort((a, b) => b.w - a.w);
         judge("a nested map of a dense folder and a small one keeps the same rules", nest, 700, 420, 3010);
+        // Equal files that fit in a grid are all drawn: nothing collapses into the too-small cell
+        const eq = judge("210 equal files at 343 by 300 all fit, so none is merged", flat(210, () => 5000), 343, 300, 210, 300);
+        check("a folder whose files all fit as a grid draws every file", eq.length === 210 && !eq.some(e => e.n.merged), `${eq.length} cells, ${eq.filter(e => e.n.merged).length} merged`);
+        // A too-small cell must not push a surviving file under the minimum
+        const dirNode = { path: "x/dir", name: "dir", kids: [{ file: { group: "md" }, path: "x/dir/a", name: "a", files: 1, bytes: 400, w: 20, last: "" }, { file: { group: "md" }, path: "x/dir/b", name: "b", files: 1, bytes: 1, w: 1, last: "" }], files: 2, bytes: 401, w: 21, last: "" };
+        const mixed = flat(15, () => 3600); mixed.kids.push(dirNode); mixed.kids.sort((a, b) => b.w - a.w); mixed.files = 17; mixed.bytes = 54401;
+        judge("fifteen 3,600 byte files beside a folder of two tiny files at 320 by 300 keep every cell at the minimum", mixed, 320, 300, 17, 300);
+        // The cell cap is reached, counted over strips and the too-small cells, and never passed
+        const capped = judge("5,000 equal files on a very large map stop at exactly the 1,500-cell cap", flat(5000, () => 1000), 2400, 1400, 5000, 1400);
+        check("the capped map has 1,500 cells and a too-small cell for the rest", capped.length === 1500 && capped.filter(e => e.n.merged).length === 1, `${capped.length} cells`);
+        const grid = { path: "", name: "", kids: Array.from({ length: 60 }, (_, i) => { const k = flat(60, () => 2000 + i); return Object.assign(k, { path: "d" + i, name: "d" + i, kids: k.kids.map(c => Object.assign(c, { path: "d" + i + "/" + c.name })) }); }), files: 3600, bytes: 1, w: 1, last: "" };
+        grid.kids.sort((a, b) => b.w - a.w);
+        const levels = judge("sixty folders of sixty files on a very large map count folder strips toward the cap", grid, 2400, 1400, 3600);
+        check("strips and cells together reach the cap and do not pass it", levels.length === 1500 && levels.some(e => e.strip), `${levels.length} cells`);
+        // Cell keys are unique by kind, so a folder's too-small cell and a file named a... never collide
+        const keyOf = html => (html.match(/data-k="([^"]*)"/) || [])[1];
+        const kAgg = keyOf(mapCell({ merged: true, path: "a", zoom: true, files: 2, bytes: 3 }, { x: 0, y: 0, w: 30, h: 20 })), kFile = keyOf(mapCell({ file: { group: "md" }, path: "a\u2026", name: "a", files: 1, bytes: 1 }, { x: 0, y: 0, w: 30, h: 20 })), kDir = keyOf(mapCell({ path: "a", name: "a", kids: [], files: 1, bytes: 1 }, { x: 0, y: 0, w: 30, h: 20 }));
+        check("map cell keys differ by kind and path", new Set([kAgg, kFile, kDir]).size === 3 && !!kAgg && !!kFile && !!kDir, [kAgg, kFile, kDir].join(" | "));
       }
 
       // Names that are also Object.prototype names must not be mistaken for files
+      check("a missing folder's route key cannot match a real folder named missing:old", typeof routeKey === "function" && routeKey({ kind: "map", path: "missing:old" }) !== routeKey({ kind: "map", path: "", missing: "old" }) && routeKey({ kind: "map", path: "" }) !== routeKey({ kind: "map", path: "", missing: "" }));
+      { // a file extension that is an Object.prototype name gets a plain badge, and a broken size does not blank the map
+        const keep = [CONFIG, COMMITS, FILES, BY_PATH, RENAMES, OUTPUTS];
+        try { loadData({ config: {}, commits: [], files: [{ path: "doc.constructor", bytes: 3 }, { path: "x.__proto__", bytes: 3 }], renames: {} }); check("an extension named constructor or __proto__ gets a plain badge", FILES.every(f => typeof f.label === "string" && f.group === "other") && FILES[0].label === "CONST", FILES.map(f => f.label).join()); }
+        finally { [CONFIG, COMMITS, FILES, BY_PATH, RENAMES, OUTPUTS] = keep; }
+        if (typeof mapTree === "function") {
+          const bad = { ...FILES[0], path: "zz-broken.txt", name: "zz-broken.txt", dir: "", ext: "txt", label: "TXT", group: "other", bytes: NaN };
+          FILES.push(bad); BY_PATH[bad.path] = bad; MAP_NODES = null;
+          try { await visit("#/map", () => state.route && state.route.kind === "map" && state.route.path === "" && q("#mapBox .m-c")); check("one file with a broken size does not blank the map", qa("#mapBox .m-c").length > 3, qa("#mapBox .m-c").length + " cells"); }
+          finally { FILES.splice(FILES.indexOf(bad), 1); delete BY_PATH[bad.path]; MAP_NODES = null; }
+        }
+      }
       check("path lookups ignore names such as constructor and toString", BY_PATH.constructor === undefined && BY_PATH.toString === undefined && RENAMES.constructor === undefined && BY_PATH.__proto__ === undefined);
       if (typeof mapTree === "function") {
         const base = FILES[0], fake = { ...base, path: "constructor/a.txt", name: "a.txt", dir: "constructor", ext: "txt", label: "TXT", group: "other", bytes: 5000 }, fakeRoot = { ...base, path: "toString", name: "toString", dir: "", ext: "", label: "FILE", group: "other", bytes: 60000 };
@@ -817,7 +848,7 @@ window.rpChecks = async function rpChecks() {
           const f1 = (q("#mapInfo") || { textContent: "" }).textContent.includes("constructor/") && (q("#mapInfo") || { textContent: "" }).textContent.includes("1 file");
           const file = q('#mapBox [data-p="toString"]'); if (file) file.focus();
           const f2 = (q("#mapInfo") || { textContent: "" }).textContent.includes("toString") && (q("#mapInfo") || { textContent: "" }).textContent.includes("58.6 KB");
-          check("the map's details line works for a folder named constructor and a file named toString", !!dir && !!file && f1 && f2, (q("#mapInfo") || { textContent: "" }).textContent);
+          check("the map's details line works for a folder named constructor and a file named toString", !!dir && !!file && f1 && f2, JSON.stringify([!!dir, !!file, f1, f2, (q("#mapInfo") || { textContent: "" }).textContent]));
           await visit("#/map/constructor", () => state.route && state.route.path === "constructor" && q("#mapBox .m-c"));
           check("a map of a folder named constructor opens", state.route.path === "constructor" && qa("#mapBox .m-c").length === 1);
         } finally {
@@ -840,6 +871,7 @@ window.rpChecks = async function rpChecks() {
         check("the map route has one h1 and announces itself", sh.length === 1 && sh[0] === "Map of the repository" && await until(() => q("#srStatus").textContent === "Opened Map of the repository", 1500), sh.join("|") + " / " + q("#srStatus").textContent);
         check("every map cell is a link named with its path", cells.every(c => c.tagName === "A" && c.getAttribute("href").startsWith("#/") && (c.getAttribute("aria-label") || "").startsWith(c.dataset.p)), `${cells.filter(c => !(c.getAttribute("aria-label") || "").startsWith(c.dataset.p)).length} unnamed`);
         check("map file cells say size and type, and folder cells say how many files", cells.every(c => c.dataset.m ? /\d+ files? too small to draw, /.test(c.getAttribute("aria-label")) : c.dataset.file !== undefined ? /, [\d.]+ (B|KB|MB), \w+$/.test(c.getAttribute("aria-label")) : /, folder, \d+ files?, /.test(c.getAttribute("aria-label"))));
+        check("every map cell has its own key", new Set(cells.map(c => c.dataset.k)).size === cells.length && cells.every(c => /^(f|d|agg):/.test(c.dataset.k || "")), `${new Set(cells.map(c => c.dataset.k)).size} keys for ${cells.length} cells`);
         const tabs = cells.filter(c => c.getAttribute("tabindex") === "0");
         check("the map is one Tab stop", tabs.length === 1 && cells.every(c => c === tabs[0] || c.getAttribute("tabindex") === "-1"), `${tabs.length} cells have tabindex 0`);
         const sep = getComputedStyle(cells[0]);
@@ -912,7 +944,7 @@ window.rpChecks = async function rpChecks() {
     // Search, slice 1: headings. The index loads on first use, names rank first, and a result lands on its heading.
     {
       const until = async (test, ms = 4000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
-      const visit = async (hash, ready) => { location.hash = hash; return until(ready); };
+      const visit = async (hash, ready) => { if (location.hash === hash) renderRoute(true); else location.hash = hash; return until(ready); };
       // Each check runs alone, so one that cannot run (a build without the index) is a failure of that check only.
       const attempt = async (name, fn) => { try { const r = await fn(); check(name, r === true, r === true ? undefined : String(r)); } catch (e) { check(name, false, e.message); } };
       const tps = "handbook/policies/tps-reports.md", realOutputs = OUTPUTS.search.slice(), realFetch = window.fetch;
