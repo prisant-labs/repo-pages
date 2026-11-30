@@ -1435,8 +1435,9 @@ window.rpChecks = async function rpChecks() {
           // A Chromium build that runs the frame in the page's process runs no page timer during the layout, so the reply
           // arrives first. A build that gives up on a regular expression that backtracks too much finishes at once.
           if (got === "drew") { skip("slow layout: this browser finished the long style line before the timeout could fire"); return true; }
-          // Firefox runs the frame in the page's process too, but its timer fires once the layout yields. The page still waited.
-          if (got === "timeout" && worst >= 1000) { skip(`slow layout: this browser runs the diagram frame in the page's process, so the page waited ${Math.round(worst)} ms`); return true; }
+          // Firefox and WebKit run the frame in the page's process too, and Firefox's timer fires once the layout yields, after
+          // the page waited. Only the runner's engine name excuses that, so Chromium and Edge still fail if they lose isolation.
+          if (got === "timeout" && worst >= 1000 && (window.rpEngine === "firefox" || window.rpEngine === "webkit")) { skip(`slow layout: this browser runs the diagram frame in the page's process, so the page waited ${Math.round(worst)} ms`); return true; }
           const t0 = performance.now(), next = await diagram("flowchart TD\n  P --> Q"), nextMs = performance.now() - t0; // a fresh frame, not one still busy
           const refused = await diagram(slow); // in the page, a style line this long is refused before it reaches the frame
           return (got === "timeout" && worst < 400 && next.dataset.status === "drawn" && nextMs < 2500 && refused.dataset.status === "large" && qa("iframe.mermaid-frame").length === 1) || JSON.stringify({ got, worst: Math.round(worst), next: next.dataset.status, nextMs: Math.round(nextMs), refused: refused.dataset.status });

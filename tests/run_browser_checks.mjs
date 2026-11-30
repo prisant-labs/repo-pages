@@ -56,6 +56,7 @@ try {
   const offOrigin = [];
   await page.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== new URL(base).origin, r => { offOrigin.push(r.request().url()); r.abort(); });
   await page.exposeFunction("rpOffOrigin", () => offOrigin.slice());
+  await page.addInitScript(e => { window.rpEngine = e; }, engine); // a check that expects Chromium's frame isolation reads it
   await page.goto(base + route);
   await page.waitForSelector("#settingsBtn");
   await page.waitForFunction(name => document.title.includes(name), docName, { timeout: 15000 });

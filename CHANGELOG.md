@@ -37,7 +37,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Fixed
 
-- **Image-shape diagrams say "not supported" in Firefox and Safari.** The viewer recognized the blocked image by Chromium's wording, so Firefox and WebKit said the diagram could not be drawn. It now reads the `EncodingError` that every engine raises. No image was loaded in any engine, before or after.
+- **Image-shape diagrams say "not supported" in Firefox and WebKit, the engine behind Safari.** The viewer recognized the blocked image by Chromium's wording, so Firefox and WebKit said the diagram could not be drawn. It now reads the `EncodingError` that every engine raises. No image was loaded in any engine, before or after.
 - **Enter on a list link moves focus to the content in Firefox.** Firefox gives that click a `detail` of 1, so focus stayed on the page. An empty `pointerType` now counts as a keyboard click too.
 - **The sidebar is no longer an extra Tab stop in Firefox.** Firefox made its scrolling container a stop before the tree, with no name. The tree is one Tab stop again.
 
