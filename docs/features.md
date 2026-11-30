@@ -59,7 +59,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 - `t` moves to the file tree from anywhere outside a text field, opening the panel if it is hidden.
 - A Single-key shortcuts switch in Settings turns off `/`, `?`, `[` and `t`. Ctrl+K and Cmd+K always open Find.
 - An outline link or an in-document anchor moves focus to its heading. Outline links carry the section's address, so they open in a new tab too.
-- A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus.
+- A hidden panel, whether collapsed or a closed phone drawer, takes no focus. Opening the drawer moves focus into it, and Esc closes it and returns focus. While open, the drawer is a modal dialog: Tab stays inside it and the page behind it is inert.
 - The info and Referenced by popovers are dialogs. Focus moves in when one opens, and Esc or a Tab past either end closes it and returns focus to its button.
 - Next and Previous keep focus as the page changes. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
 - Each map cell is a link named with its path, size and type. The map is one Tab stop with arrow keys, and Left and Right step cells there, never files.

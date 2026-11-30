@@ -503,7 +503,7 @@ window.rpChecks = async function rpChecks() {
       if (await visit("#/search?q=tps", () => q("#searchPageInput"))) headings.push(["search", shellH1(), "Find files"]);
       const badH1 = headings.filter(([, got, want]) => got.length !== 1 || got[0] !== want).map(([k, got]) => `${k}: ${got.join("|") || "none"}`);
       check("one h1 on each kind of page", headings.length === 4 && !badH1.length, badH1.join("; ") || `${headings.length} routes`);
-      check("search result count is a status", q(".result-count") && q(".result-count").getAttribute("role") === "status");
+      check("the search count is spoken from one status region in the shell, not from the redrawn page", !!q(".result-count") && !q(".result-count").hasAttribute("role") && !!q("#srCount") && q("#srCount").getAttribute("role") === "status" && !q("#srCount").closest("#mainBody"));
       const facets = qa(".facet");
       check("search facets say which is pressed", pressedMatches(facets));
 
@@ -606,6 +606,12 @@ window.rpChecks = async function rpChecks() {
       // ![](x) gives alt="", which marks the image as decoration and is kept. Only an image with no alt at all is read as its URL.
       check("document images without alt text get the file name", JSON.stringify(alts) === JSON.stringify(["", "Red stapler", "My chart.png"]), JSON.stringify(alts));
       check("file card icon is hidden from screen readers", /class="big" aria-hidden="true"/.test(fileCard(FILES[0], "")));
+
+      // Screen-reader audit: names that do not depend on visible text, and a named breadcrumb and map.
+      check("the Find button has a name that holds when its text is hidden", q("#searchTrigger").getAttribute("aria-label") === "Find files");
+      if (doc && await visit("#/p/" + doc.path, () => q("#breadcrumb .crumb"))) check("the breadcrumb is a named navigation", q("#breadcrumb").tagName === "NAV" && !!q("#breadcrumb").getAttribute("aria-label"), q("#breadcrumb").tagName);
+      if (await visit("#/", () => state.route && state.route.kind === "home")) check("an empty breadcrumb is not a landmark", q("#breadcrumb").hidden);
+      if (await visit("#/map", () => q("#mapBox .m-c"))) check("the map's drawing container has a name", q("#mapBox").getAttribute("role") === "group" && /^Map of /.test(q("#mapBox").getAttribute("aria-label") || ""), q("#mapBox").getAttribute("aria-label"));
     }
 
     // CSV charts: types, the automatic choice, the demo files, the Total row, counts, the table fallback, untrusted text, and badge labels
@@ -990,7 +996,7 @@ window.rpChecks = async function rpChecks() {
           if (!await visit("#/search?q=required%20fields", () => q("#searchResults .result"))) return "no results";
           const link = qa("#searchResults a.result").find(a => /h-required-fields/.test(a.getAttribute("href")));
           const status = q(".result-count");
-          return (link && link.querySelector(".result-snip mark") && status.getAttribute("role") === "status" && /heading/.test(status.textContent)) || (link ? status.textContent : "no heading link");
+          return (link && link.querySelector(".result-snip mark") && /heading/.test(status.textContent)) || (link ? status.textContent : "no heading link");
         });
         await attempt("a heading result in Find is an option that shows the heading text", () => {
           openPalette("required fields");

@@ -486,6 +486,39 @@ try {
       check("Left and Right on the chart switch and its pickers do not step files", !!sel && afterKey.path === on.path && afterSel.path === on.path, `${on.path} -> ${afterKey.path} -> ${afterSel.path}`);
     } else res.skip.push("CSV chart keys: no CSV in the sample");
 
+    // Screen-reader audit: the CSV count and the search count are live regions that persist, and a link in a page's content moves focus to it.
+    if (sample.csv) {
+      await open(page, "#/p/" + sample.csv, () => document.querySelector("#csvTable thead"));
+      const csvNow = () => page.evaluate(() => { const c = document.getElementById("csvCount"); return { role: c.getAttribute("role"), text: c.textContent, kept: !!c.__keep }; });
+      await page.evaluate(() => { document.getElementById("csvCount").__keep = true; });
+      const c0 = await csvNow();
+      await keyFocus(page, "#csvFilter"); await page.keyboard.type("zzzqqq"); await page.waitForTimeout(250);
+      const c1 = await csvNow();
+      check("the CSV row count is a polite status region that keeps its element and changes its text", c0.role === "status" && c1.kept && c1.text !== c0.text && /^0 of /.test(c1.text), JSON.stringify([c0, c1]));
+    } else res.skip.push("CSV count: no CSV in the sample");
+    await open(page, "#/search?q=hand", () => document.getElementById("searchPageInput"));
+    await page.waitForTimeout(900);
+    const sc = () => page.evaluate(() => { const r = document.getElementById("srCount"); return r ? { role: r.getAttribute("role"), text: r.textContent, kept: !!r.__keep, inMain: !!r.closest("#mainBody") } : null; });
+    await page.evaluate(() => { const r = document.getElementById("srCount"); if (r) r.__keep = true; });
+    const s0 = await sc();
+    await page.keyboard.type("x"); await page.waitForTimeout(1100);
+    const s1 = await sc();
+    check("the search count is spoken from one status region outside the page that is redrawn, and its text follows the query", !!s0 && !!s1 && s0.role === "status" && !s1.inMain && s1.kept && /hand/.test(s0.text) && /handx/.test(s1.text) && s0.text !== s1.text, JSON.stringify([s0, s1]));
+    // Opening a result soon after the count changed must not let the old count be spoken after "Opened ...".
+    await open(page, "#/search?q=hand", () => document.querySelector("#searchResults a.result"));
+    await page.waitForTimeout(900);
+    await page.evaluate(() => renderRoute(true)); await page.waitForTimeout(100);
+    await keyFocus(page, "#searchResults a.result");
+    await page.keyboard.press("Enter"); await page.waitForTimeout(1000);
+    const stale = await page.evaluate(() => ({ count: (document.getElementById("srCount") || { textContent: "missing" }).textContent, hash: location.hash }));
+    check("leaving the search page soon after a count update leaves the count region empty", stale.count === "" && !/search/.test(stale.hash), JSON.stringify(stale));
+    await open(page, "#/f/handbook", () => document.querySelector("#mainBody .md-body a[href^='#/p/']"));
+    const contentHref = await page.evaluate(() => document.querySelector("#mainBody .md-body a[href^='#/p/']").getAttribute("href"));
+    await keyFocus(page, "#mainBody .md-body a[href^='#/p/']");
+    await page.keyboard.press("Enter"); await page.waitForTimeout(400);
+    const afterContent = await page.evaluate(() => ({ id: document.activeElement.id, hash: location.hash }));
+    check("Enter on a link inside a page's content moves focus to the content", afterContent.id === "mainBody" && afterContent.hash === contentHref, JSON.stringify(afterContent));
+
     // Outline links and in-document anchors move focus to the heading and leave the route alone.
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-body h2, .md-body h3"));
     await page.waitForTimeout(300);
@@ -774,6 +807,7 @@ try {
   await page.emulateMedia({ forcedColors: "none" });
 
   // At phone width the closed drawer takes no focus; opening it moves focus in, and Esc closes it.
+  await page.evaluate(() => document.getElementById("navReopen").focus());
   await page.setViewportSize({ width: 800, height: 900 }); await page.waitForTimeout(300);
   check("a closed drawer is inert", await page.evaluate(() => document.getElementById("navPanel").inert));
   await page.evaluate(() => document.getElementById("homeBtn").focus());
@@ -786,6 +820,61 @@ try {
   await page.keyboard.press("Escape"); await page.waitForTimeout(350);
   a = await active(page);
   check("Esc closes the drawer and returns focus to its opener", a.id === "navReopen" && (await page.evaluate(() => !document.getElementById("navPanel").classList.contains("mobile-open"))), a.id);
+  // Screen-reader audit at 375px: the Find button is named, and the open drawer is a modal dialog that holds Tab.
+  await page.setViewportSize({ width: 375, height: 800 }); await page.waitForTimeout(300);
+  const findSnap = await page.locator("#searchTrigger").ariaSnapshot();
+  check("the Find button keeps its name at phone width", /button "Find files"/.test(findSnap), findSnap);
+  const modalState = () => page.evaluate(() => { const p = document.getElementById("navPanel"); return { role: p.getAttribute("role"), modal: p.getAttribute("aria-modal"), name: p.getAttribute("aria-label"), mainInert: document.querySelector(".main-content").inert, skipInert: document.getElementById("skipContent").inert && document.getElementById("skipTree").inert }; });
+  const closedState = await modalState();
+  check("a closed drawer is no dialog and leaves the page live", !closedState.role && !closedState.modal && !closedState.mainInert && !closedState.skipInert, JSON.stringify(closedState));
+  await page.evaluate(() => document.getElementById("navReopen").focus());
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const openState = await modalState();
+  check("an open drawer is a named modal dialog and the page behind it is inert", openState.role === "dialog" && openState.modal === "true" && !!openState.name && openState.mainInert && openState.skipInert, JSON.stringify(openState));
+  const stopKey = () => page.evaluate(() => { const a = document.activeElement; return (a.closest("#navPanel") ? "in:" : "out:") + (a.id || a.dataset.file || a.dataset.view || a.dataset.g || a.className); });
+  for (const [name, keyName] of [["Tab", "Tab"], ["Shift+Tab", "Shift+Tab"]]) {
+    const stops = [];
+    for (let i = 0; i < 60; i++) { await page.keyboard.press(keyName); stops.push(await stopKey()); }
+    const distinct = new Set(stops);
+    check(`${name} cycles through the open drawer's controls and wraps`, stops.every(k => k.startsWith("in:")) && distinct.size >= 8 && distinct.size < stops.length, `${distinct.size} distinct of ${stops.length}, outside: ${stops.filter(k => !k.startsWith("in:")).length}`);
+  }
+  await page.keyboard.press("Escape"); await page.waitForTimeout(350);
+  const shut = await modalState(), back = await active(page);
+  check("Esc closes the drawer, removes the dialog role, makes the page live and returns focus to the opener", !shut.role && !shut.modal && !shut.mainInert && back.id === "navReopen", JSON.stringify([shut, back.id]));
+  // The ? key does nothing in the open drawer, Settings cycles Tab inside itself, and the README chip closes the drawer.
+  await page.evaluate(() => { location.hash = "#/p/handbook/dress-code.md"; }); await page.waitForTimeout(400);
+  const openDrawer = async () => { await page.evaluate(() => { document.activeElement.blur(); document.getElementById("navReopen").focus(); }); await page.keyboard.press("Enter"); await page.waitForTimeout(350); };
+  await openDrawer();
+  await page.keyboard.press("?"); await page.waitForTimeout(250);
+  const asked = await page.evaluate(() => ({ menu: document.getElementById("menu").classList.contains("show"), inPanel: !!document.activeElement.closest("#navPanel") }));
+  check("? in the open drawer opens no menu and keeps focus in the drawer", !asked.menu && asked.inPanel, JSON.stringify(asked));
+  await page.evaluate(() => document.getElementById("settingsBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(250);
+  const inSet = () => page.evaluate(() => !!document.activeElement.closest("#settingsDialog"));
+  await page.evaluate(() => document.getElementById("settingsClose").focus());
+  await page.keyboard.press("Shift+Tab"); const backFromClose = await inSet();
+  await page.evaluate(() => document.getElementById("settingsReset").focus());
+  await page.keyboard.press("Tab"); const fwdFromReset = await inSet();
+  check("Tab and Shift+Tab cycle inside Settings while the drawer is open", backFromClose && fwdFromReset, `${backFromClose} ${fwdFromReset}`);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(250);
+  await page.evaluate(() => { if (!document.getElementById("navPanel").classList.contains("mobile-open")) { document.getElementById("navReopen").focus(); } });
+  if (!(await page.evaluate(() => document.getElementById("navPanel").classList.contains("mobile-open")))) await page.keyboard.press("Enter"), await page.waitForTimeout(350);
+  await page.evaluate(() => document.getElementById("readmeChip").focus());
+  await page.keyboard.press("Enter"); await page.waitForTimeout(400);
+  const chip = await page.evaluate(() => ({ open: document.getElementById("navPanel").classList.contains("mobile-open"), mainInert: document.querySelector(".main-content").inert, path: state.route.path, id: document.activeElement.id }));
+  check("the README link in the drawer closes it, leaves the page live and focuses the content", !chip.open && !chip.mainInert && chip.path === "README.md" && chip.id === "mainBody", JSON.stringify(chip));
+  // Widening past the breakpoint ends the drawer, so narrowing again does not bring it back over Find, and the two never undo each other's inert state.
+  await page.evaluate(() => { location.hash = "#/p/handbook/dress-code.md"; }); await page.waitForTimeout(400);
+  await openDrawer();
+  await page.setViewportSize({ width: 1000, height: 800 }); await page.waitForTimeout(300);
+  await page.keyboard.press("Control+k"); await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 375, height: 800 }); await page.waitForTimeout(300);
+  const under = await page.evaluate(() => ({ pal: document.getElementById("paletteBackdrop").classList.contains("show"), drawer: document.getElementById("navPanel").classList.contains("mobile-open"), skip: document.getElementById("skipContent").inert && document.getElementById("skipTree").inert, layout: document.querySelector(".layout").inert }));
+  check("narrowing the window under Find does not reopen the drawer or undo Find's inert state", under.pal && !under.drawer && under.skip && under.layout, JSON.stringify(under));
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  const freed = await page.evaluate(() => ({ pal: document.getElementById("paletteBackdrop").classList.contains("show"), skip: document.getElementById("skipContent").inert || document.getElementById("skipTree").inert, layout: document.querySelector(".layout").inert, main: document.querySelector(".main-content").inert }));
+  check("closing Find leaves nothing inert", !freed.pal && !freed.skip && !freed.layout && !freed.main, JSON.stringify(freed));
+  await page.evaluate(() => document.getElementById("navReopen").focus());
+  await page.setViewportSize({ width: 800, height: 900 }); await page.waitForTimeout(300);
   // In the drawer, Space opens a file and leaves the drawer open; Enter opens one, closes the drawer and moves to the content.
   const drawer = () => page.evaluate(() => { const el = document.activeElement; return { open: document.getElementById("navPanel").classList.contains("mobile-open"), file: el.dataset.file || null, id: el.id, path: state.route && state.route.path }; });
   await page.keyboard.press("Enter"); await page.waitForTimeout(350);
