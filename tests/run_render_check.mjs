@@ -277,6 +277,9 @@ const BEACONS = [
   "stateDiagram-v2\n  A --> B\n  classDef c fill:u\\72l(//rp-beacon.invalid/fixture-state)\n  class A c",
   "block-beta\n  a b\n  style a fill:url(//rp-beacon.invalid/fixture-block)",
   'C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $bgColor="url(//rp-beacon.invalid/fixture-c4)")',
+  // A url() escaped inside a custom property, which the browser keeps as written. It must not reach the drawing either,
+  // because a reader can open the drawing in a tab of its own.
+  "stateDiagram-v2\n  A --> B\n  classDef c --a:u\\72l(//rp-beacon.invalid/fixture-custom),mask-image:var(--a)\n  class A c",
 ];
 const fixtures = [
   {
@@ -319,8 +322,17 @@ const fixtures = [
         async verify(page, problems) {
           await page.waitForFunction(settled, null, { timeout: 15000 }).catch(() => {});
           const seen = await page.evaluate(() => [...document.querySelectorAll(".mermaid-block")].map(b => b.dataset.status));
-          if (seen.length !== 7 || seen[0] !== "unsupported" || seen.slice(1).some(s => s !== "drawn")) problems.push(`beacon.md: the image shape must show its source as not supported, and the rest must draw (${seen.join(", ")})`);
-          return { blocks: seen };
+          if (seen.length !== BEACONS.length || seen[0] !== "unsupported" || seen.slice(1).some(s => s !== "drawn")) problems.push(`beacon.md: the image shape must show its source as not supported, and the rest must draw (${seen.join(", ")})`);
+          // Open each drawing by itself, as "Open image in new tab" does. Its requests are recorded with the page's.
+          const urls = await page.evaluate(() => [...document.querySelectorAll(".mermaid-svg img")].map(i => i.src));
+          const opened = [];
+          for (const u of urls) {
+            const tab = await page.context().newPage();
+            try { await tab.goto(u, { timeout: 5000 }); await tab.waitForTimeout(300); opened.push(await tab.evaluate(() => String(self.origin))); } catch (e) { opened.push("refused"); }
+            await tab.close();
+          }
+          if (opened.some(o => o === new URL(page.url()).origin)) problems.push(`beacon.md: a drawing opened by itself ran on the site's origin (${opened.join(", ")})`);
+          return { blocks: seen, opened };
         },
       },
       plainRoute(["_viewer/vendor/" + lib], "plain.md"),

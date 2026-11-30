@@ -1309,7 +1309,7 @@ window.rpChecks = async function rpChecks() {
       const leftovers = () => qa('[id^="rp-mm-"], [id^="drp-mm-"], [id^="irp-mm-"]').filter(e => !e.closest(".mermaid-block") && !hosts.some(h => h.contains(e))).length;
       // Mermaid's own raw output from the frame, with the viewer's settings, for what DOMPurify would hide.
       const raw = (src, theme = "light") => renderInFrame(src, theme).then(r => r.svg, e => "ERROR " + String(e && e.message || e));
-      // A drawn diagram is an <img> of a blob URL. parsed() reads its SVG without drawing it; rendered() draws a copy
+      // A drawn diagram is an <img> of a data: URL. parsed() reads its SVG without drawing it; rendered() draws a copy
       // inline, off screen, for measuring. Only the checks ever put a diagram's SVG into the page.
       const hosts = [];
       const svgText = async b => { const img = b && b.querySelector(".mermaid-svg img"); return img ? (await fetch(img.src)).text() : ""; };
@@ -1324,9 +1324,9 @@ window.rpChecks = async function rpChecks() {
             && d && !d.open && sum && sum.textContent === "Source" && d.querySelector("pre code").textContent.includes("flowchart TD");
           return ok || JSON.stringify({ status: b && b.dataset.status, svg: !!svg, open: d && d.open });
         });
-        await attempt("a drawn diagram is an image of a blob URL with alt text, and keeps its arrowheads and styles", async () => {
+        await attempt("a drawn diagram is an image of a data: URL with alt text, and keeps its arrowheads and styles", async () => {
           const b = q(".md-body .mermaid-block"), img = b.querySelector(".mermaid-svg img"), svg = await parsed(b), name = img ? img.alt : "";
-          const ok = svg && img.src.startsWith("blob:") && /^Diagram: .+\. The source is below\.$/.test(name) && !b.querySelector(".mermaid-svg svg")
+          const ok = svg && img.src.startsWith("data:image/svg+xml;base64,") && /^Diagram: .+\. The source is below\.$/.test(name) && !b.querySelector(".mermaid-svg svg")
             && img.complete && img.naturalWidth > 0 && svg.querySelectorAll("marker").length > 0 && [...svg.querySelectorAll("[marker-end]")].some(p => /^url\(#/.test(p.getAttribute("marker-end")))
             && (svg.querySelector("style") || {}).textContent?.length > 500 && !svg.querySelector("a, foreignObject, script");
           return ok || JSON.stringify({ name, src: img && img.src.slice(0, 20), markers: svg && svg.querySelectorAll("marker").length });
@@ -1347,13 +1347,14 @@ window.rpChecks = async function rpChecks() {
           const fill = async () => { const s = await rendered(q(".md-body .mermaid-block")), n = s && s.querySelector(".node rect, .node polygon, .node path"); return n ? getComputedStyle(n).fill : ""; };
           PREFS.theme = "light"; applyTheme(); await settle();
           const lightUrl = q(".md-body .mermaid-svg img").src, light = [q(".md-body .mermaid-block").dataset.theme, await fill()];
+          const redrawn = () => q(".md-body .mermaid-svg img").src !== lightUrl;
           PREFS.theme = "dark"; applyTheme(); await settle();
           const dark = [q(".md-body .mermaid-block").dataset.theme, await fill()];
-          const revoked = q(".md-body .mermaid-svg img").src !== lightUrl && await fetch(lightUrl).then(() => false, () => true); // the old image's URL is gone
+          const replaced = redrawn();
           mdDocTheme = "light"; applyDocTheme(); await settle(); // the Doc theme setting wins inside a document
           const forced = q(".md-body .mermaid-block").dataset.theme;
           mdDocTheme = savedDoc[2]; PREFS.theme = savedPrefs.theme; applyTheme(); await settle();
-          return (light[0] === "light" && dark[0] === "dark" && light[1] === "rgb(236, 236, 255)" && dark[1] === "rgb(31, 32, 32)" && forced === "light" && revoked) || JSON.stringify({ light, dark, forced, revoked });
+          return (light[0] === "light" && dark[0] === "dark" && light[1] === "rgb(236, 236, 255)" && dark[1] === "rgb(31, 32, 32)" && forced === "light" && replaced) || JSON.stringify({ light, dark, forced, replaced });
         });
         await attempt("labels measured in the frame fit their shapes in the page", async () => {
           // The frame measures text; the page shows it. If their fonts differed, a label would spill out of its box here.
@@ -1374,9 +1375,25 @@ window.rpChecks = async function rpChecks() {
             && getComputedStyle(wb).overflowX === "auto" && (ob.scrollWidth > ob.clientWidth || (!ob.hasAttribute("tabindex") && !ob.hasAttribute("role")));
           return ok || JSON.stringify({ wide: [wimg.getBoundingClientRect().width, wv, wb.scrollWidth, wb.clientWidth, wb.scrollLeft, wb.tabIndex, wb.getAttribute("aria-label")], org: [oimg.getBoundingClientRect().width, ov, ob.tabIndex] });
         });
-        await attempt("a Gantt chart is drawn to the column's width, not the frame's", async () => {
-          const b = await diagram("gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section S\n  Write :a1, 2024-01-01, 10d\n  Test :after a1, 5d"), box = b.querySelector(".mermaid-svg"), img = box.querySelector("img");
-          return (b.dataset.status === "drawn" && img.getBoundingClientRect().width <= box.clientWidth + 1) || JSON.stringify({ status: b.dataset.status, drawn: img && img.getBoundingClientRect().width, column: box.clientWidth });
+        await attempt("a Gantt chart is drawn to the column's width, not the frame's, and never narrower than 700 pixels", async () => {
+          const gantt = "gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section S\n  Write :a1, 2024-01-01, 10d\n  Test :after a1, 5d";
+          const b = await diagram(gantt), box = b.querySelector(".mermaid-svg"), img = box.querySelector("img");
+          const want = Math.max(MERMAID_GANTT_MIN, box.clientWidth), drawn = img && img.getBoundingClientRect().width;
+          // A narrow column, as on a phone: the chart keeps 700 pixels, so its axis labels do not overlap, and scrolls.
+          const narrow = document.createElement("div"); narrow.style.width = "343px"; boxes.push(narrow); q("article.md-body").append(narrow);
+          narrow.append(...(await renderMd("```mermaid\n" + gantt + "\n```\n", "")).node.childNodes); await drawDiagrams(narrow);
+          const nb = narrow.querySelector(".mermaid-block .mermaid-svg"), nimg = nb && nb.querySelector("img");
+          const nw = nimg && nimg.getBoundingClientRect().width;
+          return (b.dataset.status === "drawn" && Math.abs(drawn - want) <= 2 && nb && nb.clientWidth <= 343 && Math.abs(nw - MERMAID_GANTT_MIN) <= 2 && nb.scrollWidth > nb.clientWidth)
+            || JSON.stringify({ status: b.dataset.status, drawn, column: box.clientWidth, narrow: [nw, nb && nb.clientWidth] });
+        });
+        await attempt("a directive cannot ask for a huge drawing, and a drawing over 20,000 pixels shows its source", async () => {
+          const spaced = await diagram('%%{init: {"flowchart": {"nodeSpacing": 100000000, "rankSpacing": 100000000}, "gantt": {"useWidth": 100000000}, "fontSize": 100000}}%%\nflowchart TD\n  A --> B --> C\n  A --> D');
+          const img = spaced.querySelector(".mermaid-svg img"), size = img ? [img.width, img.height] : null;
+          const long = await diagram("flowchart LR\n" + Array.from({ length: 110 }, (_, i) => `  n${i}[Step number ${i}] --> n${i + 1}[Step number ${i + 1}]`).join("\n"));
+          const note = long.querySelector(".mermaid-note").textContent;
+          return (spaced.dataset.status === "drawn" && size && Math.max(...size) < 2000 && long.dataset.status === "large" && /20,000 pixels/.test(note) && !long.querySelector(".mermaid-svg *") && long.querySelector("details").open)
+            || JSON.stringify({ spaced: spaced.dataset.status, size, long: long.dataset.status, note: note.slice(0, 80) });
         });
         await attempt("a broken diagram shows its source and the whole message, and the page goes on", async () => {
           const box = await fixture("```mermaid\nflowchart TD\n  A -->\n```\n\nAfter the diagram.\n");
@@ -1415,9 +1432,9 @@ window.rpChecks = async function rpChecks() {
           let got;
           try { got = await renderInFrame(slow, "light").then(() => "drew", e => e && e.timeout ? "timeout" : String(e.message)); }
           finally { clearInterval(iv); mermaidTimeout = saved; }
-          // Some Chromium builds give up on a regular expression that backtracks too much and finish at once. There the
-          // line is not slow, so the timeout cannot be tested with it.
-          if (got === "drew") { skip("slow layout: this browser lays the long style line out quickly, so the timeout is not exercised"); return true; }
+          // A Chromium build that runs the frame in the page's process runs no page timer during the layout, so the reply
+          // arrives first. A build that gives up on a regular expression that backtracks too much finishes at once.
+          if (got === "drew") { skip("slow layout: this browser finished the long style line before the timeout could fire"); return true; }
           const t0 = performance.now(), next = await diagram("flowchart TD\n  P --> Q"), nextMs = performance.now() - t0; // a fresh frame, not one still busy
           const refused = await diagram(slow); // in the page, a style line this long is refused before it reaches the frame
           return (got === "timeout" && worst < 400 && next.dataset.status === "drawn" && nextMs < 2500 && refused.dataset.status === "large" && qa("iframe.mermaid-frame").length === 1) || JSON.stringify({ got, worst: Math.round(worst), next: next.dataset.status, nextMs: Math.round(nextMs), refused: refused.dataset.status });
@@ -1491,7 +1508,7 @@ window.rpChecks = async function rpChecks() {
           "dropped semicolon, block style": `block-beta\n  a b\n  style a fill:#fff,fill:u;rl(${B("semi-block")})`,
           "dropped semicolon, C4": `C4Context\n  Person(a, "A")\n  UpdateElementStyle(a, $fontColor="style:#f00", $bgColor="u;rl(${B("semi-c4")})")`,
           "dropped semicolon, image-set": `classDiagram\n  class A\n  style A fill:#fff,background-image:image-se;t("${H("semi-imageset.png")}" 1x)`,
-          // A url() inside a custom property, which the page's CSS filter sees only as written. The <img> stops it.
+          // A url() inside a custom property, which the browser keeps as written. The filter drops any declaration with a backslash.
           "custom property, state classDef": `stateDiagram-v2\n  A --> B\n  classDef c --a:u\\72l(${B("custom-state")}),mask-image:var(--a)\n  class A c`,
           "custom property, block classDef": `block-beta\n  a b\n  classDef c --a:u\\72l(${B("custom-block")}),mask-image:var(--a)\n  class a c`,
           "custom property, flowchart classDef": `flowchart TD\n  A --> B\n  classDef c --a:u\\72l(${B("custom-fc")}),background-image:var(--a),mask-image:var(--a)\n  class A c`,
@@ -1514,10 +1531,8 @@ window.rpChecks = async function rpChecks() {
           for (const [name, src] of Object.entries(FETCH)) {
             const b = await diagram(src), svg = await parsed(b);
             b.closest(".rp-check-fixture").querySelectorAll("*").forEach(e => { const s = getComputedStyle(e); s.backgroundImage; s.fill; });
-            // The page's filter keeps a custom property as written, so only the <img> stops those: no text test for them.
-            const custom = name.startsWith("custom property");
-            if (svg && !custom && [...svg.querySelectorAll("*")].some(e => [...e.attributes].some(a => /rp-beacon/.test(a.value)))) bad.push(`${name}: an attribute kept the address`);
-            if (svg && !custom &&[...svg.querySelectorAll("style")].some(s => /rp-beacon/.test(s.textContent))) bad.push(`${name}: a style kept the address`);
+            if (svg && [...svg.querySelectorAll("*")].some(e => [...e.attributes].some(a => /rp-beacon/.test(a.value)))) bad.push(`${name}: an attribute kept the address`);
+            if (svg && [...svg.querySelectorAll("style")].some(s => /rp-beacon/.test(s.textContent))) bad.push(`${name}: a style kept the address`);
           }
           await wait(500);
           const fetched = (await offOrigin()).slice(before);
@@ -1556,7 +1571,18 @@ window.rpChecks = async function rpChecks() {
           const review = await diagram("flowchart TD\n  A --> B\n" + Array(24).fill(line(284)).join("\n"));
           return (long.dataset.status === "large" && many.dataset.status === "large" && review.dataset.status === "large" && cap.dataset.status !== "large" && ms < 2000) || JSON.stringify({ long: long.dataset.status, many: many.dataset.status, cap: cap.dataset.status, ms: Math.round(ms), review: review.dataset.status });
         });
-        await attempt("after one layout runs out of time, the rest of the page shows source", async () => {
+        const slowRel = "classDiagram\n" + Array.from({ length: 900 }, (_, i) => `C${i % 300}-->C${(i * 7 + 3) % 300}`).join("\n"); // about 3 seconds in Edge
+        // Some Chromium builds run the diagram frame in the page's process. There the page runs no timer while the frame
+        // lays a diagram out, so a layout timeout cannot fire, and the checks that need one are skipped by name.
+        const shared = await (async () => {
+          let last = performance.now(), worst = 0;
+          const iv = setInterval(() => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; }, 20);
+          await renderInFrame(slowRel, "light").catch(() => {});
+          clearInterval(iv);
+          return Math.max(worst, performance.now() - last) > 1000;
+        })();
+        const timed = (name, fn) => shared ? (skip(`${name}: this browser runs the diagram frame in the page's process, so a layout timeout cannot fire`), Promise.resolve()) : attempt(name, fn);
+        await timed("after one layout runs out of time, the rest of the page shows source", async () => {
           const saved = mermaidTimeout; mermaidTimeout = 1; // shorter than any layout
           let first, second;
           try { first = await diagram("flowchart TD\n  T1 --> T2"); } finally { mermaidTimeout = saved; }
@@ -1564,11 +1590,57 @@ window.rpChecks = async function rpChecks() {
           const third = await diagram("flowchart TD\n  V1 --> V2");
           return (first.dataset.status === "large" && /took longer/.test(first.querySelector(".mermaid-note").textContent) && second.dataset.status === "large" && /rest of this page/.test(second.querySelector(".mermaid-note").textContent) && third.dataset.status === "drawn") || JSON.stringify([first.dataset.status, second.dataset.status, third.dataset.status]);
         });
-        await attempt("a removed diagram's blob URL is revoked", async () => {
-          const b = await diagram("flowchart TD\n  R1 --> R2"), url = b.querySelector(".mermaid-svg img").src, live = await fetch(url).then(() => true, () => false);
-          b.remove(); await wait(50);
-          const gone = await fetch(url).then(() => false, () => true);
-          return (live && gone && !diagramUrls.has(url)) || JSON.stringify({ live, gone });
+        await attempt("no escaped CSS survives into a drawn diagram, and Mermaid's own CSS is kept", async () => {
+          const b = await diagram("stateDiagram-v2\n  A --> B\n  classDef c --a:u\\72l(//rp-beacon.invalid/escaped),mask-image:var(--a);fill:#f00\n  class A c"), text = await svgText(b);
+          const plain = await svgText(await diagram("flowchart TD\n  E1 --> E2"));
+          const inline = safeInlineCss("--a:u\\72l(//rp-beacon.invalid/x);fill:red;--mermaid-font-family:trebuchet ms");
+          return (b.dataset.status === "drawn" && !text.includes("\\") && !/rp-beacon/.test(text) && /--mermaid-font-family/.test(plain) && plain.length > 5000
+            && !inline.includes("\\") && /fill: red/.test(inline) && /--mermaid-font-family/.test(inline)) || JSON.stringify({ status: b.dataset.status, slash: text.includes("\\"), inline });
+        });
+        await attempt("statement and nesting caps refuse a diagram before it reaches layout", async () => {
+          const rel = n => "classDiagram\n" + Array.from({ length: n }, (_, i) => `C${i % 400}-->C${(i * 7 + 3) % 400}`).join("\n");
+          const nest = d => { let t = "a-->b"; for (let i = 0; i < d; i++) t = `state s${i} {\n${t}\n}`; return "stateDiagram-v2\n" + t; };
+          const t0 = performance.now(), many = await diagram(rel(1001)), deep = await diagram(nest(101)), semis = await diagram("flowchart TD\n" + Array(1001).fill("a-->b").join(";")), ms = performance.now() - t0;
+          const er = await diagram("erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  CUSTOMER {\n    string name\n  }\n  ORDER }o--|| CUSTOMER : has");
+          const st = [many, deep, semis].map(b => b.dataset.status), note = many.querySelector(".mermaid-note").textContent;
+          return (st.every(s => s === "large") && /1,000 statements, 100 levels/.test(note) && ms < 1000 && er.dataset.status === "drawn") || JSON.stringify({ st, er: er.dataset.status, ms: Math.round(ms), note: note.slice(0, 80) });
+        });
+        // A layout that times out keeps the old frame's process busy until it ends, and a new frame can land in that process.
+        await timed("a layout that times out after the reader leaves its page does not stop or mislabel the next page's diagrams", async () => {
+          const saved = mermaidTimeout; mermaidTimeout = 400;
+          let pending;
+          try { pending = fixture("```mermaid\n" + slowRel + "\n```\n"); await until(() => mermaidWaiting.size > 0, 4000); }
+          finally { mermaidTimeout = saved; }
+          routeToken++; // the reader opens another page while the slow layout runs
+          const next = await diagram("flowchart TD\n  N1 --> N2"), slow = (await pending).querySelector(".mermaid-block");
+          const note = next.querySelector(".mermaid-note").textContent;
+          return (slow.dataset.status === "large" && /took longer/.test(slow.querySelector(".mermaid-note").textContent) && next.dataset.status === "drawn")
+            || JSON.stringify({ slow: slow.dataset.status, next: next.dataset.status, note: note.slice(0, 90) });
+        });
+        await timed("a frame that cannot start behind a busy layout says so on the next page, and a later visit draws", async () => {
+          // Edge left a new frame unable to start only when the reader changed pages during the slow layout, so this does too.
+          // 300 nested states take about 6 seconds; the check sends them to the frame directly, past the nesting cap.
+          let deep = "a-->b"; for (let i = 0; i < 300; i++) deep = `state s${i} {\n${deep}\nx${i}-->y${i}\n}`;
+          const saved = [mermaidTimeout, mermaidReadyTimeout], block = () => q(".md-body .mermaid-block");
+          let got, next, note = "", later;
+          try {
+            mermaidTimeout = 1500; mermaidReadyTimeout = 300;
+            // On the queue, as the viewer draws, so the next page's diagram waits for it.
+            const slow = mermaidQueue.then(() => renderInFrame("stateDiagram-v2\n" + deep, "light")); mermaidQueue = slow.catch(() => {});
+            const run = slow.then(() => "drew", e => e && e.timeout ? "timeout" : String(e && e.message));
+            await wait(300);
+            const away = FILES.find(f => /\.md$/i.test(f.path) && f.path !== org);
+            location.hash = "#/p/" + away.path; // the reader moves to another page while the slow layout runs
+            got = await run;
+            await visit("#/p/" + org, () => block() && block().dataset.status !== "pending"); // and then to a page with a diagram
+            next = block().dataset.status; note = block().querySelector(".mermaid-note").textContent;
+          } finally { [mermaidTimeout, mermaidReadyTimeout] = saved; }
+          renderRoute(true); // a later visit, with the usual wait for the frame
+          await until(() => block() && block().dataset.status !== "pending", 15000);
+          later = block().dataset.status;
+          if (got === "timeout" && next === "drawn") { skip("busy frame: this browser started the new frame in a free process"); return later === "drawn" || later; }
+          return (got === "timeout" && next === "failed" && /still busy with a slow diagram/.test(note) && !/could not be loaded|took too long/.test(note) && later === "drawn")
+            || JSON.stringify({ got, next, note: note.slice(0, 90), later });
         });
         await attempt("the inserted SVG keeps no outside url(), even from a style Mermaid passes through", () => {
           const css = '#x{fill:red}.n{background:url(//rp-beacon.invalid/sheet)}@import url(//rp-beacon.invalid/import);.m{fill:url(#ok)}';
