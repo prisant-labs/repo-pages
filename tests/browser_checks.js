@@ -621,7 +621,7 @@ window.rpChecks = async function rpChecks() {
       const badDates = dates.filter(([s, v]) => day(s) !== v).map(([s]) => s);
       check("CSV chart reads dates and ISO weeks", has && !badDates.length, badDates.join(" | "));
 
-      const load = async path => { const f = BY_PATH[path]; if (!f) return null; const rows = parseCsv((await fetchText(f)).replace(/^﻿/, "").trim(), ","); return { head: rows[0], body: rows.slice(1) }; };
+      const load = async path => { const f = BY_PATH[path]; if (!f) return null; const rows = csvRows(await fetchText(f), ","); return { head: rows[0], body: rows.slice(1) }; };
       const ledger = "projects/rounding-incident/ledger-sample.csv", market = "projects/jump-to-conclusions-mat/market-sizing.csv", tps = "data/tps-reports-filed.csv";
       const choose = async path => { const t = await load(path); const p = has && t && csvPlan(t.head, t.body); return p ? [p.cols[p.x].name, p.y < 0 ? "" : p.cols[p.y].name, p.agg].join("/") : "none"; };
       const got = has ? [await choose(ledger), await choose(market), await choose(tps), await choose("handbook/holidays.csv"), await choose("data/stapler-requisitions.csv"), await choose("neighbors/chotchkies/menu.csv")] : [];
@@ -644,15 +644,20 @@ window.rpChecks = async function rpChecks() {
         check("a CSV shows a Table and Chart switch with pressed states", qa("#csvSwitch button").length === 2 && q('#csvSwitch [data-view="table"]').getAttribute("aria-pressed") === "true" && q('#csvSwitch [data-view="chart"]').getAttribute("aria-pressed") === "false" && !q("#csvSwitch").hidden);
         const shown = await chartOn();
         check("the ledger opens as a line of the remainder by week", shown && q("#csvChart .cc-line") && qa("#csvChart .cc-pt:not(.cc-hover)").length === 8 && labels()[0] === "2026-W01" && labels().length === 8 && q("#csvChart .csv-chart-title").textContent === "Sum of remainder by posted", `${labels().length} points`);
-        check("the chart has a text alternative and a table", !!shown && /^Line chart of sum of remainder by posted, 8 points/.test(q("#csvChart svg").getAttribute("aria-label")) && q("#csvSwitch [aria-pressed=true]").dataset.view === "chart" && q("#csvTableBox").hidden && !q("#csvChart").hidden);
+        const alt = q("#csvChart svg") && q("#csvChart svg").getAttribute("aria-label"), hidden = q("#csvChart table.sr-only");
+        check("the chart has a text alternative and a table of its values", !!shown && /^Line chart of sum of remainder by posted, 8 points/.test(alt) && !!hidden && hidden.querySelector("caption").textContent === alt && hidden.querySelectorAll("tbody tr").length === 8 && hidden.querySelector("tbody tr").textContent === "2026-W010.0051" && q("#csvSwitch [aria-pressed=true]").dataset.view === "chart" && q("#csvTableBox").hidden && !q("#csvChart").hidden, alt);
         const over = q("#csvChart svg rect[fill=transparent]"); const box = over && over.getBoundingClientRect();
         if (over) over.dispatchEvent(new PointerEvent("pointermove", { clientX: box.left + 5, clientY: box.top + 20, bubbles: true }));
         check("hovering the line shows a tooltip with the value", !!over && q("#csvChart .cc-tip").getAttribute("visibility") === "visible" && /2026-W01: 0\.0051/.test(q("#csvChart .cc-tip text").textContent), over ? q("#csvChart .cc-tip text").textContent : "no plot");
         // The table keeps its own sort when the reader goes to the chart and back
         q('#csvSwitch [data-view="table"]')?.click();
+        const filter = q("#csvFilter"); if (filter) { filter.value = "ACCT-2"; filter.dispatchEvent(new Event("input")); }
         q('#csvTable .csv-sort[data-col="3"]')?.click();
+        const tableRows = () => qa("#csvTable tbody tr").map(r => [r.children[2].textContent, r.children[4].getAttribute("title")]);
+        const before = JSON.stringify(tableRows());
         q('#csvSwitch [data-view="chart"]')?.click(); q('#csvSwitch [data-view="table"]')?.click();
-        check("going back to the table keeps its sort", !!q("#csvSwitch") && !q("#csvTableBox").hidden && q("#csvChart").hidden && q('#csvTable th[aria-sort]') && q("#csvTable th[aria-sort] .csv-sort").dataset.col === "3" && !q("#csvTools").hidden);
+        const amounts = tableRows().map(r => +r[1]);
+        check("going back to the table keeps its sort and filter", !!q("#csvSwitch") && !q("#csvTableBox").hidden && q("#csvChart").hidden && !q("#csvTools").hidden && q("#csvTable th[aria-sort]")?.getAttribute("aria-sort") === "ascending" && q("#csvTable th[aria-sort] .csv-sort")?.dataset.col === "3" && q("#csvFilter")?.value === "ACCT-2" && amounts.length > 1 && amounts.every((v, i) => !i || amounts[i - 1] <= v) && tableRows().every(r => r[0].startsWith("ACCT-2")) && JSON.stringify(tableRows()) === before, `${amounts.length} rows`);
       } else skip("CSV chart on the ledger: no ledger in the sample");
       if (BY_PATH[market]) {
         await csvPage(market); const shown = await chartOn();
@@ -669,7 +674,9 @@ window.rpChecks = async function rpChecks() {
         if (shown) pickIn("X axis", col("week"));
         check("a number column on X draws a line", shown && !!q("#csvChart .cc-line") && !bars());
         if (shown) pickIn("Combine rows by", "count");
-        check("counting rows ignores the Y axis", shown && q("#csvChart select:disabled") !== null && /^Count of rows by week/.test(q("#csvChart .csv-chart-title").textContent));
+        const weeks = new Map(); t.body.forEach(r => weeks.set(+r[col("week")], (weeks.get(+r[col("week")]) || 0) + 1));
+        const shownCounts = labels().map((l, i) => [+l, +values()[i]]).sort((a, b) => a[0] - b[0]);
+        check("counting rows ignores the Y axis and plots the row counts", shown && q("#csvChart select:disabled") !== null && /^Count of rows by week/.test(q("#csvChart .csv-chart-title").textContent) && JSON.stringify(shownCounts) === JSON.stringify([...weeks].sort((a, b) => a[0] - b[0])), shownCounts.length + " weeks");
       } else skip("CSV chart on the TPS reports: no such file in the sample");
       if (BY_PATH["handbook/holidays.csv"]) {
         await csvPage("handbook/holidays.csv"); const shown = await chartOn();
@@ -690,6 +697,38 @@ window.rpChecks = async function rpChecks() {
         check("many categories are grouped as Other", s.pts.length === 30 && s.pts[29].label === "Other (11)" && s.pts.reduce((a, p) => a + p.v, 0) === 5050);
         const long = csvPlan(["d", "n"], Array.from({ length: 5000 }, (_, i) => [new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10), String(i % 97)])), ls = csvSeries(long, 0, 1, "sum", false);
         check("a long series is reduced and keeps its extremes", ls.pts.length <= 2000 && ls.reduced === 5000 && Math.max(...ls.pts.map(p => p.v)) === 96 && Math.min(...ls.pts.map(p => p.v)) === 0);
+
+        // Review fixes: a tick loop that cannot end, collapsed scales, overflow, real dates, the Total rule, many labels, speed, headers
+        const t0 = performance.now(), flat = csvTicks(1e16, 1e16 + 2, 5), flat2 = csvTicks(1e12, 1e12 + 1, 5);
+        check("ticks are finite by construction", performance.now() - t0 < 500 && flat.length <= 12 && flat2.length <= 12 && csvTicks(5, 5, 5).length >= 2 && csvTicks(NaN, 1, 5).length === 0 && csvTicks(-1e308, 1e308, 5).length <= 12);
+        const draws = [[["a", "1e16-ish", "1e16+2"], "10000000000000000", "10000000000000002"], [["a", "x", "y"], "1000000000000", "1000000000001"], [["a", "x", "y"], "1" + "0".repeat(308), "1" + "0".repeat(308)]];
+        const bad = [];
+        for (const [, v1, v2] of draws) {
+          const pl = csvPlan(["k", "n"], [["a", v1], ["a", v2], ["b", "5"], ["c", "6"]]), box = document.createElement("div"); document.body.append(box);
+          try { csvChart(box, pl)(); if (/NaN|Infinity/.test(box.innerHTML)) bad.push(v1.slice(0, 6)); } catch (e) { bad.push(v1.slice(0, 6) + " threw"); }
+          box.remove();
+        }
+        const over = csvSeries(csvPlan(["k", "n"], [["a", "1" + "0".repeat(308)], ["a", "1" + "0".repeat(308)], ["b", "5"]]), 0, 1, "sum", false);
+        check("charts never draw NaN or Infinity, and an overflowing sum is dropped with a note", !bad.length && over.dropped === 1 && over.pts.length === 1 && over.pts[0].label === "b", bad.join());
+        check("an ISO week must exist in its year", csvDate("2021-W53") === null && csvDate("2025-W53") === null && csvDate("2020-W53") === Date.UTC(2020, 11, 28) && csvDate("2026-W53") !== null && csvDate("2026-W54") === null);
+        check("a date and time must be a real calendar day", csvDate("2026-02-31T00:00Z") === null && csvDate("2026-02-28T10:00Z") === Date.UTC(2026, 1, 28, 10) && csvDate("2026-02-28T24:00Z") === null);
+        const rewards = csvPlan(["k", "n"], grid("A|1", "B|2", "Total Rewards|3"));
+        check("only a row labeled exactly Total or Totals is held out", !!rewards && rewards.total === null && csvSeries(rewards, 0, 1, "sum", false).pts.length === 3 && !!csvPlan(["k", "n"], grid("A|1", "B|2", "C|3", " totals |6")).total);
+        const dated = csvPlan(["label", "d", "n"], grid("a|2026-01-01|1", "b|2026-01-02|2", "c|2026-01-03|3", "Total||6")), dbox = document.createElement("div"); document.body.append(dbox);
+        csvChart(dbox, dated)(); const dt = dbox.querySelector(".csv-total input"); dt.checked = true; dt.dispatchEvent(new Event("change"));
+        const dnote = dbox.querySelector(".csv-chart-foot").textContent; dbox.remove();
+        check("the Total note is true when the Total row cannot be plotted", !!dated.total && !/Total row included/.test(dnote) && /not plotted/.test(dnote), dnote);
+        const names = Array.from({ length: 31 }, (_, i) => "Name " + String.fromCharCode(65 + i % 26) + i + "x".repeat(i)), many = csvPlan(["name", "n"], names.map((n, i) => [n, String(i + 1)])), ms = many && csvSeries(many, many.x, many.y, many.agg, false);
+        check("31 different labels still get a chart, with the tail as Other", !!many && ms.pts.length === 30 && ms.pts[29].label === "Other (2)");
+        const big = csvPlan(["k", "n"], Array.from({ length: 50000 }, (_, i) => ["k" + (i % 50), String(i)])), bbox = document.createElement("div"); document.body.append(bbox);
+        const bdraw = csvChart(bbox, big); bdraw(); const times = [];
+        for (let i = 0; i < 3; i++) { const a0 = performance.now(); bdraw(); times.push(performance.now() - a0); }
+        let parsed = 0; const realNum = window.csvNum; window.csvNum = s => { parsed++; return realNum(s); }; bdraw(); window.csvNum = realNum;
+        bbox.remove();
+        check("a picker change on 50,000 rows redraws quickly and reads no cell again", Math.min(...times) < 80 && parsed === 0, `${times.map(v => v.toFixed(0)).join("/")} ms, ${parsed} cells parsed`);
+        check("a TSV keeps an empty first header", JSON.stringify(csvRows("\tb\tc\n1\t2\t3\n", "\t")[0]) === '["","b","c"]' && csvRows("\n\na,b\n1,2\n\n", ",").length === 2);
+        const dup = csvPlan(["a", "a", "n"], grid("x|y|1", "x|z|2", "w|y|3")), noName = csvInfer(["", "n"], [["1", "2"], ["3", "4"]]);
+        check("duplicate and empty headers get distinct names", !!dup && dup.cols[0].name === "a (column 1)" && dup.cols[1].name === "a (column 2)" && noName[0].name === "Column 1");
       } else for (const name of ["a hostile header and cell stay text in the chart", "many categories are grouped as Other", "a long series is reduced and keeps its extremes"]) check(name, false, "no chart code");
 
       // The type badges: each label is readable on its fill, in both themes
@@ -701,6 +740,11 @@ window.rpChecks = async function rpChecks() {
       }
       chips.forEach(([, e]) => e.remove()); Object.assign(PREFS, { theme: "system" }); applyTheme();
       check("type badge labels reach 4.5:1 in both themes", !weak.length, weak.join(", "));
+      const seg = document.createElement("div"); seg.className = "seg"; seg.innerHTML = '<button class="active">X</button>'; document.body.append(seg);
+      const segWeak = [];
+      for (const theme of ["light", "dark"]) { PREFS.theme = theme; applyTheme(); const cs = getComputedStyle(seg.firstChild), r = contrast(channels(cs.color), channels(cs.backgroundColor)); if (r < 4.5) segWeak.push(`${theme} ${r.toFixed(2)}`); }
+      seg.remove(); Object.assign(PREFS, { theme: "system" }); applyTheme();
+      check("the pressed segmented button reaches 4.5:1 in both themes", !segWeak.length, segWeak.join(", "));
     }
 
     // Reveal off leaves the tree alone

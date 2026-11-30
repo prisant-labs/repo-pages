@@ -30,6 +30,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 ### Fixed
 
 - **Type badge labels are readable in the light theme.** The white label on the HTML and data badges measured 3.56 and 3.77 to 1, below the 4.5 to 1 that small text needs. The label is now `#111` on those two and stays white on the others, and in the dark theme it is `#111` on all six. The tree's geometry is unchanged.
+- **Pressed buttons are readable in the dark theme.** The active segmented button, the active type filter and document footer buttons, and the primary buttons used white text on the dark accent, about 2.5 to 1. They now use the same label token as the badges, `#111` in dark and white in light.
 - **Files with `#` or `%` in their names open.** A name such as `notes#v2.txt` opened `notes`, or showed a missing file, and `literal%20.txt` became `literal .txt`. The tree, Find, Next, the lists and document links had this bug before this release. Every route now encodes each path segment, and the viewer splits a route before it decodes it.
 - **An unstaged symlink no longer publishes an excluded file.** If the working tree held a symlink where the index recorded a regular file, the build followed it. It now leaves the file out and lists it in the run summary.
 - **The demo build survives a heading like `__DATA__`.** The placeholders in the embedded page are filled in one pass.
