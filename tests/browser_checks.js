@@ -745,6 +745,8 @@ window.rpChecks = async function rpChecks() {
       for (const theme of ["light", "dark"]) { PREFS.theme = theme; applyTheme(); const cs = getComputedStyle(seg.firstChild), r = contrast(channels(cs.color), channels(cs.backgroundColor)); if (r < 4.5) segWeak.push(`${theme} ${r.toFixed(2)}`); }
       seg.remove(); Object.assign(PREFS, { theme: "system" }); applyTheme();
       check("the pressed segmented button reaches 4.5:1 in both themes", !segWeak.length, segWeak.join(", "));
+    }
+
     // Map: the layout, the route, its cells, the table fallback, the keys and the label colors (docs/features.md, Map)
     {
       const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
