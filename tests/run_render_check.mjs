@@ -30,6 +30,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { engine, launch } from "./browser_engine.mjs";
+import { BEACON_HOST, startBeacon } from "./beacon_server.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = resolve(HERE, "..");
 const args = process.argv.slice(2);
@@ -37,6 +38,12 @@ const expectOff = args.includes("--search-off"); // the target is a build with "
 const [target, routeArg] = args.filter(a => a !== "--search-off");
 const route = routeArg || "#/p/README.md";
 if (!target) { console.error("Usage: node tests/run_render_check.mjs <site-folder> [<route>] [--search-off]"); process.exit(2); }
+// A local proxy that stands in for every other host. Each browser is launched through it, so it records requests from
+// any process, including a diagram frame that Edge runs apart from the page. The diagram fixtures name
+// rp-beacon.invalid, which routing lets through to it. runChecks points `hits` at the current route's list.
+let hits = null;
+const beacon = await startBeacon(u => { if (hits) hits.push(u); });
+const CONTROL = "/control-";
 const python = [process.env.RP_PYTHON, "python3", "python"].filter(Boolean).find(c => spawnSync(c, ["--version"]).status === 0);
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".md": "text/markdown; charset=utf-8" };
@@ -207,7 +214,7 @@ if (library && diagramDocs.length) {
 async function runChecks(siteRoot, list, label) {
   const server = await serve(siteRoot);
   const base = `http://127.0.0.1:${server.address().port}/`, origin = new URL(base).origin;
-  const browser = await launch();
+  const browser = await launch({ proxy: beacon.proxy });
   let routes = 0;
   try {
     for (const check of list) {
@@ -218,13 +225,15 @@ async function runChecks(siteRoot, list, label) {
       const statuses = {}, requested = new Set(), away = [];
       page.on("pageerror", e => problems.push(`${label}${check.route}: page error: ${e.message}`));
       page.on("request", r => { const u = r.url(); if (!/^(data|blob|about):/.test(u) && new URL(u).origin === origin) requested.add(new URL(u).pathname); });
-      // Requests to another host that reached the network, from the page or any frame, recorded through routing and
-      // then stopped. A load the diagram frame's policy blocked never gets this far, so it is not counted.
-      await context.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== origin, r => { away.push(r.request().url()); r.abort(); });
+      // Requests to another host that reached the network, from the page or any frame. Routing records and stops the
+      // page's own, and lets those for rp-beacon.invalid through to the beacon, which records them from any process.
+      // A load the diagram frame's policy blocked is not counted.
+      hits = away;
+      await context.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== origin && u.hostname !== BEACON_HOST, r => { away.push(r.request().url()); r.abort(); });
       page.on("response", r => { if (new URL(r.url()).origin === origin) statuses[new URL(r.url()).pathname] = r.status(); });
       await page.goto(base + check.route);
       await page.waitForSelector(check.ready, { timeout: 15000 });
-      const shown = await check.verify(page, problems); // a lazy library has loaded by the time verify returns
+      const shown = await check.verify(page, problems, away); // a lazy library has loaded by the time verify returns
       if ((check.absent || []).length || check.offOrigin) await page.waitForLoadState("networkidle"); // a late request would arrive by now
       const got = {};
       for (const want of check.requests) {
@@ -234,10 +243,12 @@ async function runChecks(siteRoot, list, label) {
         if (status !== (want.status || 200)) problems.push(`${label}${check.route}: ${want.name} ${want.status ? `should get ${want.status}` : "was not served"} (${status ? "status " + status : "no matching request"})`);
       }
       for (const path of check.absent || []) if (requested.has("/" + path)) problems.push(`${label}${check.route}: ${path} was requested before it was needed`);
-      if (check.offOrigin === "none" && away.length) problems.push(`${label}${check.route}: requested another host: ${away.slice(0, 3).join(" ")}`);
+      const foreign = away.filter(u => !u.includes(CONTROL)); // the positive control's own requests are expected
+      if (check.offOrigin === "none" && foreign.length) problems.push(`${label}${check.route}: requested another host: ${foreign.slice(0, 3).join(" ")}`);
       routes++;
       console.log(`${label}${base}${check.route} ${JSON.stringify({ ...shown, requests: got, otherHosts: away.length })}`);
       await context.close();
+      hits = null;
     }
   } catch (e) {
     problems.push(`${label}${e.message}`);
@@ -321,7 +332,7 @@ const fixtures = [
         ready: ".mermaid-block",
         requests: [{ name: "Mermaid", match: "/_viewer/vendor/" + lib }],
         offOrigin: "none",
-        async verify(page, problems) {
+        async verify(page, problems, away) {
           await page.waitForFunction(settled, null, { timeout: 15000 }).catch(() => {});
           const seen = await page.evaluate(() => [...document.querySelectorAll(".mermaid-block")].map(b => b.dataset.status));
           if (seen.length !== BEACONS.length || seen[0] !== "unsupported" || seen.slice(1).some(s => s !== "drawn")) problems.push(`beacon.md: the image shape must show its source as not supported, and the rest must draw (${seen.join(", ")})`);
@@ -334,7 +345,19 @@ const fixtures = [
             await tab.close();
           }
           if (opened.some(o => o === new URL(page.url()).origin)) problems.push(`beacon.md: a drawing opened by itself ran on the site's origin (${opened.join(", ")})`);
-          return { blocks: seen, opened };
+          // A positive control, run last so it also flushes: a frame sandboxed like the diagram frame but without its
+          // policy must reach the beacon, or the silence above proves nothing.
+          const id = "control-" + Math.random().toString(36).slice(2);
+          await page.evaluate(([img, css]) => {
+            const f = document.createElement("iframe");
+            f.setAttribute("sandbox", "allow-scripts"); f.style.cssText = "position:absolute;left:-99999px;width:40px;height:40px";
+            f.srcdoc = `<!doctype html><img src="${img}"><div style="width:9px;height:9px;background:url(${css})"></div>`;
+            document.body.append(f);
+          }, ["http://rp-beacon.invalid/" + id + "-img", "//rp-beacon.invalid/" + id + "-css"]); // http, whose path the proxy sees
+          for (let t = 0; t < 50 && away.filter(u => u.includes(id)).length < 2; t++) await page.waitForTimeout(100);
+          const control = away.filter(u => u.includes(id)).length;
+          if (control < 2) problems.push(`beacon.md: vacuous: a frame without the diagram frame's policy reached the beacon ${control} of 2 times`);
+          return { blocks: seen, opened, control };
         },
       },
       plainRoute(["_viewer/vendor/" + lib], "plain.md"),
@@ -463,5 +486,6 @@ for (const fx of fixtures) {
 }
 routes += await checkSearchOff();
 for (const p of problems) console.error(`FAIL: ${p}`);
+beacon.close();
 if (!problems.length) console.log(`PASS: ${routes} routes on ordinary sites made every request they need.`);
 process.exit(problems.length ? 1 : 0);

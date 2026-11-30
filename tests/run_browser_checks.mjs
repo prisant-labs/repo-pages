@@ -14,6 +14,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { engine, launch } from "./browser_engine.mjs";
+import { BEACON_HOST, startBeacon } from "./beacon_server.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CHECKS = join(HERE, "browser_checks.js");
@@ -43,20 +44,25 @@ function serve(folder) {
 
 const server = isUrl ? null : await serve(target);
 const base = isUrl ? target.replace(/\/?$/, "/") : `http://127.0.0.1:${server.address().port}/`;
-const browser = await launch();
+// Requests to another host that reached the network, in order, from the page or any frame. A page may already load
+// remote images, such as a README's badges, so the checks compare the list before and after their own diagram
+// fixtures rather than require it empty. Two recorders feed it. Playwright's routing records and stops the page's own
+// requests. The diagram fixtures name rp-beacon.invalid, which routing lets through to the beacon, a proxy that every
+// browser process sends to, so it does not depend on how routing attaches to a frame in its own process. A load the
+// frame's policy blocked never leaves the frame, so neither recorder counts it. A deployed demo gets no beacon, because
+// the proxy would carry the demo's own requests too; the checks then skip the control by name.
+const offOrigin = [];
+const beacon = isUrl ? null : await startBeacon(u => offOrigin.push(u));
+const browser = await launch(beacon ? { proxy: beacon.proxy } : {});
 let failed = true;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const pageErrors = [];
   page.on("pageerror", e => pageErrors.push(e.message));
-  // Requests to another host that reached the network, in order, from the page or any frame. They are recorded
-  // through routing and then stopped. A load the diagram frame's policy blocked never gets this far, so it is not
-  // counted. A page may already load remote images, such as a README's badges, so the checks compare the list
-  // before and after their own diagram fixtures rather than require it empty.
-  const offOrigin = [];
-  await page.route(u => !/^(data|blob|about):/.test(u.href) && u.origin !== new URL(base).origin, r => { offOrigin.push(r.request().url()); r.abort(); });
+  const own = [new URL(base).origin];
+  await page.route(u => !/^(data|blob|about):/.test(u.href) && !own.includes(u.origin) && !(beacon && u.hostname === BEACON_HOST), r => { offOrigin.push(r.request().url()); r.abort(); });
   await page.exposeFunction("rpOffOrigin", () => offOrigin.slice());
-  await page.addInitScript(e => { window.rpEngine = e; }, engine); // a check that expects Chromium's frame isolation reads it
+  await page.addInitScript(([e, b]) => { window.rpEngine = e; window.rpBeacon = b; }, [engine, !!beacon]); // a check that expects Chromium's frame isolation reads rpEngine
   await page.goto(base + route);
   await page.waitForSelector("#settingsBtn");
   await page.waitForFunction(name => document.title.includes(name), docName, { timeout: 15000 });
@@ -72,5 +78,6 @@ try {
 } finally {
   await browser.close();
   if (server) server.close();
+  if (beacon) beacon.close();
 }
 process.exit(failed ? 1 : 0);

@@ -1303,9 +1303,24 @@ window.rpChecks = async function rpChecks() {
         return box;
       };
       const diagram = async src => (await fixture("```mermaid\n" + src + "\n```\n")).querySelector(".mermaid-block");
-      // Requests that reached the network for another host. The runner records them through request routing, so a
-      // load the frame's policy blocked is not counted. A manual run falls back to resource timing.
+      // Requests that reached the network for another host. The runner records the page's own through routing, and
+      // those for rp-beacon.invalid on its beacon, a proxy that sees a diagram frame in any process, as Edge runs it.
+      // A load the frame's policy blocked is not counted. A manual run falls back to resource timing.
       const offOrigin = async () => typeof window.rpOffOrigin === "function" ? window.rpOffOrigin() : performance.getEntriesByType("resource").map(e => e.name).filter(u => !u.startsWith(location.origin));
+      const B = n => "//rp-beacon.invalid/" + n, H = n => "https://rp-beacon.invalid/" + n;
+      // A positive control: a frame sandboxed like the diagram frame but without its policy must reach the beacon, or
+      // the fixtures' silence proves nothing. It uses http, whose path the proxy sees, where https shows only the host.
+      const reachesBeacon = async () => {
+        const id = "control-" + Math.random().toString(36).slice(2), before = (await offOrigin()).length;
+        const f = document.createElement("iframe");
+        f.setAttribute("sandbox", "allow-scripts"); f.style.cssText = "position:absolute;left:-99999px;width:40px;height:40px";
+        f.srcdoc = `<!doctype html><img src="http://rp-beacon.invalid/${id}-img"><div style="width:9px;height:9px;background:url(//rp-beacon.invalid/${id}-css)"></div>`;
+        document.body.append(f);
+        let got = [];
+        for (let t = 0; t < 50 && got.length < 2; t++) { await wait(100); got = (await offOrigin()).slice(before).filter(u => u.includes(id)); }
+        f.remove();
+        return got.length === 2;
+      };
       const leftovers = () => qa('[id^="rp-mm-"], [id^="drp-mm-"], [id^="irp-mm-"]').filter(e => !e.closest(".mermaid-block") && !hosts.some(h => h.contains(e))).length;
       // Mermaid's own raw output from the frame, with the viewer's settings, for what DOMPurify would hide.
       const raw = (src, theme = "light") => renderInFrame(src, theme).then(r => r.svg, e => "ERROR " + String(e && e.message || e));
@@ -1479,7 +1494,6 @@ window.rpChecks = async function rpChecks() {
         // Every known route by which a diagram reached another host: the style and image routes found with the first
         // guard off, the reviewer's dropped-semicolon and $$...$$ routes, and YAML spellings of the image key.
         // None may reach the network. An image shape shows its source as not supported.
-        const B = n => "//rp-beacon.invalid/" + n, H = n => "https://rp-beacon.invalid/" + n;
         const K = html => `sequenceDiagram\n  A->>B: $$x$$ ${html}`;
         const IMAGE = {
           "flowchart image shape": `flowchart TD\n  A --> C@{ img: "${H("fc-img.png")}", label: "c", pos: "t", w: 40, h: 40, constraint: "off" }`,
@@ -1538,7 +1552,10 @@ window.rpChecks = async function rpChecks() {
             if (svg && [...svg.querySelectorAll("style")].some(s => /rp-beacon/.test(s.textContent))) bad.push(`${name}: a style kept the address`);
           }
           await wait(500);
-          const fetched = (await offOrigin()).slice(before);
+          // The control runs before the count, so a late fixture request has arrived by the time it is read.
+          if (!window.rpBeacon) skip("the beacon control: no beacon proxy, so a diagram frame in its own process may not be observed");
+          else if (!(await reachesBeacon())) bad.push("vacuous: a frame without the policy did not reach the beacon either");
+          const fetched = (await offOrigin()).slice(before).filter(u => !u.includes("/control-"));
           if (fetched.length) bad.push("reached " + fetched.slice(0, 3).join(" "));
           return (!bad.length && qa("iframe.mermaid-frame").length === 1) || bad.join("; ") || "the frame was replaced";
         });
