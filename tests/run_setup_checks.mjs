@@ -96,6 +96,19 @@ try {
     return out;
   }, { SETS, CONFIGS, PREFLIGHT });
 
+  // The search switch survives an import: false, then true, then a config with no search key, each through the page's own import.
+  for (const [text, on, written] of [['{"search": false}', false, false], ['{"search": true}', true, undefined], ['{"title": "Notes"}', true, undefined]]) {
+    await page.evaluate(() => window.__setup.reset());
+    await page.fill("#importBox", text);
+    await page.click("#importBtn");
+    const seen = await page.evaluate(() => ({ on: document.querySelector('[data-toggle="search"]').getAttribute("aria-checked"), config: window.__setup.configText() }));
+    let cfg = {};
+    try { cfg = JSON.parse(seen.config || "{}"); } catch { problems.push(`Importing ${text} exported text that is not JSON: ${seen.config}`); }
+    if (seen.on !== String(on)) problems.push(`Importing ${text} left the search switch at ${seen.on}, not ${on}`);
+    if (cfg.search !== written) problems.push(`Importing ${text} exported search ${JSON.stringify(cfg.search)}, not ${JSON.stringify(written)}`);
+  }
+  await page.evaluate(() => window.__setup.reset());
+
   // No sideways scroll at phone width.
   await page.setViewportSize({ width: 375, height: 800 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

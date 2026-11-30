@@ -287,7 +287,7 @@ const OPTIONS = [
   { id: "exclude", sec: "content", where: "config", key: "exclude", type: "list", def: [], label: "Exclude patterns", hint: "One per line. ** spans folders, * and ? stay inside one folder, and every pattern matches the whole path from the root. Added to the defaults .github/**, **/.DS_Store and **/.gitkeep.", source: "generator/build_site.py glob_to_regex" },
   { id: "includeHidden", sec: "content", where: "config", key: "includeHidden", type: "toggle", def: false, label: "Publish hidden files", hint: "includeHidden. Files and folders whose names start with a dot. .github/** stays excluded either way.", source: "generator/build_site.py is_published" },
   { id: "sandboxHtml", sec: "content", where: "config", key: "sandboxHtml", type: "toggle", def: false, label: "Sandbox HTML pages", hint: "sandboxHtml. HTML then runs in the viewer with no access to the site's origin. Turn it on for HTML you do not fully trust.", source: "SECURITY.md, viewer/index.html renderFile" },
-  { id: "search", sec: "content", where: "config", key: "search", type: "toggle", def: true, label: "Build a search index of headings", hint: "search. Lets Find match headings inside Markdown files, and repeats only text the site already publishes. Turn it off to publish no index. Release 1.4.0 adds the index, so a site on an earlier release ignores this key.", source: "generator/build_site.py CONFIG_TYPES" },
+  { id: "search", sec: "content", where: "config", key: "search", type: "toggle", def: true, since: "v1.4.0", label: "Build a search index of headings", hint: "search. Lets Find match headings inside Markdown files. It repeats only text the site already publishes.", source: "generator/build_site.py CONFIG_TYPES" },
   { id: "writeAll", sec: "content", where: "tool", type: "toggle", def: false, label: "Write every key, even at its default", hint: "Off writes only the keys you changed. On writes the full object, as the README example does.", source: "this page" },
 
   // Advanced workflow
@@ -699,7 +699,7 @@ function checks(s, files) {
   const pf = preflight(s);
   if (!pf.ok) add("stop", `<b>The action will refuse to publish.</b> Its message: “${esc(pf.text)}”`);
   const latest = s.pin === "v1" || (s.pin === "sha" && s.sha === RELEASE.sha);
-  if (!latest) OPTIONS.filter(o => o.since && o.since !== FIRST_RELEASE && !same(s[o.id], o.def)).forEach(o => add("warn", `<b>${esc(o.key)} needs repo-pages ${esc(o.since)} or later.</b> A pinned commit or a fork from before that release ignores the input${o.id === "requirePrivate" ? ", and then nothing checks the site's visibility" : ""}.`));
+  if (!latest) OPTIONS.filter(o => o.since && o.since !== FIRST_RELEASE && !same(s[o.id], o.def)).forEach(o => add("warn", `<b>${esc(o.key)} needs repo-pages ${esc(o.since)} or later.</b> A pinned commit or a fork from before that release ignores the ${o.where === "config" ? "key" : "input"}${o.id === "requirePrivate" ? ", and then nothing checks the site's visibility" : ""}.`));
   if (s.allowPrivate && s.repoVis !== "public" && s.siteVis !== "private") add("stop", "<b>A private repository will publish to a site that is public on the internet.</b> Anyone can read every published file, every commit subject and every author name.");
   if (s.allowPrivate && s.repoVis === "public") add("info", "allow-private-repository has no effect on a public repository.");
   if (s.requirePrivate && s.repoVis === "public") add("warn", "require-private-site always refuses a public repository, because its site is always public.");
@@ -876,7 +876,7 @@ function summaryHtml(C, list, cfgText, dep) {
   items.push(`The site is titled “${esc(name)}”${s.title ? "" : ", the repository's name"}${s.description ? `, with the description “${esc(s.description)}”` : ""}.`);
   const ex = cleanExclude(s.exclude);
   items.push(`It publishes every tracked regular file except <code>.github/**</code>, ${s.includeHidden ? "" : "hidden files, "}<code>.DS_Store</code> and <code>.gitkeep</code> files${ex.length ? `, and ${ex.map(p => `<code>${esc(p)}</code>`).join(", ")}` : ""}. Symlinks and submodules are skipped.`);
-  if (!s.search) items.push("The site is built without a search index of headings, so Find matches file names, paths and descriptions only.");
+  if (!s.search) items.push("The site is built without a search index of headings, so Find matches file names, paths, descriptions and tags only.");
   items.push(s.sandboxHtml ? "HTML pages run in a sandbox inside the viewer, with no access to the site's origin." : "HTML pages run on the site's own origin.");
   if (list) { const n = list.out.filter(r => r.status === "pub" || r.status === "flag").length; items.push(`From the pasted list, ${n} of ${list.out.length} files would be published.`); }
   const steps = [];

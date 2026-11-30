@@ -195,7 +195,7 @@ Everything is optional. To change a default, add `.github/repo-pages.json`, whic
 }
 ```
 
-The title defaults to the repository's name. `includeHidden`, `sandboxHtml` and `search` take `true` or `false` without quotes: a quoted `"false"` stops the build with an error rather than being read as on. Set `search` to `false` to publish no search index, so that Find matches file names, paths and descriptions only. The action also takes these inputs:
+The title defaults to the repository's name. `includeHidden`, `sandboxHtml` and `search` take `true` or `false` without quotes: a quoted `"false"` stops the build with an error rather than being read as on. Set `search` to `false` to publish no search index, so that Find matches file names, paths, descriptions and tags only. The action also takes these inputs:
 
 | Input | Default | What it does |
 |---|---|---|
@@ -287,7 +287,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 
 **What is `_viewer/refs.json`?** It lists which published Markdown files link to which published files, with about 160 characters of text around each link. The Referenced by button reads it. It repeats only text that is already on the site, and a link to an unpublished file is left out, so it never names one.
 
-**What is `_viewer/search/`?** It holds the search index: the heading text of your published Markdown files, with each heading's line and level, in a few JSON files. It repeats only text that is already on the site, and a file that is excluded, hidden or not published is never in it. Find and the search page load it the first time a reader uses them, and match its headings beside file names. Set `search` to `false` in `.github/repo-pages.json` and the build writes no index, with Find matching file names, paths and descriptions only.
+**What is `_viewer/search/`?** It holds the search index: the heading text of your published Markdown files, with each heading's line and level, in a few JSON files. It repeats only text that is already on the site, and a file that is excluded, hidden or not published is never in it. Find and the search page load it the first time a reader uses them, and match its headings beside file names. Set `search` to `false` in `.github/repo-pages.json` and the build writes no index, with Find matching file names, paths, descriptions and tags only.
 
 **Do HTML files run?** Yes, on the site's own origin by default. Set `sandboxHtml` to `true` if you publish HTML you do not fully trust. [SECURITY.md](SECURITY.md) explains why.
 
