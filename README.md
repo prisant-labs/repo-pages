@@ -56,7 +56,7 @@ repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tabl
 
 repo-pages has two parts, and neither of them runs on a server. A GitHub Action brings them to your repository, so you copy nothing.
 
-- **A viewer:** one static HTML file with two vendored libraries.
+- **A viewer:** one static HTML file with vendored `marked` and DOMPurify, plus Mermaid for sites that have diagrams.
 - **A generator:** a Python script, using only the standard library, that reads git history and writes the site.
 
 ```mermaid
@@ -243,11 +243,11 @@ The viewer and generator always ship together, so they cannot get out of step. T
 
 - **It shows the repository, not a curated subset.** A CSV opens as a table beside the Markdown that explains it, and an HTML page runs beside its notes.
 - **History is part of the interface.** The New, Updated, Authors and History tabs come straight from commits, so they need no front matter or upkeep.
-- **There is nothing to host or copy.** The output is static files, and the viewer loads nothing from the network. Your repository holds one workflow file.
+- **There is nothing to host or copy.** The output is static files, and the viewer and its libraries load from the site itself. Your repository holds one workflow file.
 - **Fixes reach you.** A site that follows `@v1` picks up each release on its next rebuild, and a pinned site can take them as pull requests.
 - **It checks before it publishes.** The action refuses a private repository whose site is public, and it names the exact setting when something is missing.
 - **The demo cannot drift.** Each build uses the viewer and generator from the same commit. It publishes only if the generator tests, the render check, the browser and keyboard checks and the setup page check pass.
-- **Untrusted content is treated as data.** Rendered Markdown passes through DOMPurify, and `sandboxHtml` isolates HTML pages you do not fully trust. [SECURITY.md](SECURITY.md) has the details.
+- **Untrusted content is treated as data.** Rendered Markdown and diagrams pass through DOMPurify, and `sandboxHtml` isolates HTML pages you do not fully trust. [SECURITY.md](SECURITY.md) has the details.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -259,6 +259,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 - A view for each file type, as the table below shows.
 - Breadcrumb menus, a file jump list, folder pages and a command palette (`/` or Cmd+K).
 - A map of the repository, with each file sized by its bytes and colored by type.
+- Mermaid diagrams in Markdown, drawn in the page's theme, with the source a click away.
 - Paired notes, which show `page.md` beside `page.html`.
 - A "Referenced by" button on any file that other documents link to, even a PDF or a CSV, with the sentence that links to it.
 - Settings for the theme, interface text, tree text, row stripes, folder icons, sorting and more.
@@ -288,6 +289,8 @@ The viewer and generator always ship together, so they cannot get out of step. T
 **What is `_viewer/refs.json`?** It lists which published Markdown files link to which published files, with about 160 characters of text around each link. The Referenced by button reads it. It repeats only text that is already on the site, and a link to an unpublished file is left out, so it never names one.
 
 **What is `_viewer/search/`?** It holds the search index: the heading text of your published Markdown files, with each heading's line and level, in a few JSON files. It repeats only text that is already on the site, and a file that is excluded, hidden or not published is never in it. Find and the search page load it the first time a reader uses them, and match its headings beside file names. Set `search` to `false` in `.github/repo-pages.json` and the build writes no index, with Find matching file names, paths, descriptions and tags only.
+
+**Are Mermaid diagrams drawn?** Yes. A `mermaid` code block becomes a diagram in the page's theme, with its source behind a Source toggle. The library is 2.85 MB, so the build copies it only into a site whose Markdown has a diagram, and a reader's browser loads it only on a page that has one. Mindmap, architecture and zenuml diagrams show their source, and so does a diagram that names an image or style at another address. The viewer refuses those so that drawing a diagram does not fetch from another host, but that guard is a deny-list, tested against known cases in Edge only. An image in Markdown is different: one with a full URL loads from that host.
 
 **Do HTML files run?** Yes, on the site's own origin by default. Set `sandboxHtml` to `true` if you publish HTML you do not fully trust. [SECURITY.md](SECURITY.md) explains why.
 
@@ -389,7 +392,7 @@ The `if:` skips the rebuild when the bot's run fails. A `workflow_run` run build
 | **Install** | One workflow file, using `prisant-labs/repo-pages@v1` |
 | **Live demo** | [projects.prisantlabs.com/repo-pages](https://projects.prisantlabs.com/repo-pages/), rebuilt from `main` |
 | **Setup page** | [projects.prisantlabs.com/repo-pages/setup](https://projects.prisantlabs.com/repo-pages/setup/), one HTML file published with the demo |
-| **Viewer** | One HTML file, plus `marked` and DOMPurify at pinned versions |
+| **Viewer** | One HTML file, plus `marked`, DOMPurify and Mermaid's tiny build at pinned versions |
 | **Generator** | One Python script, using only the standard library |
 | **Sample** | 88 parody files and a script of 41 commits |
 | **Checks** | Generator tests, a render check, the browser and keyboard checks and a setup page check, required on every pull request |
@@ -401,7 +404,7 @@ The `if:` skips the rebuild when the bot's run fails. A `workflow_run` run build
 repo-pages/
 ├── action.yml             # the GitHub Action
 ├── viewer/                # the whole interface, in one HTML file
-│   └── vendor/            #   pinned copies of marked and DOMPurify
+│   └── vendor/            #   pinned copies of marked, DOMPurify and Mermaid
 ├── generator/             # build_site.py, preflight.py and their tests
 ├── templates/             # the workflow to copy into your repository
 ├── setup/                 # the setup page, published beside the demo

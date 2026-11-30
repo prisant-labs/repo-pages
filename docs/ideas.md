@@ -14,7 +14,7 @@ None of these are commitments. Each idea says what it would give a reader and wh
 | **Folder pages** (built) | Opening a folder shows its README, then a table of its files with type, size and last change | The generator already knows every file. The viewer renders the folder's `README.md` above the table |
 | **A view for each file type** (built) | CSV as a sortable table, code with line numbers, JSON as a tree, images with zoom | One small renderer per type. No build step |
 | **Document outline** (built) | A table of contents on the right of long Markdown pages | Read the headings after rendering |
-| **Mermaid diagrams** | Diagrams in docs render instead of showing code | Load mermaid on the first page that has a diagram |
+| **Mermaid diagrams** (built) | Diagrams in docs render instead of showing code | Load mermaid on the first page that has a diagram |
 | **Paired notes for any file** | A CSV with a same-named `.md` gets the notes panel, the same as an HTML prototype does | Widen the pairing rule from `.html` to any type |
 | **Front matter as page metadata** (built) | `description` and `tags` show under the title and feed search and filters | Parse front matter in the generator |
 

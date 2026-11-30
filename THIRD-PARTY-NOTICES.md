@@ -23,7 +23,7 @@ Each library's own file also starts with its copyright notice, so the self-conta
 
 ## Mermaid
 
-Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), copied byte for byte from the `@mermaid-js/tiny` tarball. It travels with the library, so a site gets both or neither.
+Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), copied byte for byte from the `@mermaid-js/tiny` tarball. It travels with the library, so a site gets both or neither. The demo page inlines the library without that file, so the demo build puts the same text in a comment at the start of the script.
 
 `mermaid-12.3.0.tiny.js` is one esbuild bundle. It holds Mermaid's own code and the libraries Mermaid depends on, including a second copy of DOMPurify that is separate from the viewer's. The file ends with a "Bundled license information" comment, so every site that carries the file carries that comment.
 
@@ -41,8 +41,8 @@ These libraries are not named in the comment, but the file holds their code, whi
 | Library | License |
 |---|---|
 | Chevrotain | Apache-2.0. The full text is in [LICENSE-dompurify-apache](viewer/vendor/LICENSE-dompurify-apache) |
-| Langium | Not yet verified against the package |
-| `vscode-jsonrpc` 9.0.3, `vscode-languageserver-protocol` 3.18.4 and `vscode-languageserver-types` 3.18.4 | Not yet verified against the packages |
+| Langium | MIT, read from the npm registry's metadata for the package |
+| `vscode-jsonrpc` 9.0.3, `vscode-languageserver-protocol` 3.18.4 and `vscode-languageserver-types` 3.18.4 | MIT, read from the npm registry's metadata for each package at these versions |
 | `marked`, a separate copy from the viewer's | MIT |
 | Day.js | MIT |
 | `dagre-d3-es` | MIT |
