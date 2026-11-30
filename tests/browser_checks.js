@@ -1331,8 +1331,9 @@ window.rpChecks = async function rpChecks() {
           return ok || JSON.stringify({ role: svg && svg.getAttribute("role"), name, markers: svg && svg.querySelectorAll("marker").length });
         });
         await attempt("the library does not draw .mermaid elements by itself", async () => {
+          // mermaid.startOnLoad is set only by the viewer's disarm. The library's own listener runs on window load.
           const box = await fixture('<div class="mermaid">graph TD; X-->Y</div>\n');
-          await wait(200);
+          window.dispatchEvent(new Event("load")); await wait(400);
           return (mermaid.startOnLoad === false && !box.querySelector(".mermaid svg") && box.querySelector(".mermaid").textContent.includes("X-->Y")) || `startOnLoad ${mermaid.startOnLoad}`;
         });
         await attempt("a diagram follows the theme, and redraws when it changes", async () => {
@@ -1441,7 +1442,9 @@ window.rpChecks = async function rpChecks() {
         });
         await attempt("the demo carries Mermaid's license with its inlined script", () => {
           const s = [...document.scripts].find(x => x.text.includes("__esbuild_esm_" + "mermaid_nm")); // split, so this file does not match itself
-          return !s || (s.text.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && s.text.indexOf("Knut Sveidqvist") < 2000) || "no license comment at the start of the Mermaid script";
+          // The sample has a diagram, so the demo must carry the library, with its license first.
+          if (!s) return "the demo holds no Mermaid script";
+          return (s.text.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && s.text.indexOf("Knut Sveidqvist") < 2000) || "no license comment at the start of the Mermaid script";
         });
       } else skip("diagrams: this site has no org chart sample");
       boxes.forEach(b => b.remove());

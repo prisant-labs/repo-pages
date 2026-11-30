@@ -523,8 +523,9 @@ try {
     // and Left and Right on it leave the file alone.
     const diagramDoc = "handbook/org-chart.md";
     if (await page.evaluate(p => !!BY_PATH[p], diagramDoc)) {
-      await open(page, "#/p/" + diagramDoc, () => document.querySelector('.mermaid-block[data-status="drawn"]'));
-      const src = () => page.evaluate(() => ({ path: state.route.path, open: document.querySelector(".mermaid-src").open, tag: document.activeElement.tagName, inBlock: !!document.activeElement.closest(".mermaid-block") }));
+      // A viewer that draws no diagram fails the four checks below by name, rather than stopping the run.
+      await open(page, "#/p/" + diagramDoc, () => document.querySelector('.mermaid-block[data-status="drawn"]')).catch(() => {});
+      const src = () => page.evaluate(() => ({ path: state.route.path, open: !!document.querySelector(".mermaid-src")?.open, tag: document.activeElement.tagName, inBlock: !!document.activeElement.closest(".mermaid-block") }));
       const focused = await keyFocus(page, ".mermaid-src > summary");
       const closed = await src();
       await page.keyboard.press("Enter"); await page.waitForTimeout(150);
@@ -539,7 +540,7 @@ try {
       const ringSeen = await page.evaluate(RING, ".mermaid-src > summary");
       check("a diagram's Source toggle shows a visible focus ring", ringSeen.ok, JSON.stringify(ringSeen));
       // The drawn diagram is not a Tab stop: once links are taken out, Tab from the toggle goes past it.
-      const stops = await page.evaluate(() => [...document.querySelectorAll(".mermaid-svg *")].filter(e => e.tabIndex >= 0 || e.matches("a[href], [tabindex]")).length);
+      const stops = await page.evaluate(() => document.querySelector(".mermaid-svg svg") ? [...document.querySelectorAll(".mermaid-svg *")].filter(e => e.tabIndex >= 0 || e.matches("a[href], [tabindex]")).length : "no drawn diagram");
       check("a drawn diagram adds no Tab stops", stops === 0, `${stops} stops`);
     } else res.skip.push("diagram keys: no org chart in the sample");
 
