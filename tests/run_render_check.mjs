@@ -13,8 +13,12 @@
    Install Playwright first: npm install --no-save --no-package-lock playwright
    Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser. */
 import { createServer } from "node:http";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const target = process.argv[2];
@@ -136,6 +140,64 @@ if (shardPaths.length) {
   });
 }
 
+/* The search off switch. A repository whose config sets "search": false is built beside the same repository
+   without the key. The word below sits only in a heading, so the build that has an index must find it, which
+   proves the word can be found at all, and the build without one must show no heading result, no error and
+   no request for a search shard. */
+const WORD = "zebrafish";
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const python = [process.env.RP_PYTHON, "python3", "python"].filter(Boolean).find(c => spawnSync(c, ["--version"]).status === 0);
+const scratch = mkdtempSync(join(tmpdir(), "rp-render-"));
+let offRoot = "", onRoot = "";
+if (!python) problems.push("no Python found to build the search off-switch sites (set RP_PYTHON)");
+else {
+  const repo = join(scratch, "repo");
+  const git = (...args) => execFileSync("git", ["-c", "commit.gpgsign=false", "-C", repo, ...args], { stdio: "pipe", env: { ...process.env, GIT_AUTHOR_NAME: "Ann", GIT_AUTHOR_EMAIL: "ann@example.com", GIT_COMMITTER_NAME: "Ann", GIT_COMMITTER_EMAIL: "ann@example.com" } });
+  mkdirSync(join(repo, "docs"), { recursive: true });
+  mkdirSync(join(repo, ".github"), { recursive: true });
+  writeFileSync(join(repo, "README.md"), "# Notes\n\nA small repository.\n");
+  writeFileSync(join(repo, "docs/guide.md"), `# Guide\n\n## ${WORD[0].toUpperCase() + WORD.slice(1)} telemetry\n\nPlain text.\n`);
+  git("init", "-q", "-b", "main");
+  git("add", "-A");
+  git("commit", "-q", "-m", "Add notes");
+  const build = out => execFileSync(python, [join(repoRoot, "generator/build_site.py"), "--repo", repo, "--viewer", join(repoRoot, "viewer"), "--out", out], { stdio: "pipe" });
+  offRoot = join(scratch, "off");
+  onRoot = join(scratch, "on");
+  writeFileSync(join(repo, ".github/repo-pages.json"), JSON.stringify({ search: false }));
+  build(offRoot);
+  rmSync(join(repo, ".github/repo-pages.json"));
+  build(onRoot);
+}
+
+async function findWord(browser, siteRoot) {
+  const srv = await serve(siteRoot), host = `http://127.0.0.1:${srv.address().port}/`;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  const seen = { requests: [], errors: [] };
+  page.on("request", r => seen.requests.push(new URL(r.url()).pathname));
+  page.on("pageerror", e => seen.errors.push(`page error: ${e.message}`));
+  // The browser asks for /favicon.ico on its own, and the test server has none, so that one 404 is not the viewer's.
+  const own = url => !/\/favicon\.ico$/.test(new URL(url).pathname);
+  page.on("console", m => { if (m.type() === "error" && own(m.location().url || host)) seen.errors.push(`console error: ${m.text()}`); });
+  page.on("response", r => { if (r.status() >= 400 && own(r.url())) seen.errors.push(`${r.status()} for ${new URL(r.url()).pathname}`); });
+  await page.goto(host + "#/p/README.md");
+  await page.waitForSelector(".md-body h1, .md-body h2, .md-plain", { timeout: 15000 });
+  await page.click("#searchTrigger");
+  await page.fill("#paletteInput", WORD);
+  await page.waitForFunction(() => typeof SEARCH !== "undefined" && SEARCH.state !== "idle" && SEARCH.state !== "loading", null, { timeout: 15000 }).catch(() => {});
+  await page.waitForLoadState("networkidle");
+  const got = await page.evaluate(() => ({
+    state: SEARCH.state,
+    headings: document.querySelectorAll("#paletteList .head-hash").length,
+    note: document.querySelector("#paletteNote").textContent,
+  }));
+  got.shardRequests = seen.requests.filter(p => p.includes("/_viewer/search/"));
+  got.errors = seen.errors;
+  await context.close();
+  srv.close();
+  return got;
+}
+
 const server = await serve(root);
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ channel: process.env.RP_BROWSER_CHANNEL || undefined });
@@ -164,11 +226,26 @@ try {
     console.log(`${base}${check.route} ${JSON.stringify({ ...shown, requests: got })}`);
     await context.close();
   }
+  if (offRoot) {
+    const off = JSON.parse(await readFile(join(offRoot, "site-data.json"), "utf-8"));
+    if (off.outputs && off.outputs.search) problems.push('"search": false still lists outputs.search in site-data.json');
+    const on = await findWord(browser, onRoot);
+    if (on.state !== "ready" || !on.headings) problems.push(`the control site, built with an index, shows no heading result for "${WORD}" (${JSON.stringify(on)})`);
+    const got = await findWord(browser, offRoot);
+    if (got.headings) problems.push(`"search": false still shows a heading result for "${WORD}"`);
+    if (got.state !== "none") problems.push(`"search": false left the search index in state ${got.state}, not none`);
+    if (!/names only/.test(got.note)) problems.push(`"search": false shows no names-only note (got "${got.note}")`);
+    if (got.shardRequests.length) problems.push(`"search": false still requested ${got.shardRequests.join(", ")}`);
+    for (const e of got.errors) problems.push(`"search": false build: ${e}`);
+    routes++;
+    console.log(`search off-switch ${JSON.stringify({ control: { state: on.state, headings: on.headings }, off: { state: got.state, headings: got.headings, note: got.note, shardRequests: got.shardRequests.length, errors: got.errors.length } })}`);
+  }
 } catch (e) {
   problems.push(e.message);
 } finally {
   await browser.close();
   server.close();
+  rmSync(scratch, { recursive: true, force: true });
 }
 for (const p of problems) console.error(`FAIL: ${p}`);
 if (!problems.length) console.log(`PASS: ${routes} routes on the ordinary site made every request they need.`);

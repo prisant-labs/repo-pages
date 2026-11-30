@@ -265,6 +265,7 @@ class ViewerAndConfigTests(unittest.TestCase):
     def test_wrong_types_name_the_key(self):
         cases = {
             "sandboxHtml": {"sandboxHtml": "no"},
+            "search": {"search": "false"},
             "exclude": {"exclude": "drafts/**"},
             "title": {"title": 7},
         }
@@ -1077,6 +1078,65 @@ class SearchTests(BuildTests):
         self.assertEqual(data["outputs"]["refs"], "_viewer/refs.json")
         self.assertIsInstance(data["outputs"]["search"], list)
         self.assertTrue((out / "_viewer/refs.json").exists())
+
+    def search_site(self, setting):
+        """A site with headings and links, built with "search" set to setting, or absent when setting is None."""
+        self.write("a.md", "# Alpha heading\n\n[b](b.md)\n")
+        self.write("b.md", "# Beta heading\n")
+        if setting is not None:
+            self.write(".github/repo-pages.json", json.dumps({"search": setting}))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        return self.build()
+
+    def test_search_false_writes_no_index_and_leaves_the_rest_alone(self):
+        on, _ = self.search_site(None)
+        self.write(".github/repo-pages.json", json.dumps({"search": False}))
+        commit(self.repo, "Turn search off", "Ann", "2026-01-02T10:00:00Z")
+        off, off_out = self.build()
+        self.assertFalse((off_out / "_viewer/search").exists())
+        self.assertNotIn("search", off["outputs"])
+        self.assertEqual(off["outputs"]["refs"], "_viewer/refs.json")
+        self.assertTrue((off_out / "_viewer/refs.json").exists())
+        self.assertEqual([f["path"] for f in off["files"]], [f["path"] for f in on["files"]])
+
+    def test_search_false_with_no_links_has_no_outputs_at_all(self):
+        self.write("a.md", "# Alpha heading\n")
+        self.write(".github/repo-pages.json", json.dumps({"search": False}))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        self.assertNotIn("outputs", data)
+        self.assertFalse((out / "_viewer/search").exists())
+
+    def test_search_true_and_absent_build_the_same_index(self):
+        absent, _ = self.search_site(None)
+        self.write(".github/repo-pages.json", json.dumps({"search": True}))
+        commit(self.repo, "Say true", "Ann", "2026-01-02T10:00:00Z")
+        true, out = self.build()
+        self.assertEqual(absent["outputs"]["search"], true["outputs"]["search"])
+        self.assertTrue(all((out / p).exists() for p in true["outputs"]["search"]))
+
+    def test_search_must_be_true_or_false(self):
+        self.write("a.md", "# Alpha heading\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        for value in ("false", "true", 0, None, ["a"]):
+            with self.subTest(value=value):
+                self.write(".github/repo-pages.json", json.dumps({"search": value}))
+                with self.assertRaises(SystemExit) as caught:
+                    self.build()
+                self.assertIn('"search" must be true or false', str(caught.exception))
+
+    def test_the_summary_and_log_say_the_index_is_off(self):
+        self.search_site(False)
+        out = str(Path(self.tmp.name) / "site")
+        step = Path(self.tmp.name) / "summary.md"
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(step)}), contextlib.redirect_stderr(err):
+            module.main(["--repo", str(self.repo), "--out", out])
+        text = step.read_text(encoding="utf-8")
+        self.assertIn('Search index: off, because the site\'s settings set "search" to false.', text)
+        self.assertIn('Search index: off, because the site\'s settings set "search" to false.', err.getvalue())
+        for words in ("0 headings", "not fully searchable", "under _viewer/search/"):
+            self.assertNotIn(words, text + err.getvalue())
 
     def test_hostile_heading_text_stays_text_and_bounded(self):
         self.write("a.md", "# <img src=x onerror=alert(1)>\n\n# " + "x" * 5000 + "\n")

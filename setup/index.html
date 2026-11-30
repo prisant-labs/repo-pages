@@ -241,7 +241,8 @@ const CONFIG_TYPES = [ // [key, JS check, wording from CONFIG_TYPES]
   ["description", v => typeof v === "string", "a string"],
   ["exclude", v => Array.isArray(v) && v.every(p => typeof p === "string"), "a list of strings"],
   ["includeHidden", v => typeof v === "boolean", "true or false"],
-  ["sandboxHtml", v => typeof v === "boolean", "true or false"]
+  ["sandboxHtml", v => typeof v === "boolean", "true or false"],
+  ["search", v => typeof v === "boolean", "true or false"]
 ];
 // The latest release. After each release, set both values: the tag, and git rev-parse vX.Y.Z^{commit}.
 const RELEASE = { tag: "v1.3.0", sha: "9fca3e963e91754f1e1d05c12817d50aa5ecdec2" };
@@ -286,6 +287,7 @@ const OPTIONS = [
   { id: "exclude", sec: "content", where: "config", key: "exclude", type: "list", def: [], label: "Exclude patterns", hint: "One per line. ** spans folders, * and ? stay inside one folder, and every pattern matches the whole path from the root. Added to the defaults .github/**, **/.DS_Store and **/.gitkeep.", source: "generator/build_site.py glob_to_regex" },
   { id: "includeHidden", sec: "content", where: "config", key: "includeHidden", type: "toggle", def: false, label: "Publish hidden files", hint: "includeHidden. Files and folders whose names start with a dot. .github/** stays excluded either way.", source: "generator/build_site.py is_published" },
   { id: "sandboxHtml", sec: "content", where: "config", key: "sandboxHtml", type: "toggle", def: false, label: "Sandbox HTML pages", hint: "sandboxHtml. HTML then runs in the viewer with no access to the site's origin. Turn it on for HTML you do not fully trust.", source: "SECURITY.md, viewer/index.html renderFile" },
+  { id: "search", sec: "content", where: "config", key: "search", type: "toggle", def: true, label: "Build a search index of headings", hint: "search. Lets Find match headings inside Markdown files, and repeats only text the site already publishes. Turn it off to publish no index. Release 1.4.0 adds the index, so a site on an earlier release ignores this key.", source: "generator/build_site.py CONFIG_TYPES" },
   { id: "writeAll", sec: "content", where: "tool", type: "toggle", def: false, label: "Write every key, even at its default", hint: "Off writes only the keys you changed. On writes the full object, as the README example does.", source: "this page" },
 
   // Advanced workflow
@@ -504,6 +506,7 @@ function configObject(s) {
   put("exclude", cleanExclude(s.exclude), []);
   put("includeHidden", s.includeHidden, false);
   put("sandboxHtml", s.sandboxHtml, false);
+  put("search", s.search, true);
   // Unknown keys from an import go back unchanged, because the generator ignores them.
   for (const [k, v] of Object.entries(preserved)) if (!(k in o)) o[k] = v;
   return o;
@@ -873,6 +876,7 @@ function summaryHtml(C, list, cfgText, dep) {
   items.push(`The site is titled “${esc(name)}”${s.title ? "" : ", the repository's name"}${s.description ? `, with the description “${esc(s.description)}”` : ""}.`);
   const ex = cleanExclude(s.exclude);
   items.push(`It publishes every tracked regular file except <code>.github/**</code>, ${s.includeHidden ? "" : "hidden files, "}<code>.DS_Store</code> and <code>.gitkeep</code> files${ex.length ? `, and ${ex.map(p => `<code>${esc(p)}</code>`).join(", ")}` : ""}. Symlinks and submodules are skipped.`);
+  if (!s.search) items.push("The site is built without a search index of headings, so Find matches file names, paths and descriptions only.");
   items.push(s.sandboxHtml ? "HTML pages run in a sandbox inside the viewer, with no access to the site's origin." : "HTML pages run on the site's own origin.");
   if (list) { const n = list.out.filter(r => r.status === "pub" || r.status === "flag").length; items.push(`From the pasted list, ${n} of ${list.out.length} files would be published.`); }
   const steps = [];
@@ -916,8 +920,8 @@ function validateImport(text) {
   return obj;
 }
 function applyImport(obj) {
-  S = Object.assign(S, { title: "", description: "", exclude: [], includeHidden: false, sandboxHtml: false });
-  ["title", "description", "includeHidden", "sandboxHtml"].forEach(k => { if (k in obj) S[k] = obj[k]; });
+  S = Object.assign(S, { title: "", description: "", exclude: [], includeHidden: false, sandboxHtml: false, search: true });
+  ["title", "description", "includeHidden", "sandboxHtml", "search"].forEach(k => { if (k in obj) S[k] = obj[k]; });
   if ("exclude" in obj) S.exclude = obj.exclude.slice();
   preserved = {};
   Object.keys(obj).filter(k => !CONFIG_TYPES.some(c => c[0] === k)).forEach(k => preserved[k] = obj[k]);

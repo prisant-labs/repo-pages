@@ -46,6 +46,7 @@ const CONFIGS = [
   '{"exclude": "a"}', '{"exclude": [1]}', '{"exclude": ["a", true]}', '{"includeHidden": "false"}',
   '{"includeHidden": 1.5}', '{"sandboxHtml": 0}', '{"title": "caf\\u00e9", "exclude": ["a"], "includeHidden": true}',
   '{"unknown": 1, "sandboxHtml": true}', '{"title": 1, "exclude": 2}',
+  '{"search": false}', '{"search": true}', '{"search": "false"}', '{"search": 0}',
 ];
 const PREFLIGHT = [];
 for (const repoVis of ["public", "private", "internal"])
