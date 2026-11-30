@@ -3,9 +3,11 @@
 Build the repo-pages demo: one self-contained HTML file with sample content.
 
 Replays a commit script over a sample corpus into a temporary git repo, runs
-the real site generator on it, then folds the viewer, its two vendored
-libraries, site-data.json and every published file into a single page. Open
-the result straight from disk; nothing is fetched from the network.
+the real site generator on it, then folds the viewer, the vendored libraries
+the generator copied, site-data.json and every published file into a single
+page. The libraries are marked, DOMPurify and, because the sample has a
+diagram, Mermaid, whose license text goes in a comment before its code.
+Open the result straight from disk; nothing is fetched from the network.
 
 The demo is always built from the current viewer, so it cannot drift from it.
 Three lines in the viewer are swapped so files load from the page itself
@@ -183,6 +185,18 @@ def script_tag(js: str) -> str:
     return "<script>\n" + js.replace("</script", "<\\/script").replace("</SCRIPT", "<\\/SCRIPT") + "\n</script>\n"
 
 
+def vendor_script(path: Path) -> str:
+    """A vendored library as a script tag. Mermaid's file carries no copyright notice of its own,
+    and the demo has no LICENSE-mermaid beside it, so its license text goes in a comment first."""
+    js = path.read_text(encoding="utf-8")
+    if path.name.startswith("mermaid-"):
+        notice = (path.parent / "LICENSE-mermaid").read_text(encoding="utf-8")
+        if "*/" in notice:
+            raise SystemExit("LICENSE-mermaid holds */, which would end the comment that carries it")
+        js = "/*!\n" + notice + "*/\n" + js
+    return script_tag(js)
+
+
 def js_literal(value) -> str:
     # Valid JSON is a valid JS literal. Escaping "<" keeps "</script>" and "<!--" out of the page.
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
@@ -222,7 +236,7 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
             files[p] = [mime, "b", base64.b64encode(raw).decode("ascii")]
 
     vendor = sorted((site / "_viewer" / "vendor").glob("*.js"))
-    inject = "".join(script_tag(v.read_text(encoding="utf-8")) for v in vendor)
+    inject = "".join(vendor_script(v) for v in vendor)
     # An output is one path or a list of paths, such as the search shards.
     listed = [p for v in data.get("outputs", {}).values() for p in ([v] if isinstance(v, str) else v)]
     generated = {p: json.loads((site / p).read_text(encoding="utf-8")) for p in listed}

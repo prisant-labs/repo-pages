@@ -897,6 +897,20 @@ class DemoEmbedTests(unittest.TestCase):
             self.assertIn(f"__{name}__", demo.EMBED_JS)  # the placeholders the build fills are the ones the template holds
         self.assertEqual(sorted(set(re.findall(r"__([A-Z]+)__", demo.EMBED_JS))), ["DATA", "FILES", "GENERATED"])
 
+    def test_the_demo_carries_the_mermaid_license_inside_its_script(self):
+        demo_spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")
+        demo = importlib.util.module_from_spec(demo_spec)
+        demo_spec.loader.exec_module(demo)
+        vendor = SCRIPT.parent.parent / "viewer/vendor"
+        notice = (vendor / "LICENSE-mermaid").read_text(encoding="utf-8")
+        self.assertNotIn("*/", notice)  # it sits in a /*! ... */ comment
+        library = next(vendor.glob("mermaid-*.js"))
+        tag = demo.vendor_script(library)
+        self.assertTrue(tag.startswith("<script>\n/*!\n" + notice + "*/\n"))
+        self.assertIn("Copyright (c) 2014 - 2022 Knut Sveidqvist", tag)
+        self.assertEqual(tag.lower().count("</script"), 1)  # only the closing tag: nothing inside can end it early
+        self.assertNotIn("Knut Sveidqvist", demo.vendor_script(next(vendor.glob("marked-*.js"))))  # only Mermaid gains it
+
 
 class SearchTests(BuildTests):
     def shards(self, out, data):
@@ -1245,10 +1259,26 @@ class MermaidCopyTests(BuildTests):
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         self.assert_not_copied()
 
-    def test_a_fence_indented_four_spaces_is_code(self):
+    def test_a_fence_indented_four_spaces_still_copies(self):
+        # It is code to marked, but the copy test is loose on purpose: a false yes costs only bytes.
         self.write("a.md", "Intro.\n\n    " + self.DIAGRAM.replace("\n", "\n    "))
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
-        self.assert_not_copied()
+        self.assert_copied()
+
+    def test_a_fence_after_a_list_marker_fence_still_counts(self):
+        # A fence that opens on a list marker line confuses the scan's fence state, so the copy does not use it.
+        self.write("a.md", "- ```js\n  x\n  ```\n\nText.\n\n" + self.DIAGRAM)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        self.assert_copied()
+
+    def test_the_loose_fence_test_finds_every_drawn_form(self):
+        drawn = ["```mermaid", "~~~mermaid", "~~~~ mermaid", "````mermaid", "```mermaid title", " ```mermaid",
+                 "   ```mermaid", "    ```mermaid", "\t```mermaid", "- ```mermaid", "* ~~~mermaid", "+ ```mermaid",
+                 "1. ```mermaid", "1) ```mermaid", "> ```mermaid", "> - ```Mermaid", "```MERMAID"]
+        for line in drawn:
+            self.assertTrue(module.MERMAID_FENCE_LOOSE.search("Intro\n" + line + "\nx\n```\n"), line)
+        for line in ["```mermaidx", "``` js mermaid", "Use `mermaid` here.", "mermaid", "```", "text ```mermaid"]:
+            self.assertFalse(module.MERMAID_FENCE_LOOSE.search(line + "\n"), line)
 
     def test_a_fence_in_an_excluded_hidden_or_unpublished_file_does_not_count(self):
         self.write("a.md", "# A\n")

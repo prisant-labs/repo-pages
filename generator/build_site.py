@@ -934,11 +934,19 @@ def load_config(repo: Path) -> dict:
 # only into a site where a published Markdown file holds a Mermaid fence.
 
 MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid)$")
+# Deliberately looser than the scan, and independent of its fence state: a line that may open a
+# Mermaid fence anywhere, after any indent, list marker or block quote marker. A false yes costs
+# only the library's bytes, and a missed copy still shows the diagram's source.
+MERMAID_FENCE_LOOSE = re.compile(r"^[ \t>*+\-0-9.)]*(?:`{3,}|~{3,})\s*mermaid\b", re.I | re.M)
 
 
-def diagram_files(scans: dict[str, dict]) -> int:
-    """How many scanned files hold a Mermaid fence. scans covers published Markdown files only."""
-    return sum(1 for scan in scans.values() if scan["mermaid"])
+def diagram_files(repo: Path, files: list[str]) -> int:
+    """How many published Markdown files may hold a Mermaid diagram, by the loose fence test."""
+    count = 0
+    for path in files:
+        if is_markdown(path) and MERMAID_FENCE_LOOSE.search((repo / path).read_text(encoding="utf-8", errors="replace")):
+            count += 1
+    return count
 
 
 def copy_vendor(viewer: Path, out: Path, diagrams: int) -> dict:
@@ -1076,7 +1084,7 @@ def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repo / p, dest)
     shutil.copy2(viewer / "index.html", out / "index.html")
-    mermaid = copy_vendor(viewer, out, diagram_files(scans))
+    mermaid = copy_vendor(viewer, out, diagram_files(repo, files))
     if stats is not None:
         stats["mermaid"] = mermaid
     if "refs" in outputs:
