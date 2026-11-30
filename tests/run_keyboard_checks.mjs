@@ -431,11 +431,11 @@ try {
       for (const how of [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
         const popupWait = ctx.waitForEvent("page", { timeout: 4000 }).catch(() => null);
         await page.click(sel(others[1]), how);
-        const popup = await popupWait; await page.waitForTimeout(150);
+        const popup = await popupWait;
+        const opened = popup ? await popup.waitForFunction(() => typeof state !== "undefined" && state.route && state.route.kind === "p" && document.title, null, { timeout: 10000 }).then(() => popup.evaluate(() => state.route.path)).catch(() => "did not render") : "no new tab";
         h = await here();
-        const url = popup ? popup.url() : "";
         if (popup) await popup.close();
-        check(`${how.button ? "middle-click" : "Ctrl-click"} on a list link opens it in a new tab and leaves this page alone`, url.includes("#/p/" + others[1].split("/").map(encodeURIComponent).join("/")) && h.path === sample.first, url || `no new tab, route ${h.path}`);
+        check(`${how.button ? "middle-click" : "Ctrl-click"} on a list link opens it in a new tab and leaves this page alone`, opened === others[1] && h.path === sample.first, `${opened}, route ${h.path}`);
       }
       await keyFocus(page, sel(others[0]));
       await page.keyboard.press("Enter"); await page.waitForTimeout(300);
@@ -454,13 +454,17 @@ try {
     // CSV: Enter on a column's button sorts, aria-sort follows, and focus stays on that column after the redraw.
     if (sample.csv) {
       await open(page, "#/p/" + sample.csv, () => document.querySelector("#csvTable thead"));
-      const sorted = [];
+      const sorted = [], orders = [];
       await keyFocus(page, '#csvTable .csv-sort[data-col="0"]');
       for (let i = 0; i < 2; i++) {
         await page.keyboard.press("Enter"); await page.waitForTimeout(100);
         sorted.push(await page.evaluate(() => { const a = document.activeElement, th = a.closest("th"); return `${a.dataset.col}:${th && th.getAttribute("aria-sort")}:${document.querySelectorAll("#csvTable th[aria-sort]").length}`; }));
+        orders.push(await page.evaluate(() => [...document.querySelectorAll("#csvTable tbody tr")].map(r => r.children[1].getAttribute("title"))));
       }
-      check("Enter sorts a CSV column, aria-sort follows, and focus stays on the column", sorted.join() === "0:ascending:1,0:descending:1", sorted.join());
+      const cmp = (a, b) => (a !== "" && b !== "" && !isNaN(+a) && !isNaN(+b)) ? +a - +b : String(a).localeCompare(String(b));
+      const inOrder = (list, dir) => list.length > 1 && list.every((v, i) => !i || dir * cmp(list[i - 1], v) <= 0) && cmp(list[0], list[list.length - 1]) !== 0;
+      const rowsOk = orders.length === 2 && inOrder(orders[0], 1) && inOrder(orders[1], -1);
+      check("Enter sorts a CSV column, the rows follow, aria-sort follows, and focus stays on the column", sorted.join() === "0:ascending:1,0:descending:1" && rowsOk, `${sorted.join()} rows ${rowsOk}`);
     } else res.skip.push("CSV sort: no CSV in the sample");
 
     // Outline links and in-document anchors move focus to the heading and leave the route alone.
@@ -486,6 +490,12 @@ try {
       await page.keyboard.press("Enter"); await page.waitForTimeout(200);
       const h = await here();
       check("an in-document anchor moves focus to its heading and leaves the route alone", h.id === jump && h.hash === before.hash, `${h.id}, ${h.hash}`);
+      // The same file's own name with a section, such as tps-reports.md#setup, becomes a route link; following it focuses the heading.
+      await page.evaluate(async id => { const r = await renderMd(`[Again](tps-reports.md#${id.slice(2)})`, "handbook/policies"); const a = r.node.querySelector("a"); a.id = "kbSame"; document.querySelector(".md-body").prepend(a); }, jump);
+      await keyFocus(page, "#kbSame");
+      await page.keyboard.press("Enter"); await page.waitForTimeout(400);
+      const same = await here();
+      check("a same-file link with a section moves focus to its heading", same.id === jump && same.path === "handbook/policies/tps-reports.md", `${same.id}, ${same.path}`);
     }
   }
 
@@ -521,6 +531,29 @@ try {
     const tStays = (await st()).inPal;
     await page.keyboard.press("Escape"); await page.waitForTimeout(100);
     s = await st();
+    // Find is modal: opening it closes Settings and a popover, so Esc closes only Find.
+    await page.evaluate(() => document.getElementById("settingsBtn").click()); await page.waitForTimeout(150);
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    const overSettings = await page.evaluate(() => !document.getElementById("settingsBackdrop").classList.contains("open"));
+    await page.keyboard.type("tps"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    const afterSettings = await st();
+    await page.evaluate(() => document.getElementById("infoBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    const overPopover = await page.evaluate(() => !document.getElementById("infoPopover").classList.contains("show"));
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    const afterPopover = await st();
+    check("opening Find closes Settings and a popover, and Esc then closes only Find", overSettings && !afterSettings.pal && afterSettings.id === "settingsBtn" && overPopover && !afterPopover.pal && afterPopover.id === "infoBtn", JSON.stringify({ overSettings, a: afterSettings.id, overPopover, b: afterPopover.id }));
+    // The floating panel does not stay above Find, and the page behind Find is inert.
+    await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
+    await page.keyboard.press("t"); await page.waitForTimeout(300);
+    const panelBox = await page.evaluate(() => { const r = document.getElementById("navPanel").getBoundingClientRect(); return [r.left + 40, r.top + 200]; });
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(150);
+    const cover = await page.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); return { find: !!(el && el.closest("#paletteBackdrop")), inert: document.querySelector(".layout").inert }; }, panelBox);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    const restored = await page.evaluate(() => !document.querySelector(".layout").inert);
+    check("Find covers the floating panel and makes the page behind it inert until it closes", cover.find && cover.inert && restored, JSON.stringify({ ...cover, restored }));
+    await page.evaluate(() => { document.activeElement.blur(); if (document.getElementById("navPanel").classList.contains("floating")) setFloating(false); });
+    await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
     check("from See all results, t stays in the palette and Esc returns focus to the opener", onLink && tStays && !s.pal && s.id === "shareBtn", JSON.stringify({ onLink, tStays, id: s.id }));
     await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
     await page.keyboard.type("tps"); await page.waitForTimeout(100);
@@ -547,6 +580,17 @@ try {
       await stepFrom("header button", () => keyFocus(page, "#shareBtn")),
       await stepFrom("panel button", () => keyFocus(page, "#expandAll"))
     ];
+    const csvMid = await page.evaluate(() => (FILES.find(f => f.ext === "csv" && siblings(f).indexOf(f) < siblings(f).length - 1) || {}).path);
+    const jsonMid = await page.evaluate(() => (FILES.find(f => f.ext === "json" && siblings(f).indexOf(f) < siblings(f).length - 1) || {}).path);
+    const stepOn = async (label, route, sel) => {
+      await open(page, "#/p/" + route, () => document.getElementById("nextBtn")); await page.waitForTimeout(300);
+      const got = await keyFocus(page, sel);
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+      return [label, got ? (await st()).path !== route : "not focused"];
+    };
+    if (csvMid) outcomes.push(await stepOn("CSV sort button", csvMid, "#csvTable .csv-sort"));
+    if (jsonMid) outcomes.push(await stepOn("JSON summary", jsonMid, ".json-view summary"));
+    outcomes.push(await stepOn("document link", "projects/rounding-incident/postmortem.md", ".md-body a[href]"));
     const wantMoved = { body: true, content: true };
     const wrong = outcomes.filter(([label, moved]) => moved !== !!wantMoved[label]).map(([label, moved]) => `${label} ${moved ? "stepped" : "did not step"}`);
     check("Left and Right step files from the body and the content only", !wrong.length, wrong.join("; "));

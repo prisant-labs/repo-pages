@@ -28,6 +28,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Fixed
 
+- **Files with `#` or `%` in their names open.** A name such as `notes#v2.txt` opened `notes`, or showed a missing file, and `literal%20.txt` became `literal .txt`. The tree, Find, Next, the lists and document links had this bug before this release. Every route now encodes each path segment, and the viewer splits a route before it decodes it.
 - **An unstaged symlink no longer publishes an excluded file.** If the working tree held a symlink where the index recorded a regular file, the build followed it. It now leaves the file out and lists it in the run summary.
 - **The demo build survives a heading like `__DATA__`.** The placeholders in the embedded page are filled in one pass.
 - **A hidden panel no longer takes focus.** Tab used to move into the collapsed panel and the closed phone drawer, which could not be seen.

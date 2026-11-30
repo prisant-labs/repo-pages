@@ -412,6 +412,40 @@ window.rpChecks = async function rpChecks() {
       location.hash = savedHash || "#/"; await wait(250);
     }
 
+    // Routes survive any file name: build with pageHref or folderHref, parse with parseRoute, and get the same path back.
+    {
+      const hashWas = location.hash, names = ["docs/notes#v2.txt", "docs/literal%20.txt", "docs/a b.md", "docs/what?.md", "docs/\u00fcn\u00efcode \u6587.md", "docs/.dotted.md", "stuff#1/in%side.md"];
+      const dirs = ["stuff#1", "per%cent", "d\u00e9j\u00e0 vu"], added = [];
+      names.forEach(n => { if (!BY_PATH[n]) { BY_PATH[n] = { path: n }; added.push(n); } });
+      const dirsAdded = dirs.filter(d => !DIRS.has(d)); dirsAdded.forEach(d => DIRS.add(d));
+      const parse = h => { history.replaceState(null, "", h); return parseRoute(); };
+      const bad = [];
+      try {
+        names.forEach(n => {
+          const r = parse(pageHref(n)); if (r.kind !== "p" || r.path !== n || r.anchor !== null) bad.push(`page ${n} -> ${r.kind}:${r.path}`);
+          const a = pageHref.length > 1 ? parse(pageHref(n, "h-setup")) : { path: "no anchor argument" }; if (a.path !== n || a.anchor !== "h-setup") bad.push(`section ${n} -> ${a.path}#${a.anchor}`);
+        });
+        dirs.forEach(d => { const r = parse(folderHref(d)); if (r.kind !== "f" || r.path !== d) bad.push(`folder ${d} -> ${r.path}`); });
+        const lit = parse("#/p/docs/literal%20.txt"); if (lit.path !== "docs/literal%20.txt") bad.push(`raw literal -> ${lit.path}`);
+        for (const qText of ["50% off", "a#b", "what? now", "\u00fcber"]) { const r = parse("#/search?q=" + encodeURIComponent(qText)); if (r.q !== qText) bad.push(`search ${qText} -> ${r.q}`); }
+        const link = document.createElement("a"); link.setAttribute("href", "notes%23v2.txt#Setup"); rewriteLink(link, "docs");
+        const fromDoc = parse(link.getAttribute("href")); if (fromDoc.path !== "docs/notes#v2.txt" || fromDoc.anchor !== "h-setup") bad.push(`document link -> ${fromDoc.path}#${fromDoc.anchor}`);
+      } finally {
+        added.forEach(n => delete BY_PATH[n]); dirsAdded.forEach(d => DIRS.delete(d));
+        history.replaceState(null, "", hashWas || "#/");
+      }
+      check("routes keep names with #, %, ?, spaces, Unicode and a leading dot", !bad.length, bad.slice(0, 3).join("; "));
+
+      // An Enter or a / that is part of an IME composition does nothing.
+      openPalette("tps"); const routeWas = JSON.stringify(state.route);
+      q("#paletteInput").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, isComposing: true, bubbles: true, cancelable: true }));
+      const stillOpen = q("#paletteBackdrop").classList.contains("show") && JSON.stringify(state.route) === routeWas;
+      closePalette(); document.activeElement && document.activeElement.blur();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "/", isComposing: true, bubbles: true, cancelable: true }));
+      const slashQuiet = !q("#paletteBackdrop").classList.contains("show"); closePalette();
+      check("keys in an IME composition do not pick a result or fire a shortcut", stillOpen && slashQuiet, JSON.stringify({ stillOpen, slashQuiet }));
+    }
+
     // Single-key shortcuts and the palette (docs/settings-spec.md, Keyboard shortcuts)
     {
       const press = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...opts }));

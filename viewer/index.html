@@ -534,7 +534,7 @@
   .text-view { font-family: var(--mono); font-size: 0.76rem; white-space: pre-wrap; padding: 1.2rem 1.5rem; word-break: break-word; }
 
   /* Search */
-  .palette-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 100; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+  .palette-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 200; align-items: flex-start; justify-content: center; padding-top: 12vh; }
   .palette-backdrop.show { display: flex; }
   .palette { width: min(640px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--nav-border); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); overflow: hidden; }
   .palette input { width: 100%; border: none; border-bottom: 1px solid var(--nav-border); padding: 0.85rem 1rem; font-size: calc(0.9rem * var(--ui-scale)); background: transparent; color: var(--text); outline: none; }
@@ -761,7 +761,8 @@ const tbadge = (f, hidden) => `<span class="tbadge g-${f.group}"${hidden ? ' ari
 const fileUrl = p => p.split("/").map(encodeURIComponent).join("/"); // the file itself, deployed beside the viewer
 // The viewer route of a file or folder page, for a real link's href: new tab and copy link work on it.
 const routePart = p => p.split("/").map(encodeURIComponent).join("/"); // not fileUrl, which the demo build replaces
-const pageHref = p => "#/p/" + routePart(p), folderHref = p => "#/f/" + routePart(p);
+// Every route is built here, so a name with #, %, ? or a space survives: parseRoute splits first and decodes each part once.
+const pageHref = (p, anchor) => "#/p/" + routePart(p) + (anchor ? "#" + encodeURIComponent(anchor) : ""), folderHref = p => "#/f/" + routePart(p);
 const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;
 const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
@@ -850,8 +851,8 @@ function rewriteLink(a, base) {
   let frg = frag; try { frg = decodeURIComponent(frag); } catch (e) { /* keep as written */ }
   if (!pathPart) { a.dataset.anchor = "h-" + slugify(frg); a.setAttribute("href", "#"); return; }
   const target = linkTarget(base, pathPart);
-  if (BY_PATH[target]) a.setAttribute("href", "#/p/" + target + (frg ? "#h-" + slugify(frg) : ""));
-  else if (DIRS.has(target.replace(/\/$/, ""))) a.setAttribute("href", "#/f/" + target.replace(/\/$/, ""));
+  if (BY_PATH[target]) a.setAttribute("href", pageHref(target, frg && "h-" + slugify(frg)));
+  else if (DIRS.has(target.replace(/\/$/, ""))) a.setAttribute("href", folderHref(target.replace(/\/$/, "")));
   else if (target === "") a.setAttribute("href", "#/");
   else { a.setAttribute("href", ghUrl("blob", target)); a.target = "_blank"; a.rel = "noopener"; }
 }
@@ -1105,7 +1106,7 @@ $("#navView").addEventListener("keydown", e => {
   else if (e.key === "ArrowRight") { if (folder && !open) toggleFolder(row.dataset.folder); else if (folder) to(row.nextElementSibling.querySelector('[role="treeitem"]')); }
   else if (e.key === "ArrowLeft") { if (open && !state.filter) toggleFolder(row.dataset.folder); else to(parent()); } // a filter holds every folder open
   else if (e.key === "Enter") { (folder ? row.querySelector(".tree-name") : row).click(); $("#mainBody").focus({ preventScroll: true }); }
-  else if (e.key === " ") { if (folder) toggleFolder(row.dataset.folder); else go("#/p/" + row.dataset.file); }
+  else if (e.key === " ") { if (folder) toggleFolder(row.dataset.folder); else go(pageHref(row.dataset.file)); }
   else return;
   e.preventDefault(); e.stopPropagation();
 });
@@ -1244,12 +1245,12 @@ function renderHeader() {
       <div class="info-wrap"><button class="info-icon" id="infoBtn" title="File info" aria-label="File info" aria-haspopup="dialog" aria-controls="infoPopover" aria-expanded="false">i</button></div>
       <div class="row2-right">${right}</div>`;
     if (many) {
-      $("#prevBtn").onclick = () => prev && go("#/p/" + prev.path);
-      $("#nextBtn").onclick = () => next && go("#/p/" + next.path);
+      $("#prevBtn").onclick = () => prev && go(pageHref(prev.path));
+      $("#nextBtn").onclick = () => next && go(pageHref(next.path));
     }
     $("#infoBtn").onclick = e => { e.stopPropagation(); showInfo(f, e.currentTarget); };
     fillRefs(f);
-    row2.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go("#/p/" + b.dataset.go));
+    row2.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(pageHref(b.dataset.go)));
     const nm = $("#notesMode"); if (nm) nm.querySelectorAll("button").forEach(b => b.onclick = () => { state.notesMode = b.dataset.mode; save(KEYS.notesMode, state.notesMode); renderRoute(true); });
     const tt = $("#tocToggle"); if (tt) tt.onclick = () => { state.tocOn = !state.tocOn; const toc = $(".toc"); if (toc) toc.classList.toggle("hidden", !state.tocOn); tt.textContent = state.tocOn ? "Hide outline" : "Show outline"; };
   } else if (r.kind === "f") {
@@ -1302,7 +1303,7 @@ function fillRefs(f) {
 }
 function showRefs(entry, anchor) {
   // Each entry opens the referring file at the section that holds the link.
-  const to = (src, h) => "#/p/" + src + (h && slugify(h) ? "#h-" + slugify(h) : "");
+  const to = (src, h) => pageHref(src, h && slugify(h) ? "h-" + slugify(h) : "");
   const rows = entry.rows.map(({ src, mentions }) => {
     const s = BY_PATH[src];
     return `<div class="ref-item"><a class="ref-file" href="${esc(to(src, mentions[0].h))}">${tbadge(s)}<b>${esc(s.name)}</b><span class="ref-dir">${esc(s.dir || "/")}</span></a>`
@@ -1734,15 +1735,28 @@ function renderSearchPage(q) {
 /* ───────────── Palette ───────────── */
 // palOpener: what had focus before the palette opened. Esc and a backdrop click give focus back to it.
 let palSel = 0, palRes = [], palOpener = null;
+// Find is modal: opening it closes Settings, a popover, a menu, the floating panel and the drawer first, so Esc
+// later closes only Find. Focus returns to whatever those hand it to, such as the gear. The rest of the page is inert.
+let palInert = [];
 function openPalette(q) {
   const bd = $("#paletteBackdrop");
-  if (!bd.classList.contains("show")) palOpener = document.activeElement;
+  if (!bd.classList.contains("show")) {
+    if ($("#settingsBackdrop").classList.contains("open")) closeSettings(true);
+    if ($("#infoPopover").classList.contains("show")) closePopover(true);
+    if ($("#menu").classList.contains("show")) closeMenu(true);
+    if ($("#navPanel").classList.contains("floating")) setFloating(false);
+    closeDrawer(true);
+    palOpener = document.activeElement;
+    palInert = [...document.body.children].filter(el => el !== bd && !el.inert && !el.matches("script, #srStatus, #toast"));
+    palInert.forEach(el => { el.inert = true; });
+  }
   bd.classList.add("show");
   const inp = $("#paletteInput"); inp.value = q || ""; palSel = 0; drawPalette(); inp.focus();
 }
 function closePalette(restore) {
   const bd = $("#paletteBackdrop"); if (!bd.classList.contains("show")) return;
   bd.classList.remove("show");
+  palInert.forEach(el => { el.inert = false; }); palInert = [];
   const back = palOpener; palOpener = null;
   if (restore === "content") $("#mainBody").focus({ preventScroll: true });
   else if (restore) { if (back && back !== document.body && back.isConnected) back.focus(); else $("#paletteInput").blur(); }
@@ -1764,19 +1778,21 @@ function drawPalette() {
 
 /* ───────────── Routing ───────────── */
 let routeToken = 0;
+// Split the raw hash first, then decode each part once: an encoded # or % in a name stays part of the name.
+// A hand-typed route that names a file literally, such as #/p/docs/50%25.txt written as 50%.txt, still opens it.
+const decodePart = t => { try { return decodeURIComponent(t); } catch (e) { return t; } };
 function parseRoute() {
-  let h = location.hash || "#/";
-  try { h = decodeURIComponent(h); } catch (e) { /* keep the raw hash */ }
+  const h = location.hash || "#/";
   if (h.startsWith("#/p/")) {
-    const rest = h.slice(4), at = rest.indexOf("#");
-    let path = at < 0 ? rest : rest.slice(0, at);
-    const anchor = at < 0 ? null : rest.slice(at + 1);
-    if (!BY_PATH[path] && RENAMES[path]) path = RENAMES[path];
-    if (BY_PATH[path]) return { kind: "p", path, anchor };
-    return { kind: "missing", path };
+    const rest = h.slice(4), at = rest.indexOf("#"), raw = at < 0 ? rest : rest.slice(0, at);
+    const anchor = at < 0 ? null : decodePart(rest.slice(at + 1));
+    const known = p => BY_PATH[p] ? p : RENAMES[p] && BY_PATH[RENAMES[p]] ? RENAMES[p] : null;
+    const path = known(decodePart(raw)) || known(raw);
+    if (path) return { kind: "p", path, anchor };
+    return { kind: "missing", path: decodePart(raw) };
   }
-  if (h.startsWith("#/f/")) return { kind: "f", path: h.slice(4).replace(/\/$/, "") };
-  if (h.startsWith("#/search")) return { kind: "search", q: (h.split("?q=")[1] || "") };
+  if (h.startsWith("#/f/")) { const raw = h.slice(4).replace(/\/$/, ""), dec = decodePart(raw); return { kind: "f", path: DIRS.has(dec) || !DIRS.has(raw) ? dec : raw }; }
+  if (h.startsWith("#/search")) { const at = h.indexOf("?q="); return { kind: "search", q: at < 0 ? "" : decodePart(h.slice(at + 3)) }; }
   return { kind: "home" };
 }
 function go(h) { if (location.hash === h) renderRoute(true); else location.hash = h; }
@@ -1807,7 +1823,7 @@ async function renderRoute(force) {
   closeMenu();
   if (prev && routeKey(prev) !== routeKey(r)) announce("Opened " + routeName(r));
   // Only the anchor changed: scroll, do not re-render.
-  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && r.anchor !== prev.anchor) { state.route = r; scrollToAnchor(r.anchor); return; }
+  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && r.anchor !== prev.anchor) { state.route = r; scrollToAnchor(r.anchor, true); return; }
   state.route = r;
   const token = ++routeToken;
   body.onscroll = null;
@@ -1937,11 +1953,11 @@ document.addEventListener("click", e => {
     // Enter on a link, a click with no pointer, ends the browsing there, so focus moves to the content, as for a tree row.
     e.preventDefault(); go(link.getAttribute("href")); closePanel(); if (e.detail === 0) $("#mainBody").focus({ preventScroll: true }); return;
   }
-  if (file && !e.target.closest("a")) { go("#/p/" + file.dataset.file); closePanel(); return; }
+  if (file && !e.target.closest("a")) { go(pageHref(file.dataset.file)); closePanel(); return; }
   if (folder) {
     const p = folder.dataset.folder;
     if (folder.classList.contains("tree-folder") && !e.target.closest(".tree-name")) { treeClicked = p; toggleFolder(p); return; }
-    go("#/f/" + p);
+    go(folderHref(p));
     closePanel();
   }
 });
@@ -2009,19 +2025,23 @@ $("#paletteBackdrop").addEventListener("keydown", e => {
   e.preventDefault(); stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
 });
 $("#paletteInput").oninput = () => { palSel = 0; drawPalette(); };
+const composing = e => e.isComposing || e.keyCode === 229;
 $("#paletteInput").onkeydown = e => {
+  if (composing(e)) return;
   if (e.key === "ArrowDown") { palSel = Math.min(palSel + 1, palRes.length - 1); drawPalette(); e.preventDefault(); }
   else if (e.key === "ArrowUp") { palSel = Math.max(palSel - 1, 0); drawPalette(); e.preventDefault(); }
   else if (e.key === "Enter" && palRes[palSel]) { e.preventDefault(); pickPalette(palSel); }
-  else if (e.key === "Escape") { e.preventDefault(); closePalette(true); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePalette(true); }
 };
 const SINGLE_KEYS = new Set(["/", "?", "[", "t"]);
-const stepsFiles = a => !a || a === document.body || a === document.documentElement || !!(a.closest && a.closest("#mainBody"));
+const CONTROL = 'a[href], button, input, select, textarea, summary, iframe, embed, object, audio, video, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="switch"], [role="tab"], [role="option"], [role="checkbox"], [role="menuitem"], [role="treeitem"]';
+const stepsFiles = a => !a || a === document.body || a === document.documentElement || (!!(a.closest && a.closest("#mainBody")) && !a.closest(CONTROL));
 document.addEventListener("keydown", e => {
+  if (composing(e)) return;
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
   // While Find is open, no shortcut reaches the page behind it. Esc from See all results closes it and returns focus too.
-  if ($("#paletteBackdrop").classList.contains("show")) { if (e.key === "Escape") { e.preventDefault(); closePalette(true); } return; }
+  if ($("#paletteBackdrop").classList.contains("show")) { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closePalette(true); } return; }
   if (e.key === "Escape" && $("#menu").classList.contains("show")) { closeMenu(true); return; }
   if (e.key === "Escape" && $("#infoPopover").classList.contains("show")) { closePopover(true); return; }
   // Esc closes the phone drawer or the floating Browse panel, even from the filter box, and returns focus to its opener.
