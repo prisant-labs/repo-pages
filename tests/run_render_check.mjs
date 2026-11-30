@@ -165,20 +165,24 @@ const library = mermaidLibrary(root), libraryPath = library ? "_viewer/vendor/" 
 const diagramDocs = markdown.filter(m => MERMAID_FENCE.test(m.text)).map(m => m.path);
 if (diagramDocs.length && !library) problems.push(`${diagramDocs.length} published Markdown files hold diagrams, but _viewer/vendor/ has no Mermaid library`);
 if (!diagramDocs.length && library) problems.push(`_viewer/vendor/${library} was copied into a site with no diagram`);
+// extra.route opens another route than the file's own, extra.where names the part of the page that must
+// hold the drawn diagram (each place that renders Markdown calls drawDiagrams itself), and extra.init runs
+// before the page loads, to set a stored preference.
 const drawnRoute = (path, extra = {}) => ({
-  route: "#/p/" + path,
-  ready: ".mermaid-block",
-  requests: [{ name: "Mermaid", match: "/" + libraryPath }],
+  route: extra.route || "#/p/" + path,
+  ready: ((extra.where || "") + " .mermaid-block").trim(),
+  init: extra.init,
+  requests: [{ name: "Mermaid", match: "/" + (extra.lib ? "_viewer/vendor/" + extra.lib : libraryPath) }],
   offOrigin: "none",
   async verify(page, problems) {
     await page.waitForFunction(settled, null, { timeout: 15000 }).catch(() => {});
-    const seen = await page.evaluate(() => ({
+    const seen = await page.evaluate(where => ({
       blocks: [...document.querySelectorAll(".mermaid-block")].map(b => b.dataset.status),
-      svg: document.querySelectorAll(".mermaid-block .mermaid-svg svg").length,
+      svg: document.querySelectorAll(`${where} .mermaid-block .mermaid-svg svg`).length,
       loaded: typeof window.mermaid !== "undefined" && typeof window.mermaid.render === "function",
-    }));
+    }), extra.where || "");
     if (!seen.loaded) problems.push(`${path}: the Mermaid library is not defined in the page`);
-    if (!seen.svg || seen.blocks.some(s => s !== "drawn")) problems.push(`${path}: not every diagram was drawn (${seen.blocks.join(", ")})`);
+    if (!seen.svg || seen.blocks.some(s => s !== "drawn")) problems.push(`${path}: not every diagram${extra.where ? " in " + extra.where : ""} was drawn (${seen.blocks.join(", ")})`);
     return { ...seen, ...(extra.verify ? await extra.verify(page, problems) : {}) };
   },
 });
@@ -208,6 +212,7 @@ async function runChecks(siteRoot, list, label) {
     for (const check of list) {
       // A fresh context for each route, so a file an earlier route loaded is requested again.
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      if (check.init) await context.addInitScript(check.init);
       const page = await context.newPage();
       const statuses = {}, requested = new Set(), away = [];
       page.on("pageerror", e => problems.push(`${label}${check.route}: page error: ${e.message}`));
@@ -278,9 +283,15 @@ const fixtures = [
       "diagram.md": '# Diagram\n\n<div class="mermaid">graph TD; X-->Y</div>\n\n' + DIAGRAM,
       "beacon.md": "# Outside resources\n\n" + BEACONS.map(b => "```mermaid\n" + b + "\n```\n\nText after.\n").join("\n"),
       "plain.md": "# Plain\n\nNo diagram here.\n",
+      "README.md": "# Fixture\n\n" + DIAGRAM,
+      "page.html": "<!doctype html><title>Page</title><p>A page with notes.</p>\n",
+      "page.md": "# Notes\n\n" + DIAGRAM,
     },
     checks: lib => [
-      drawnRoute("diagram.md", {
+      // The README card on the home page, and the notes beside an HTML page, draw their own diagrams.
+      drawnRoute("README.md", { route: "#/", where: "#readmeSlot", lib }),
+      drawnRoute("page.md", { route: "#/p/page.html", where: "#notesSlot", lib, init: () => localStorage.setItem("rp.notes.mode", JSON.stringify("sidebar")) }),
+      drawnRoute("diagram.md", { lib,
         // The library draws .mermaid elements on load by itself unless the viewer turns that off first.
         async verify(page, problems) {
           const own = await page.evaluate(() => { const d = document.querySelector(".md-body .mermaid"); return d ? { svg: !!d.querySelector("svg"), text: d.textContent } : null; });

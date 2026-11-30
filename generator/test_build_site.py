@@ -909,6 +909,8 @@ class DemoEmbedTests(unittest.TestCase):
         self.assertTrue(tag.startswith("<script>\n/*!\n" + notice + "*/\n"))
         self.assertIn("Copyright (c) 2014 - 2022 Knut Sveidqvist", tag)
         self.assertEqual(tag.lower().count("</script"), 1)  # only the closing tag: nothing inside can end it early
+        # The library holds "<!--". After one, a "<script" inside would make the parser skip the real closing tag.
+        self.assertEqual(tag.lower().count("<script"), 1)
         self.assertNotIn("Knut Sveidqvist", demo.vendor_script(next(vendor.glob("marked-*.js"))))  # only Mermaid gains it
 
 

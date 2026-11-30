@@ -1427,6 +1427,17 @@ window.rpChecks = async function rpChecks() {
           if (fetched.length) bad.push("fetched " + fetched.slice(0, 3).join(" "));
           return (!bad.length && window.Image === image0) || bad.join("; ") || "window.Image was not restored";
         });
+        await attempt("the Image a render sees loads nothing, set by property or by attribute", async () => {
+          // The second line of the guard: if the refusal above missed a spelling, an image shape still cannot fetch.
+          const before = (await offOrigin()).length, img = new InertImage();
+          img.src = H("inert-prop.png"); img.srcset = H("inert-srcset.png") + " 1x";
+          img.setAttribute("src", H("inert-attr.png")); img.setAttribute("SRCSET", H("inert-attr-srcset.png") + " 1x");
+          let decoded = "resolved";
+          try { await Promise.race([img.decode(), wait(3000).then(() => { throw new Error("timeout"); })]); } catch (e) { decoded = e.message; }
+          await wait(300);
+          const fetched = (await offOrigin()).slice(before);
+          return (img.src === "" && img.getAttribute("src") === null && img.getAttribute("srcset") === null && decoded !== "resolved" && decoded !== "timeout" && !fetched.length) || `src=${img.src} decode=${decoded} fetched=${fetched.join(" ")}`;
+        });
         await attempt("the inserted SVG keeps no outside url(), even from a style Mermaid passes through", () => {
           const css = '#x{fill:red}.n{background:url(//rp-beacon.invalid/sheet)}@import url(//rp-beacon.invalid/import);.m{fill:url(#ok)}';
           const svg = cleanDiagram(`<svg xmlns="http://www.w3.org/2000/svg"><style>${css}</style><a href="https://example.com"><rect style="fill:u\\72l(//rp-beacon.invalid/inline);stroke:red" fill="url(//rp-beacon.invalid/attr)" marker-end="url(#ok)"/></a><image href="https://rp-beacon.invalid/image.png"/></svg>`);
