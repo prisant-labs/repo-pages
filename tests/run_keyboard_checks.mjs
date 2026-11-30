@@ -6,10 +6,12 @@
    the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
    and visible focus rings in light, dark and forced-colors modes. docs/settings-spec.md has the rules.
 
+   It needs the Initech demo, because it opens the sample's files by path.
+
    Usage:
-     node tests/run_keyboard_checks.mjs              check the build in _site/
-     node tests/run_keyboard_checks.mjs <folder>     check a build in another folder
-     node tests/run_keyboard_checks.mjs <https-url>  check a deployed demo
+     node tests/run_keyboard_checks.mjs              check the demo in _site/
+     node tests/run_keyboard_checks.mjs <folder>     check a demo built into another folder
+     node tests/run_keyboard_checks.mjs <https-url>  check the deployed demo
 
    Install Playwright first: npm install --no-save --no-package-lock playwright
    Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser. */
@@ -83,7 +85,7 @@ const RING = (selector) => {
   const r = el.getBoundingClientRect(), grow = off + w;
   for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
     const s = getComputedStyle(a);
-    if (![s.overflowX, s.overflowY].some(v => v === "hidden" || v === "clip")) continue;
+    if (![s.overflowX, s.overflowY].some(v => v !== "visible")) continue;
     const b = a.getBoundingClientRect(), t = 0.5;
     if (r.left - grow < b.left - t || r.top - grow < b.top - t || r.right + grow > b.right + t || r.bottom + grow > b.bottom + t) return { ok: false, why: `clipped by ${a.className || a.id || a.tagName}` };
   }
@@ -135,7 +137,9 @@ try {
   await page.keyboard.press("BracketLeft"); await page.waitForTimeout(250);
   check("a collapsed panel is inert", await page.evaluate(() => document.getElementById("navPanel").classList.contains("collapsed") && document.getElementById("navPanel").inert));
   await page.evaluate(() => document.getElementById("homeBtn").focus());
-  check("Tab never enters a collapsed panel", !(await tabStops(page, 30)).some(s => s.inPanel));
+  // The panel sits between the skip links and the header, so one Shift+Tab from Home must land on a skip link.
+  await page.keyboard.press("Shift+Tab");
+  check("Shift+Tab from Home skips a collapsed panel", (await active(page)).id === "skipTree", (await active(page)).id);
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press("BracketLeft"); await page.waitForTimeout(250);
   check("a reopened panel takes focus again", await page.evaluate(() => !document.getElementById("navPanel").inert && (document.getElementById("filterInput").focus(), document.activeElement.id === "filterInput")));
@@ -291,7 +295,8 @@ try {
   await page.setViewportSize({ width: 800, height: 900 }); await page.waitForTimeout(300);
   check("a closed drawer is inert", await page.evaluate(() => document.getElementById("navPanel").inert));
   await page.evaluate(() => document.getElementById("homeBtn").focus());
-  check("Tab never enters a closed drawer", !(await tabStops(page, 30)).some(s => s.inPanel));
+  await page.keyboard.press("Shift+Tab");
+  check("Shift+Tab from Home skips a closed drawer", (await active(page)).id === "skipTree", (await active(page)).id);
   await page.evaluate(() => document.getElementById("navReopen").focus());
   await page.keyboard.press("Enter"); await page.waitForTimeout(350);
   a = await active(page);
