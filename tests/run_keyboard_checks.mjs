@@ -357,6 +357,52 @@ try {
     s = await tree();
     check("a mouse click makes the row the Tab stop, and Right still steps files", byMouse.path === t.first && byMouse.focus === null && byMouse.zero.join() === t.first && s.path === t.mid, `${byMouse.focus}, ${byMouse.zero.length} stops, then ${s.path}`);
     await page.evaluate(() => { document.getElementById("expandAll").click(); });
+
+    // A chevron click on the row that already has keyboard focus is still a pointer action: focus leaves the tree.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await showOnly(t.dir);
+    await focusRow(t.top, "folder");
+    await page.click(`#navView [data-folder="${t.top}"] .chev`); await page.waitForTimeout(150);
+    const afterChev = await tree();
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250);
+    s = await tree();
+    check("a chevron click on the focused row leaves the tree, so Right still steps files", afterChev.focus === null && s.path !== t.mid, `${afterChev.focus}, route ${s.path}`);
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
+
+    // Keys with a modifier pass through: Shift+Down does not move tree focus, and Shift+Right does not move between tabs.
+    await open(page, "#/p/" + t.mid, () => document.getElementById("nextBtn"));
+    await focusRow(t.mid);
+    s = await press("Shift+ArrowDown");
+    const tabWas = await page.evaluate(() => state.view);
+    await keyFocus(page, '.nav-tab[data-view="folders"]');
+    await page.keyboard.press("Shift+ArrowRight"); await page.waitForTimeout(100);
+    const tabNow = await page.evaluate(() => ({ view: state.view, focus: document.activeElement.dataset.view }));
+    check("Shift with an arrow key passes through the tree and the tabs", s.focus === t.mid && tabNow.view === tabWas && tabNow.focus === "folders", `${s.focus}, ${tabNow.view}/${tabNow.focus}`);
+    await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+
+    // Rebuilds add no listeners: after five rebuilds, one Down still moves one row.
+    await focusRow(t.mid);
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) renderSidebar(); });
+    const before5 = await tree(), after5 = await press("ArrowDown");
+    check("one Down moves one row after five rebuilds", after5.focus === before5.shown[before5.shown.indexOf(t.mid) + 1], after5.focus);
+
+    // With Reveal on, a route change while a row has focus keeps that row in view, not the newly opened file.
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
+    const far = await page.evaluate(() => [...document.querySelectorAll("#navView .tree-file")].pop().dataset.file);
+    await keyFocus(page, "#navView .tree-folder");
+    await page.evaluate(h => { location.hash = h; }, "#/p/" + far); await page.waitForTimeout(400);
+    const inView = await page.evaluate(() => { const v = document.getElementById("navView").getBoundingClientRect(), a = document.activeElement, r = a.getBoundingClientRect(); return !!a.closest("#navView .tree-folder") && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; });
+    check("a route change keeps the focused tree row in view", inView);
+
+    // The accessibility tree puts a folder's rows under the folder.
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    await cdp.detach();
+    const byId = new Map(nodes.map(n => [n.nodeId, n]));
+    const leaf = nodes.find(n => n.role && n.role.value === "treeitem" && n.name && n.name.value === t.mid.split("/").pop());
+    const chain = []; for (let n = leaf && byId.get(leaf.parentId); n && chain.length < 6; n = byId.get(n.parentId)) chain.push((n.role && n.role.value) + ":" + (n.name ? n.name.value : ""));
+    check("screen readers find a file's row under its folder rows", chain[0] === "group:" && chain[1] === "treeitem:" + t.dir.split("/").pop(), chain.join(" < "));
+    await page.evaluate(() => { document.getElementById("expandAll").click(); });
   }
 
   // The sidebar tabs, list links, CSV sort buttons and outline links.
@@ -515,6 +561,14 @@ try {
   await page.keyboard.press("Enter"); await page.waitForTimeout(350);
   const entered = await drawer();
   check("Enter in the drawer opens a file, closes the drawer and moves focus to the content", !entered.open && entered.path === pick[1] && entered.id === "mainBody", JSON.stringify(entered));
+  // Enter on the open file's own row: a same-page route rebuilds the tree at once, and the drawer still closes.
+  await page.evaluate(() => document.getElementById("navReopen").focus());
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const own = await page.evaluate(() => state.route.path);
+  await keyFocus(page, `#navView [data-file="${own}"]`);
+  await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+  const ownRow = await drawer();
+  check("Enter on the open file's row in the drawer closes the drawer and moves focus to the content", !ownRow.open && ownRow.path === own && ownRow.id === "mainBody", JSON.stringify(ownRow));
   // A list link in the drawer: Enter closes the drawer and moves focus to the content.
   await page.evaluate(() => document.getElementById("navReopen").focus());
   await page.keyboard.press("Enter"); await page.waitForTimeout(350);

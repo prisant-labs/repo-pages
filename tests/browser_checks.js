@@ -354,17 +354,30 @@ window.rpChecks = async function rpChecks() {
         DIRS.forEach(d => state.open.add(d)); if (closedTop) state.open.delete(closedTop); renderSidebar();
         const view = q('#navView > [role="tree"]'), rows = rowsNow(), groups = qa("#navView .tree-children");
         const treeOk = !!view && !!view.getAttribute("aria-label") && rows.length > 0 && rows.every(r => view.contains(r)) && rows.every(r => r.getAttribute("role") === "treeitem")
-          && groups.length > 0 && groups.every(g => g.getAttribute("role") === "group" && g.previousElementSibling && g.previousElementSibling.matches(".tree-folder"));
+          && groups.length > 0 && groups.every(g => g.getAttribute("role") === "group" && !!g.id && g.previousElementSibling && g.previousElementSibling.matches(".tree-folder") && g.previousElementSibling.getAttribute("aria-owns") === g.id);
         state.view = "added"; renderSidebar(); const listIsTree = !!q('#navView [role="tree"]');
         state.view = "folders"; renderSidebar();
-        check("the Folders tab is a named tree of treeitems and groups", treeOk && !listIsTree);
+        check("the Folders tab is a named tree, and each folder owns its group", treeOk && !listIsTree);
 
-        const levelBad = rowsNow().filter(r => +r.getAttribute("aria-level") !== pathOf(r).split("/").length).map(pathOf), setBad = [];
-        [q('#navView [role="tree"]'), ...qa("#navView .tree-children")].filter(Boolean).forEach(box => {
-          const kids = [...box.children].filter(c => c.matches(".tree-folder, .tree-file"));
-          kids.forEach((r, i) => { if (+r.getAttribute("aria-setsize") !== kids.length || +r.getAttribute("aria-posinset") !== i + 1) setBad.push(pathOf(r)); });
-        });
-        check("tree rows give their level and place among siblings", !!q('#navView [role="tree"]') && !levelBad.length && !setBad.length, [...levelBad, ...setBad].slice(0, 3).join());
+        const structureBad = () => {
+          const bad = rowsNow().filter(r => +r.getAttribute("aria-level") !== pathOf(r).split("/").length).map(r => "level " + pathOf(r));
+          [q('#navView [role="tree"]'), ...qa("#navView .tree-children")].filter(Boolean).forEach(box => {
+            const kids = [...box.children].filter(c => c.matches(".tree-folder, .tree-file"));
+            kids.forEach((r, i) => { if (+r.getAttribute("aria-setsize") !== kids.length || +r.getAttribute("aria-posinset") !== i + 1) bad.push("place " + pathOf(r)); });
+          });
+          if (!q('#navView [role="tree"]')) bad.push("no tree");
+          return bad;
+        };
+        const levelBad = structureBad();
+        check("tree rows give their level and place among siblings", !levelBad.length, levelBad.slice(0, 3).join());
+        const variants = [];
+        for (const [sort, filter] of [["updated", ""], ["name", doc.name.slice(0, 3).toLowerCase()], ["updated", "re"]]) {
+          PREFS.sort = sort; state.filter = filter; renderSidebar();
+          const bad = structureBad(), stops = roving().length;
+          if (bad.length || stops !== 1) variants.push(`${sort}/${filter || "-"}: ${bad.slice(0, 2).join()} ${stops} stops`);
+        }
+        PREFS.sort = "name"; state.filter = ""; renderSidebar();
+        check("level, place and one Tab stop hold under Recently updated and a filter", !variants.length, variants.join("; "));
 
         const folders = qa("#navView .tree-folder"), currentOn = () => qa('#navView [aria-current="page"]').map(pathOf);
         const expandedOk = folders.some(r => !r.classList.contains("open")) && folders.every(r => r.getAttribute("aria-expanded") === String(r.classList.contains("open"))) && !qa("#navView .tree-file[aria-expanded]").length;
