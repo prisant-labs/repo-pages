@@ -4,7 +4,7 @@
 
 **A website for any git repository, where every file is readable and the history is one click away. It needs no server and no frontend build.**
 
-repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tables and highlights code. It builds its folder tree and its New, Updated, Authors and History tabs from your commits. Publishing takes one small workflow file, and the site rebuilds on every push.
+repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tables and charts and highlights code. It builds its folder tree and its New, Updated, Authors and History tabs from your commits. Publishing takes one small workflow file, and the site rebuilds on every push.
 
 [**Live demo**](https://projects.prisantlabs.com/repo-pages/) &nbsp;·&nbsp; [**What it is**](#-what-this-is) &nbsp;·&nbsp; [**Publish yours**](#publish-in-four-commands) &nbsp;·&nbsp; [**Agent prompt**](#publish-with-a-coding-agent) &nbsp;·&nbsp; [**Updates**](#get-updates) &nbsp;·&nbsp; [**FAQ**](#-faq) &nbsp;·&nbsp; [**Docs**](#-documentation)
 
@@ -264,7 +264,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 |---|---|
 | Markdown | Rendered text, with front matter tags and an "On this page" outline |
 | HTML | The page itself, running |
-| CSV | A table that sorts and filters |
+| CSV | A table that sorts and filters, or a line or bar chart |
 | JSON and YAML | A dedicated view of the data |
 | Code | Highlighted source |
 | Images and PDF | The file itself, inline |

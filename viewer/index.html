@@ -81,6 +81,7 @@
     --added-bg: #dcfce7; --added-text: #166534; --updated-bg: #dbeafe; --updated-text: #1e40af;
     --code-bg: #f6f8fa; --mark: #fef08a;
     --t-md: #2563eb; --t-html: #ea580c; --t-data: #059669; --t-code: #7c3aed; --t-media: #db2777; --t-other: #6b7280;
+    --on-md: #ffffff; --on-html: #111111; --on-data: #111111; --on-code: #ffffff; --on-media: #ffffff; --on-other: #ffffff; /* label on each fill, 4.6:1 or better */
     --tok-kw: #7c3aed; --tok-str: #047857; --tok-com: #9ca3af; --tok-num: #c2410c;
     --scroll-thumb: rgba(0,0,0,0.2); --scroll-thumb-hover: rgba(0,0,0,0.38);
     --zebra: rgba(0,0,0,0.022); --zebra-strong: rgba(0,0,0,0.045); --tree-line: #a0a5ab;
@@ -94,6 +95,7 @@
     --added-bg: #14532d; --added-text: #86efac; --updated-bg: #1e3a5f; --updated-text: #93c5fd;
     --code-bg: #1c1c1c; --mark: #854d0e;
     --t-md: #60a5fa; --t-html: #fb923c; --t-data: #34d399; --t-code: #a78bfa; --t-media: #f472b6; --t-other: #9ca3af;
+    --on-md: #111111; --on-html: #111111; --on-data: #111111; --on-code: #111111; --on-media: #111111; --on-other: #111111;
     --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
     --scroll-thumb: rgba(255,255,255,0.16); --scroll-thumb-hover: rgba(255,255,255,0.32);
     --zebra: rgba(255,255,255,0.022); --zebra-strong: rgba(255,255,255,0.045); --tree-line: #585858;
@@ -108,6 +110,7 @@
       --added-bg: #14532d; --added-text: #86efac; --updated-bg: #1e3a5f; --updated-text: #93c5fd;
       --code-bg: #1c1c1c; --mark: #854d0e;
       --t-md: #60a5fa; --t-html: #fb923c; --t-data: #34d399; --t-code: #a78bfa; --t-media: #f472b6; --t-other: #9ca3af;
+      --on-md: #111111; --on-html: #111111; --on-data: #111111; --on-code: #111111; --on-media: #111111; --on-other: #111111;
       --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
       --scroll-thumb: rgba(255,255,255,0.16); --scroll-thumb-hover: rgba(255,255,255,0.32);
       --zebra: rgba(255,255,255,0.022); --zebra-strong: rgba(255,255,255,0.045); --tree-line: #585858;
@@ -193,7 +196,7 @@
   .type-filter-group { display: flex; border: 1px solid var(--nav-border); border-radius: 5px; overflow: hidden; }
   .type-filter-btn { flex: 1; font-size: calc(0.6rem * var(--ui-scale)); font-weight: 600; padding: 0.15rem 0.3rem; color: var(--text-muted); cursor: pointer; background: transparent; border: none; border-right: 1px solid var(--nav-border); }
   .type-filter-btn:last-child { border-right: none; }
-  .type-filter-btn.active { background: var(--accent); color: #fff; }
+  .type-filter-btn.active { background: var(--accent); color: var(--on-md); }
   .tree-actions { display: flex; gap: 0.4rem; font-size: calc(0.62rem * var(--ui-scale)); color: var(--text-muted); }
   .tree-action { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: calc(0.62rem * var(--ui-scale)); }
   .tree-action:hover { color: var(--accent); }
@@ -236,9 +239,7 @@
   .nav-view .count-badge { font-size: calc(0.58rem * var(--tree-scale)); }
   .no-folder-counts .nav-view .count-badge, .no-type-badges .nav-view .tbadge { display: none; }
   .tbadge { font-family: var(--mono); font-size: 0.5rem; font-weight: 700; padding: 0.02rem 0.2rem; border-radius: 3px; color: #fff; flex-shrink: 0; min-width: 1.85rem; text-align: center; letter-spacing: 0.02em; }
-  .g-md { background: var(--t-md); } .g-html { background: var(--t-html); } .g-data { background: var(--t-data); } .g-code { background: var(--t-code); } .g-media { background: var(--t-media); } .g-other { background: var(--t-other); }
-  [data-theme="dark"] .tbadge { color: #111; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tbadge { color: #111; } }
+  .g-md { background: var(--t-md); color: var(--on-md); } .g-html { background: var(--t-html); color: var(--on-html); } .g-data { background: var(--t-data); color: var(--on-data); } .g-code { background: var(--t-code); color: var(--on-code); } .g-media { background: var(--t-media); color: var(--on-media); } .g-other { background: var(--t-other); color: var(--on-other); }
   .pair-dot { font-size: 0.55rem; color: var(--text-muted); border: 1px solid var(--nav-border); border-radius: 3px; padding: 0 0.2rem; }
 
   .group-head { font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 0.6rem 0.5rem 0.2rem; }
@@ -351,7 +352,7 @@
   .search-trigger svg { width: 13px; height: 13px; fill: currentColor; }
   .search-trigger kbd { margin-left: auto; font-family: var(--mono); font-size: calc(0.6rem * var(--ui-scale)); border: 1px solid var(--nav-border); border-radius: 3px; padding: 0 0.25rem; }
   .share-btn { display: flex; align-items: center; gap: 0.3rem; padding: 3px 12px; border: 1px solid var(--accent); border-radius: 6px; background: transparent; cursor: pointer; font-size: calc(0.72rem * var(--ui-scale)); color: var(--accent); font-weight: 600; white-space: nowrap; }
-  .share-btn:hover { background: var(--accent); color: #fff; }
+  .share-btn:hover { background: var(--accent); color: var(--on-md); }
   .share-btn svg { width: 13px; height: 13px; fill: currentColor; }
   .nav-reopen, .arrow-btn { width: 28px; height: 28px; border: 1px solid var(--nav-border); border-radius: 5px; background: var(--surface); cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--text-muted); flex-shrink: 0; }
   .nav-reopen svg, .arrow-btn svg { width: 15px; height: 15px; }
@@ -390,7 +391,7 @@
   .seg { display: flex; border: 1px solid var(--nav-border); border-radius: 6px; overflow: hidden; }
   .seg button { font-size: calc(0.64rem * var(--ui-scale)); font-weight: 600; padding: 0.2rem 0.5rem; background: var(--surface); border: none; border-right: 1px solid var(--nav-border); cursor: pointer; color: var(--text-muted); }
   .seg button:last-child { border-right: none; }
-  .seg button.active { background: var(--accent); color: #fff; }
+  .seg button.active { background: var(--accent); color: var(--on-md); }
 
   .main-body { flex: 1; min-height: 0; overflow: auto; position: relative; }
   .page { padding: 2rem 2.5rem 4rem; max-width: var(--content-max-width); }
@@ -477,7 +478,7 @@
   .md-footer-sep { width: 1px; height: 16px; background: var(--nav-border); }
   .md-footer button { min-width: 26px; height: 24px; padding: 0 0.35rem; border: 1px solid var(--nav-border); border-radius: 5px; background: var(--surface); color: var(--text-muted); cursor: pointer; font-size: calc(0.66rem * var(--ui-scale)); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
   .md-footer button:hover:not(:disabled) { border-color: var(--text-muted); color: var(--text); }
-  .md-footer button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .md-footer button.active { background: var(--accent); border-color: var(--accent); color: var(--on-md); }
   .md-footer button:disabled { opacity: 0.4; cursor: default; }
   .md-footer button svg { width: 14px; height: 14px; fill: currentColor; }
   .md-text-pct { min-width: 2.6rem; text-align: center; font-variant-numeric: tabular-nums; }
@@ -504,6 +505,23 @@
   table.grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
   table.grid tr:nth-child(even) td { background: var(--hover); }
   table.grid .rownum { color: var(--text-muted); font-size: 0.64rem; text-align: right; }
+  .csv-wrap [hidden] { display: none !important; }
+  .csv-tools { display: contents; }
+  .csv-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.1rem; align-items: center; font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.6rem; }
+  .csv-controls select { margin-left: 0.25rem; padding: 0.25rem 0.4rem; border: 1px solid var(--nav-border); border-radius: 5px; font: inherit; background: var(--input-bg); color: var(--text); max-width: 14rem; }
+  .csv-controls select:disabled { opacity: 0.55; }
+  .csv-chart-title { font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem; overflow-wrap: anywhere; }
+  .csv-chart-foot { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.4rem; }
+  .csv-chart-empty { font-size: 0.74rem; color: var(--text-muted); padding: 1.5rem 0; }
+  .csv-total { white-space: nowrap; }
+  .csv-svg { display: block; max-width: 100%; font-size: 11px; }
+  .csv-svg .cc-grid { stroke: var(--nav-border); stroke-width: 1; } .csv-svg .cc-zero { stroke: var(--text-muted); stroke-width: 1; }
+  .csv-svg .cc-tick, .csv-svg .cc-val { fill: var(--text-muted); } .csv-svg .cc-val-in { fill: var(--on-md); font-weight: 600; }
+  .csv-svg .cc-line { fill: none; stroke: var(--t-md); stroke-width: 2; stroke-linejoin: round; }
+  .csv-svg .cc-pt { fill: var(--t-md); stroke: var(--bg); stroke-width: 1.5; }
+  .csv-svg .cc-bar { fill: var(--t-md); stroke: var(--bg); stroke-width: 1; }
+  .csv-svg .cc-tip rect { fill: var(--surface); stroke: var(--nav-border); } .csv-svg .cc-tip text { fill: var(--text); }
+  .csv-controls select:focus-visible, .csv-chart-foot input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
   /* JSON */
   .json-view { font-family: var(--mono); font-size: 0.74rem; padding: 1rem 1.5rem; line-height: 1.7; }
@@ -529,7 +547,7 @@
   .file-card .big { font-size: 2.4rem; line-height: 1; margin-bottom: 0.6rem; }
   .file-card h3 { font-size: 0.95rem; margin-bottom: 0.2rem; word-break: break-all; }
   .file-card p { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 1rem; }
-  .btn { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 600; padding: 0.35rem 0.8rem; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; }
+  .btn { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 600; padding: 0.35rem 0.8rem; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--on-md); cursor: pointer; text-decoration: none; }
   .btn.ghost { background: transparent; color: var(--accent); }
   .text-view { font-family: var(--mono); font-size: 0.76rem; white-space: pre-wrap; padding: 1.2rem 1.5rem; word-break: break-word; }
 
@@ -943,8 +961,10 @@ function parseCsv(text, sep) {
   return rows;
 }
 const MAX_CSV_ROWS = 2000;
+// Only blank lines at the ends are dropped, so a TSV whose first header is empty keeps its leading tab.
+const csvRows = (text, sep) => parseCsv(text.replace(/^﻿/, "").replace(/^[\r\n]+/, "").replace(/\s+$/, ""), sep);
 function wireCsv(text, sep) {
-  const rows = parseCsv(text.replace(/^﻿/, "").trim(), sep), head = rows[0] || [], body = rows.slice(1);
+  const rows = csvRows(text, sep), head = rows[0] || [], body = rows.slice(1);
   const numeric = head.map((_, c) => body.length > 0 && body.every(r => r[c] === undefined || r[c] === "" || !isNaN(+r[c])));
   let sortCol = -1, dir = 1;
   const draw = () => {
@@ -954,11 +974,236 @@ function wireCsv(text, sep) {
     const shown = list.slice(0, MAX_CSV_ROWS);
     $("#csvCount").textContent = `${list.length.toLocaleString()} of ${body.length.toLocaleString()} rows · ${head.length} columns` + (list.length > MAX_CSV_ROWS ? ` · showing the first ${MAX_CSV_ROWS.toLocaleString()}` : "");
     const a = document.activeElement, keep = a && a.matches && a.matches("#csvTable .csv-sort") ? a.dataset.col : null;
-    $("#csvTable").innerHTML = `<thead><tr><th class="rownum">#</th>${head.map((h, c) => `<th class="sortable"${c === sortCol ? ` aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}><button class="csv-sort" data-col="${c}">${esc(h)}${c === sortCol ? `<span aria-hidden="true">${dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`).join("")}</tr></thead><tbody>${shown.map((r, n) => `<tr><td class="rownum">${n + 1}</td>${head.map((_, c) => { const v = r[c] === undefined ? "" : r[c]; return `<td class="${numeric[c] ? "num" : ""}" title="${esc(v)}">${esc(numeric[c] && v !== "" ? (+v).toLocaleString() : v)}</td>`; }).join("")}</tr>`).join("")}</tbody>`;
+    $("#csvTable").innerHTML = `<thead><tr><th class="rownum">#</th>${head.map((h, c) => `<th class="sortable"${c === sortCol ? ` aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}><button class="csv-sort" data-col="${c}">${esc(h || "Column " + (c + 1))}${c === sortCol ? `<span aria-hidden="true">${dir > 0 ? " ▲" : " ▼"}</span>` : ""}</button></th>`).join("")}</tr></thead><tbody>${shown.map((r, n) => `<tr><td class="rownum">${n + 1}</td>${head.map((_, c) => { const v = r[c] === undefined ? "" : r[c]; return `<td class="${numeric[c] ? "num" : ""}" title="${esc(v)}">${esc(numeric[c] && v !== "" ? (+v).toLocaleString() : v)}</td>`; }).join("")}</tr>`).join("")}</tbody>`;
     $("#csvTable").querySelectorAll(".csv-sort").forEach(b => b.onclick = () => { const c = +b.dataset.col; dir = sortCol === c ? -dir : 1; sortCol = c; draw(); });
     if (keep !== null) { const b = $(`#csvTable .csv-sort[data-col="${keep}"]`); if (b) b.focus({ preventScroll: true }); }
   };
   $("#csvFilter").oninput = draw; draw();
+  const plan = csvPlan(head, body);
+  if (plan) {
+    const sw = $("#csvSwitch"), box = $("#csvChart"); let drawChart = null;
+    sw.hidden = false;
+    sw.querySelectorAll("button").forEach(b => b.onclick = () => {
+      const on = b.dataset.view === "chart";
+      sw.querySelectorAll("button").forEach(o => { o.classList.toggle("active", o === b); o.setAttribute("aria-pressed", String(o === b)); });
+      $("#csvTools").hidden = on; $("#csvTableBox").hidden = on; box.hidden = !on;
+      if (on) { if (!drawChart) drawChart = csvChart(box, plan); drawChart(); }
+    });
+  }
+}
+
+/* ───────────── CSV charts: types, aggregation and an SVG chart built with DOM calls, so a cell never becomes markup ───────────── */
+const CSV_SAMPLE = 5000, CSV_MAX_BARS = 30, CSV_MAX_POINTS = 2000, SVG_NS = "http://www.w3.org/2000/svg";
+const CSV_TOTAL_ROW = /^(totals?|sum|grand\s+total)$/i;
+// A number: a leading + or currency symbol, thousands commas, a trailing % and (12.5) for a negative are accepted. The decimal mark is a point.
+function csvNum(s) {
+  let t = String(s).trim(), neg = false;
+  if (!t) return null;
+  if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1).trim(); }
+  t = t.replace(/^([+-]?)\s*[$€£¥]\s*/, "$1").replace(/%$/, "");
+  if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, "");
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? (neg ? -n : n) : null;
+}
+// A date, as milliseconds: YYYY-MM-DD, YYYY-MM, an ISO date and time, YYYY-Www (the Monday of that ISO week) and YYYY-Qn.
+const csvIsoMonday = y => { const j4 = Date.UTC(y, 0, 4); return j4 - ((new Date(j4).getUTCDay() + 6) % 7) * 864e5; };
+function csvDate(s) {
+  const t = String(s).trim(); let m;
+  if ((m = /^(\d{4})-W(\d{2})$/i.exec(t))) {
+    const mon = csvIsoMonday(+m[1]);
+    if (+m[2] < 1 || +m[2] > Math.round((csvIsoMonday(+m[1] + 1) - mon) / (7 * 864e5))) return null; // a year has 52 or 53 ISO weeks
+    return mon + (+m[2] - 1) * 7 * 864e5;
+  }
+  if ((m = /^(\d{4})-Q([1-4])$/i.exec(t))) return Date.UTC(+m[1], (m[2] - 1) * 3, 1);
+  if ((m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(t))) {
+    const ms = Date.UTC(+m[1], m[2] - 1, m[3] ? +m[3] : 1), d = new Date(ms);
+    return d.getUTCMonth() === m[2] - 1 && d.getUTCDate() === (m[3] ? +m[3] : 1) ? ms : null;
+  }
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(t))) {
+    const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3]));
+    if (d.getUTCMonth() !== m[2] - 1 || d.getUTCDate() !== +m[3] || +m[4] > 23 || +m[5] > 59 || (m[6] && +m[6] > 59)) return null;
+    const ms = Date.parse(t.replace(" ", "T")); return Number.isNaN(ms) ? null : ms;
+  }
+  return null;
+}
+// One entry per column, from up to the first 5,000 rows. A column is a number or a date when 90 percent of its filled cells parse.
+function csvInfer(head, body) {
+  const rows = body.length > CSV_SAMPLE ? body.slice(0, CSV_SAMPLE) : body;
+  const cols = head.map((name, c) => {
+    let n = 0, nums = 0, dates = 0; const seen = new Set();
+    for (const r of rows) {
+      const v = r[c] === undefined ? "" : String(r[c]).trim();
+      if (!v) continue;
+      n++; seen.add(v);
+      if (csvDate(v) !== null) dates++; else if (csvNum(v) !== null) nums++;
+    }
+    const d = seen.size;
+    const type = !n ? "text" : dates >= n * 0.9 ? "date" : nums >= n * 0.9 ? "number" : d >= 2 && (d <= 30 || d < n / 2) ? "category" : "text";
+    return { name: name || "Column " + (c + 1), type, n, distinct: d, constant: d <= 1, id: /(^|[_\s-])id$/i.test(name.trim()) };
+  });
+  const seen = new Map(); cols.forEach(c => seen.set(c.name, (seen.get(c.name) || 0) + 1));
+  cols.forEach((c, i) => { if (seen.get(c.name) > 1) c.name += ` (column ${i + 1})`; }); // duplicate headers stay distinct in the pickers
+  return cols;
+}
+// The automatic choice. Returns null when no chart would say anything, so the file gets no Chart switch.
+function csvPlan(head, body) {
+  const last = body[body.length - 1], total = body.length > 2 && last && CSV_TOTAL_ROW.test(String(last[0] === undefined ? "" : last[0]).trim()) ? last : null;
+  const data = total ? body.slice(0, -1) : body;
+  if (data.length < 2) return null;
+  const cols = csvInfer(head, data), at = type => cols.findIndex(c => c.type === type), usable = i => cols[i].type === "number" && !cols[i].constant && !cols[i].id;
+  let x = at("date"); if (x < 0) x = at("category");
+  if (x < 0) { // no date or category: a number column, or a text column with many different labels (they feed the Other group)
+    const fn = at("number"); let y0 = -1; cols.forEach((c, i) => { if (usable(i)) y0 = i; });
+    if (fn >= 0 && cols.some((c, i) => i !== fn && usable(i))) x = fn;
+    else { x = y0 < 0 ? -1 : cols.findIndex((c, i) => i !== y0 && c.type === "text" && !c.id && c.n > 0 && c.distinct >= 2); if (x < 0) x = fn; }
+  }
+  let y = -1;
+  cols.forEach((c, i) => { if (i !== x && usable(i)) y = i; });
+  if (y < 0) { x = cols.findIndex(c => c.type === "category" && c.distinct < c.n); if (x < 0) return null; }
+  else if (x < 0) return null;
+  return { cols, data, total, rows: total ? data.concat([total]) : data, cache: new Map(), x, y, agg: y < 0 ? "count" : "sum" };
+}
+// Group by the X value in a Map, so a value such as __proto__ is only text. Dates and numbers sit by value, and categories in file order.
+// Each column is read once per file: the picker only regroups these arrays.
+function csvCol(plan, kind, c) {
+  const k = kind + c; let a = plan.cache.get(k);
+  if (!a) { a = plan.rows.map(r => { const v = r[c] === undefined ? "" : String(r[c]).trim(); return kind === "s" ? v : kind === "d" ? csvDate(v) : csvNum(v); }); plan.cache.set(k, a); }
+  return a;
+}
+function csvSeries(plan, x, y, agg, withTotal) {
+  const kind = plan.cols[x].type === "date" || plan.cols[x].type === "number" ? plan.cols[x].type : "cat";
+  const label = csvCol(plan, "s", x), xv = kind === "date" ? csvCol(plan, "d", x) : kind === "number" ? csvCol(plan, "n", x) : null, yv = agg === "count" ? null : csvCol(plan, "n", y);
+  const nData = plan.data.length, end = withTotal && plan.total ? plan.rows.length : nData, groups = new Map();
+  let skipX = 0, skipY = 0, usedTotal = false;
+  for (let i = 0; i < end; i++) {
+    const at = kind === "cat" ? (label[i] === "" ? null : label[i]) : xv[i];
+    if (at === null) { skipX++; continue; }
+    let v = 1;
+    if (yv) { v = yv[i]; if (v === null) { skipY++; continue; } }
+    if (i === nData) usedTotal = true;
+    let g = groups.get(at);
+    if (!g) groups.set(at, g = { at, label: label[i], v: 0 });
+    g.v += v;
+  }
+  let pts = [...groups.values()], other = 0, reduced = 0, dropped = 0;
+  pts = pts.filter(p => { if (Number.isFinite(p.v)) return true; dropped++; return false; }); // a sum that overflows is not plotted
+  if (kind !== "cat") pts.sort((a, b) => a.at - b.at);
+  else if (pts.length > CSV_MAX_BARS) {
+    const keep = new Set(pts.slice().sort((a, b) => b.v - a.v).slice(0, CSV_MAX_BARS - 1)), rest = pts.filter(p => !keep.has(p));
+    other = rest.length; pts = pts.filter(p => keep.has(p)); pts.push({ at: "", label: `Other (${rest.length})`, v: rest.reduce((s, p) => s + p.v, 0) });
+  }
+  if (kind !== "cat" && pts.length > CSV_MAX_POINTS) { // keep the lowest and highest point of each slice, so a spike stays visible
+    reduced = pts.length; const size = Math.ceil(pts.length / (CSV_MAX_POINTS / 2)), out = [];
+    for (let i = 0; i < pts.length; i += size) { const s = pts.slice(i, i + size), lo = s.reduce((a, p) => p.v < a.v ? p : a), hi = s.reduce((a, p) => p.v > a.v ? p : a); out.push(...(lo === hi ? [lo] : lo.at < hi.at ? [lo, hi] : [hi, lo])); }
+    pts = out;
+  }
+  return { kind, pts, rows: end, skipX, skipY, other, reduced, dropped, usedTotal };
+}
+// At most 12 ticks, computed from an integer count and never by adding to a float. Returns fewer than two ticks when the values cannot be told apart.
+function csvTicks(lo, hi, n) {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [];
+  if (hi < lo) [lo, hi] = [hi, lo];
+  if (lo === hi) { const pad = Math.abs(hi) * 0.5 || 1; lo -= pad; hi += pad; }
+  const span = hi - lo, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag, step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+  const i0 = Math.floor(lo / step), count = Math.ceil(hi / step) - i0;
+  if (!(span > 0 && Number.isFinite(span) && step > 0 && count >= 1 && count <= 12)) return [...new Set([lo, hi])];
+  const t = new Set(); for (let k = 0; k <= count; k++) t.add(Number(((i0 + k) * step).toPrecision(12)));
+  return [...t].filter(Number.isFinite);
+}
+const csvFmt = v => Number(v.toPrecision(12)).toLocaleString(undefined, { maximumFractionDigits: 8 });
+const csvCut = (s, n) => s.length > n ? s.slice(0, Math.max(1, n - 1)) + "…" : s;
+const csvMk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const csvSvg = (tag, attrs, cls) => { const e = document.createElementNS(SVG_NS, tag); if (cls) e.setAttribute("class", cls); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+// Builds the chart view inside box and returns its draw function. Only values and column names reach the page, and only as text.
+function csvChart(box, plan) {
+  const st = { x: plan.x, y: plan.y, agg: plan.agg, total: false }, names = plan.cols.map(c => c.name), numCols = plan.cols.map((c, i) => c.type === "number" ? i : -1).filter(i => i >= 0);
+  const pick = (label, get, set, options) => {
+    const l = csvMk("label", "", label + " "), s = csvMk("select");
+    options().forEach(([v, t]) => { const o = csvMk("option", "", t); o.value = v; s.append(o); });
+    s.value = get(); s.onchange = () => { set(s.value); draw(true); }; l.append(s); return { l, s };
+  };
+  const px = pick("X axis", () => st.x, v => { st.x = +v; }, () => names.map((n, i) => [i, n]));
+  const py = pick("Y axis", () => st.y, v => { st.y = +v; }, () => numCols.length ? numCols.map(i => [i, names[i]]) : [[-1, "(none)"]]);
+  const pa = pick("Combine rows by", () => st.agg, v => { st.agg = v; if (v === "sum" && st.y < 0) { st.y = numCols[numCols.length - 1]; py.s.value = st.y; } }, () => (numCols.length ? [["sum", "Sum"]] : []).concat([["count", "Count of rows"]]));
+  const controls = csvMk("div", "csv-controls"); controls.append(px.l, py.l, pa.l);
+  const title = csvMk("h2", "csv-chart-title"), plot = csvMk("div", "csv-plot"), foot = csvMk("p", "csv-chart-foot"), stat = csvMk("span"), note = csvMk("span");
+  foot.append(stat, " ", note);
+  let totalBox = null;
+  if (plan.total) {
+    const l = csvMk("label", "csv-total"); totalBox = csvMk("input"); totalBox.type = "checkbox";
+    totalBox.onchange = () => { st.total = totalBox.checked; draw(true); };
+    l.append(totalBox, " Include the Total row"); foot.append(" ", l);
+  }
+  box.replaceChildren(controls, title, plot, foot);
+
+  function draw(announceIt) {
+    py.s.disabled = st.agg === "count";
+    const s = csvSeries(plan, st.x, st.y, st.agg, st.total), bars = s.kind === "cat", n = s.pts.length, xn = names[st.x];
+    const what = st.agg === "count" ? "Count of rows" : "Sum of " + names[st.y];
+    title.textContent = `${what} by ${xn}`;
+    const skipped = [s.skipY ? `${s.skipY} rows skipped (not a number)` : "", s.skipX ? `${s.skipX} rows skipped (no ${bars ? "value" : s.kind} in ${xn})` : ""].filter(Boolean);
+    stat.textContent = `${n.toLocaleString()} ${bars ? "bars" : "points"} from ${s.rows.toLocaleString()} rows.` + (s.other ? ` The ${s.other} smallest are grouped as Other.` : "") + (s.reduced ? ` Showing a reduced view of ${s.reduced.toLocaleString()} points.` : "") + (s.dropped ? ` ${s.dropped} values left out because the sum is too large to plot.` : "") + (skipped.length ? " " + skipped.join(". ") + "." : "");
+    if (plan.total) note.textContent = !st.total ? "Total row left out." : s.usedTotal ? "Total row included." : `Total row not plotted: it has no usable ${bars ? "label" : "value in " + xn} or number.`;
+    plot.replaceChildren();
+    if (!n) { plot.append(csvMk("p", "csv-chart-empty", "Nothing to chart with these columns. Pick a different X axis or Y axis.")); return; }
+    const W = Math.max(280, box.clientWidth || 640), H = W < 480 ? 300 : 340, vals = s.pts.map(p => p.v);
+    const ticks = csvTicks(bars ? Math.min(0, ...vals) : Math.min(...vals), bars ? Math.max(0, ...vals) : Math.max(...vals), 5), a = ticks[0], b = ticks[ticks.length - 1];
+    if (!(b - a > 0 && Number.isFinite(b - a)) || (!bars && n > 1 && !(s.pts[n - 1].at - s.pts[0].at > 0 && Number.isFinite(s.pts[n - 1].at - s.pts[0].at)))) { plot.append(csvMk("p", "csv-chart-empty", "These values are too close together or too large to draw. Use the Table view, or pick other columns.")); return; }
+    const tickText = ticks.map(csvFmt), left = 14 + Math.max(...tickText.map(t => t.length)) * 6.6, top = 14, right = 16;
+    const band = (W - left - right) / n, rot = bars && band < 56, bottom = rot ? 84 : 40, pw = W - left - right, ph = H - top - bottom;
+    const yp = v => top + (1 - (v - a) / (b - a)) * ph;
+    const summary = `${bars ? "Bar" : "Line"} chart of ${what.toLowerCase()} by ${xn}, ${n} ${bars ? "bars" : "points"}` + (bars ? "" : `, from ${s.pts[0].label} to ${s.pts[n - 1].label}`);
+    const svg = csvSvg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": summary }, "csv-svg");
+    ticks.forEach((t, i) => {
+      svg.append(csvSvg("line", { x1: left, x2: W - right, y1: yp(t), y2: yp(t) }, t === 0 && bars ? "cc-zero" : "cc-grid"));
+      const tx = csvSvg("text", { x: left - 6, y: yp(t) + 4, "text-anchor": "end" }, "cc-tick"); tx.textContent = tickText[i]; svg.append(tx);
+    });
+    const tip = csvSvg("g", { "pointer-events": "none", visibility: "hidden" }, "cc-tip"), tipBg = csvSvg("rect", { rx: 4 }), tipTx = csvSvg("text", {});
+    tip.append(tipBg, tipTx);
+    const show = (cx, cy, text) => { // above the mark, kept inside the chart
+      tipTx.textContent = text; tip.setAttribute("visibility", "visible");
+      let w = text.length * 6.6; try { w = tipTx.getBBox().width; } catch (e) { /* keep the estimate */ }
+      const tw = w + 14, tx = Math.min(Math.max(cx - tw / 2, 2), W - tw - 2), ty = cy - 34 < 2 ? cy + 12 : cy - 34;
+      tipBg.setAttribute("x", tx); tipBg.setAttribute("y", ty); tipBg.setAttribute("width", tw); tipBg.setAttribute("height", 22);
+      tipTx.setAttribute("x", tx + 7); tipTx.setAttribute("y", ty + 15);
+    };
+    const hide = () => tip.setAttribute("visibility", "hidden");
+    const readout = p => `${csvCut(p.label, 60)}: ${csvFmt(p.v)}`;
+    if (bars) {
+      const bw = Math.min(60, band * 0.72), base = yp(Math.max(a, Math.min(0, b)));
+      s.pts.forEach((p, i) => {
+        const cx = left + band * (i + 0.5), y1 = yp(p.v), y = Math.min(y1, base), h = Math.max(1, Math.abs(base - y1));
+        const r = csvSvg("rect", { x: cx - bw / 2, y, width: bw, height: h }, "cc-bar"); svg.append(r);
+        r.addEventListener("pointerenter", () => show(cx, y, readout(p))); r.addEventListener("pointerleave", hide);
+        const vt = csvFmt(p.v), fits = h >= 18 && vt.length * 6.6 + 6 <= bw;
+        const v = csvSvg("text", { x: cx, y: fits ? y + 13 : p.v >= 0 ? y - 5 : y + h + 12, "text-anchor": "middle", "pointer-events": "none" }, fits ? "cc-val-in" : "cc-val"); v.textContent = vt; svg.append(v);
+        const lbl = csvCut(p.label, rot ? 16 : Math.max(3, Math.floor(band / 6.4)));
+        const t = csvSvg("text", rot ? { x: cx, y: H - bottom + 14, "text-anchor": "end", transform: `rotate(-45 ${cx} ${H - bottom + 14})` } : { x: cx, y: H - bottom + 16, "text-anchor": "middle" }, "cc-tick"); t.textContent = lbl; svg.append(t);
+      });
+    } else {
+      const lo = s.pts[0].at, hi = s.pts[n - 1].at, xp = p => n === 1 ? left + pw / 2 : left + (p.at - lo) / (hi - lo) * pw;
+      svg.append(csvSvg("polyline", { points: s.pts.map(p => `${xp(p).toFixed(1)},${yp(p.v).toFixed(1)}`).join(" ") }, "cc-line"));
+      if (n <= 60) s.pts.forEach(p => svg.append(csvSvg("circle", { cx: xp(p), cy: yp(p.v), r: 3.5 }, "cc-pt")));
+      const k = Math.max(1, Math.min(n, Math.floor(pw / 90)));
+      for (let i = 0; i < k; i++) {
+        const p = s.pts[k === 1 ? 0 : Math.round(i * (n - 1) / (k - 1))];
+        const t = csvSvg("text", { x: xp(p), y: H - bottom + 16, "text-anchor": i === 0 && k > 1 ? "start" : i === k - 1 && k > 1 ? "end" : "middle" }, "cc-tick"); t.textContent = csvCut(p.label, 14); svg.append(t);
+      }
+      const dot = csvSvg("circle", { r: 5, visibility: "hidden", "pointer-events": "none" }, "cc-pt cc-hover"), over = csvSvg("rect", { x: left, y: top, width: pw, height: ph, fill: "transparent" });
+      const near = e => { const r = svg.getBoundingClientRect(), mx = e.clientX - r.left; let best = s.pts[0], d = Infinity; for (const p of s.pts) { const dd = Math.abs(xp(p) - mx); if (dd < d) { d = dd; best = p; } } dot.setAttribute("cx", xp(best)); dot.setAttribute("cy", yp(best.v)); dot.setAttribute("visibility", "visible"); show(xp(best), yp(best.v), readout(best)); };
+      over.addEventListener("pointermove", near); over.addEventListener("pointerdown", near); over.addEventListener("pointerleave", () => { hide(); dot.setAttribute("visibility", "hidden"); });
+      svg.append(over, dot);
+    }
+    svg.append(tip); plot.append(svg);
+    const table = csvMk("table", "sr-only"), cap = csvMk("caption", "", summary), tr = csvMk("tr");
+    tr.append(csvMk("th", "", xn), csvMk("th", "", what)); table.append(cap, csvMk("thead")); table.tHead.append(tr);
+    const tb = csvMk("tbody"); s.pts.slice(0, 2000).forEach(p => { const r = csvMk("tr"); r.append(csvMk("td", "", p.label), csvMk("td", "", csvFmt(p.v))); tb.append(r); }); table.append(tb); plot.append(table);
+    if (announceIt) announce(summary);
+  }
+  if (typeof ResizeObserver === "function") { let w = 0; new ResizeObserver(() => { if (!box.hidden && box.isConnected && box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box); }
+  return draw;
 }
 
 /* ───────────── JSON tree (children built when a node first opens) ───────────── */
@@ -1424,7 +1669,7 @@ async function renderFile(f, body, token) {
     return;
   }
   if (f.ext === "csv" || f.ext === "tsv") {
-    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount"></span><span>Choose a column heading to sort</span></div><div style="overflow:auto"><table class="grid" id="csvTable"></table></div></div>`;
+    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><div class="seg" id="csvSwitch" role="group" aria-label="Show the file as" hidden><button type="button" class="active" aria-pressed="true" data-view="table">Table</button><button type="button" aria-pressed="false" data-view="chart">Chart</button></div><span class="csv-tools" id="csvTools"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount"></span><span>Choose a column heading to sort</span></span></div><div style="overflow:auto" id="csvTableBox"><table class="grid" id="csvTable"></table></div><div class="csv-chart" id="csvChart" hidden></div></div>`;
     wireCsv(src, f.ext === "tsv" ? "\t" : ",");
     return;
   }
