@@ -40,10 +40,10 @@ These libraries are not named in the comment, but the file holds their code, whi
 
 | Library | License |
 |---|---|
-| Chevrotain | Apache-2.0. The text is [LICENSE-dompurify-apache](viewer/vendor/LICENSE-dompurify-apache) |
-| Langium | MIT |
-| `vscode-jsonrpc` 9.0.3, `vscode-languageserver-protocol` 3.18.4 and `vscode-languageserver-types` 3.18.4 | MIT |
-| `marked` (an older copy, used for labels) | MIT |
+| Chevrotain | Apache-2.0. The full text is in [LICENSE-dompurify-apache](viewer/vendor/LICENSE-dompurify-apache) |
+| Langium | Not yet verified against the package |
+| `vscode-jsonrpc` 9.0.3, `vscode-languageserver-protocol` 3.18.4 and `vscode-languageserver-types` 3.18.4 | Not yet verified against the packages |
+| `marked`, a separate copy from the viewer's | MIT |
 | Day.js | MIT |
 | `dagre-d3-es` | MIT |
 | Rough.js | MIT |
@@ -65,7 +65,7 @@ Mermaid 12.3.0 also declares these runtime dependencies, which the tiny build li
 | `ts-dedent` | MIT |
 | `khroma` | Not stated in its npm metadata, and not verified |
 
-The tiny build leaves out KaTeX and Cytoscape, because it does not support mindmap and architecture diagrams or math. Mermaid 12 moved the ELK layout to a separate package, so the file does not bundle `elkjs`.
+The tiny build's own README says it leaves out mindmap diagrams, architecture diagrams and KaTeX rendering. Mermaid 12.3.0 also declares `cytoscape`, its two layout packages, `katex` and `elkjs`. A search of the file found no Cytoscape or ELK code, and the file's own warning says that the ELK flowchart layout moved to an external package.
 
 ## Lucide
 
