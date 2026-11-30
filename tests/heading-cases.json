@@ -1,0 +1,23 @@
+{
+  "about": "Markdown snippets and the headings marked 18.2.1 renders for them, as [level, text]. The generator test checks the scan against these, and the browser checks check marked against them, so the scan and the browser cannot drift apart unnoticed. Ordinals pick between duplicate headings, so a missed or extra heading here would move every ordinal below it.",
+  "cases": [
+    {"md": "- Setup\n  -----\n\n# Repeat\n\n# Repeat", "headings": [[2, "Setup"], [1, "Repeat"], [1, "Repeat"]]},
+    {"md": "    code\n---\n\n# Real", "headings": [[1, "Real"]]},
+    {"md": "﻿---\ntitle: x\n---\n# After", "headings": [[1, "After"]]},
+    {"md": "> Quote\n> ---\n\n# After", "headings": [[2, "Quote"], [1, "After"]]},
+    {"md": "- # In list\n\n> ## In quote\n\n# After", "headings": [[1, "In list"], [2, "In quote"], [1, "After"]]},
+    {"md": "- a\n  - Setup\n    ---\n", "headings": [[2, "Setup"]]},
+    {"md": "- item\n---\n\n# X", "headings": [[1, "X"]]},
+    {"md": "> q\n---\n\n# X", "headings": [[1, "X"]]},
+    {"md": "1. Foo\n   ===\n", "headings": [[1, "Foo"]]},
+    {"md": "- Foo\n bar\n  ---\n", "headings": [[2, "Foo bar"]]},
+    {"md": "- Foo\n---\n\n# X", "headings": [[1, "X"]]},
+    {"md": "Foo\n---\n\n    indented\n\n# X", "headings": [[2, "Foo"], [1, "X"]]},
+    {"md": "- item\n\n      deep code\n\n# X", "headings": [[1, "X"]]},
+    {"md": "- item\n\n  para\n  ---\n", "headings": [[2, "para"]]},
+    {"md": "<div>\n---\n\n# X", "headings": [[1, "X"]]},
+    {"md": "[ref]: http://x.com\n---\n\n# X", "headings": [[1, "X"]]},
+    {"md": "Intro\n    not code\n===\n", "headings": [[1, "Intro not code"]]},
+    {"md": "# A\n    code after heading\n\n# B", "headings": [[1, "A"], [1, "B"]]}
+  ]
+}

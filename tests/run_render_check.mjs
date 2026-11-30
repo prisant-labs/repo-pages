@@ -55,6 +55,17 @@ const refsPath = listed(data.outputs && data.outputs.refs)[0];
 const shardPaths = listed(data.outputs && data.outputs.search);
 const refs = refsPath ? JSON.parse(await read(refsPath)) : null;
 
+// A build with Markdown headings must list search shards. Without this, a build that dropped
+// outputs.search would pass, because an entry is added only when shards are listed.
+const problems = [];
+const hasHeadings = async () => {
+  for (const f of data.files) {
+    if (/\.(md|markdown)$/i.test(f.path) && /^ {0,3}#{1,6}[ \t]+\S/m.test(await read(f.path))) return true;
+  }
+  return false;
+};
+if (!shardPaths.length && await hasHeadings()) problems.push("the build has Markdown headings but site-data.json lists no outputs.search");
+
 const checks = [{
   route,
   ready: ".md-body h1, .md-body h2, .md-plain",
@@ -115,7 +126,6 @@ if (shardPaths.length) {
 const server = await serve(root);
 const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch({ channel: process.env.RP_BROWSER_CHANNEL || undefined });
-const problems = [];
 let routes = 0;
 try {
   for (const check of checks) {

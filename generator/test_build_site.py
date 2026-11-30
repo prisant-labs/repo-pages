@@ -611,6 +611,17 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("<b>Bold</b> title\n---\n"), [(2, "Bold title", 1)])
         self.assertEqual(self.heads("<h2>Raw</h2>\n\n# Real\n"), [(1, "Real", 3)])  # a raw heading is not counted
 
+    def test_headings_match_what_marked_renders(self):
+        # The same cases are checked against marked in the browser (tests/browser_checks.js).
+        cases = json.loads((SCRIPT.parent.parent / "tests/heading-cases.json").read_text(encoding="utf-8"))["cases"]
+        self.assertGreater(len(cases), 10)
+        for case in cases:
+            got = [[h["level"], h["text"]] for h in module.scan_markdown(case["md"])["headings"]]
+            self.assertEqual(got, case["headings"], case["md"])
+
+    def test_a_byte_order_mark_does_not_hide_front_matter(self):
+        self.assertEqual(self.heads("﻿---\na: b\n---\n# T\n"), [(1, "T", 4)])
+
     def test_setext_matches_marked(self):
         # Reference results from marked 18.2.1, which the browser checks compare against.
         self.assertEqual(self.heads("Foo\n---\nBar\n===\n"), [(2, "Foo", 1), (1, "Bar", 3)])
@@ -829,6 +840,21 @@ class BrokenLinkTests(BuildTests):
         self.assertIn("a.md:1  missing.md", step.read_text(encoding="utf-8"))
 
 
+class DemoEmbedTests(unittest.TestCase):
+    def test_a_value_holding_a_placeholder_is_not_rewritten(self):
+        demo_spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")
+        demo = importlib.util.module_from_spec(demo_spec)
+        demo_spec.loader.exec_module(demo)
+        # A heading such as "# prefix__DATA__suffix" reaches the embedded JSON through a shard.
+        got = demo.fill(demo.EMBED_JS, {"DATA": '{"a":1}', "FILES": '{"h":"x__DATA__y"}', "GENERATED": '{"s":"__FILES__ __GENERATED__ __DATA__"}'})
+        self.assertIn('{"h":"x__DATA__y"}', got)
+        self.assertIn('{"s":"__FILES__ __GENERATED__ __DATA__"}', got)
+        self.assertEqual(got.count('{"a":1}'), 1)
+        for name in ("DATA", "FILES", "GENERATED"):
+            self.assertIn(f"__{name}__", demo.EMBED_JS)  # the placeholders the build fills are the ones the template holds
+        self.assertEqual(sorted(set(re.findall(r"__([A-Z]+)__", demo.EMBED_JS))), ["DATA", "FILES", "GENERATED"])
+
+
 class SearchTests(BuildTests):
     def shards(self, out, data):
         return {p: json.loads((out / p).read_text(encoding="utf-8")) for p in data.get("outputs", {}).get("search", [])}
@@ -904,18 +930,99 @@ class SearchTests(BuildTests):
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         out = Path(self.tmp.name) / "site"
         stats: dict = {}
-        with mock.patch.object(module, "SEARCH_FILE_CHARS", 8):
+        with mock.patch.object(module, "SEARCH_FILE_BYTES", 40):
             data = module.build(self.repo, out, stats=stats)
         self.assertEqual([(p, r[3]) for p, r in self.rows(out, data)], [("a.md", "One"), ("a.md", "Two"), ("b.md", "Bee"), ("c.md", "See")])
         self.assertEqual(stats["search"]["skipped"], [("a.md", "file limit")])
         stats = {}
-        with mock.patch.object(module, "SEARCH_SITE_CHARS", 6):
+        with mock.patch.object(module, "SEARCH_SITE_BYTES", 47):
             data = module.build(self.repo, out, stats=stats)
         self.assertEqual([p for p, _ in self.rows(out, data)], ["a.md", "a.md"])
         self.assertEqual(stats["search"]["skipped"], [("a.md", "site limit"), ("b.md", "site limit"), ("c.md", "site limit")])
         with mock.patch.object(module, "SEARCH_HEADING_CHARS", 3):
             data = module.build(self.repo, out)
         self.assertEqual(self.rows(out, data)[2][1][3], "Thr")
+
+    def test_budgets_count_bytes_and_headings(self):
+        # Multi-byte text: 20 two-byte letters is 40 bytes, so it must not fit a 50 byte file budget twice.
+        (self.repo / "a.md").write_bytes(("# " + "é" * 20 + "\n\n## " + "é" * 20 + "\n").encode("utf-8"))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        with mock.patch.object(module, "SEARCH_FILE_BYTES", 70):
+            data = module.build(self.repo, out, stats=stats)
+        self.assertEqual(len(self.rows(out, data)), 1)
+        self.assertEqual(stats["search"]["skipped"], [("a.md", "file limit")])
+
+    def test_one_file_of_many_headings_makes_a_bounded_shard(self):
+        self.write("a.md", "".join("# x\n" for _ in range(100_000)))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        data = module.build(self.repo, out, stats=stats)
+        self.assertEqual(len(self.rows(out, data)), module.SEARCH_FILE_HEADINGS)
+        self.assertEqual(stats["search"]["skipped"], [("a.md", "heading limit")])
+        [name] = data["outputs"]["search"]
+        self.assertLess((out / name).stat().st_size, module.SEARCH_FILE_BYTES + 1000)
+
+    def test_never_more_shards_than_the_viewer_reads(self):
+        for i in range(6):
+            self.write(f"d{i}.md", f"# Heading number {i}\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        with mock.patch.object(module, "SEARCH_SHARD_BYTES", 60), mock.patch.object(module, "SEARCH_MAX_SHARDS", 4):
+            data = module.build(self.repo, out, stats=stats)
+        self.assertEqual(len(data["outputs"]["search"]), 4)
+        self.assertEqual([p for p, _ in self.rows(out, data)], ["d0.md", "d1.md", "d2.md", "d3.md"])
+        self.assertEqual(stats["search"]["skipped"], [("d4.md", "shard limit"), ("d5.md", "shard limit")])
+        self.assertEqual((stats["search"]["files"], stats["search"]["shards"]), (4, 4))
+        self.assertIn("d4.md: left out, the index is over", module.summary(data, search=stats["search"]))
+        # The viewer's own limit on the list is the generator's limit.
+        viewer = (Path(SCRIPT).parent.parent / "viewer/index.html").read_text(encoding="utf-8")
+        self.assertIn(f"v.slice(0, {module.SEARCH_MAX_SHARDS})", viewer)
+
+    def test_a_symlink_where_the_index_has_a_file_is_left_out(self):
+        self.write("public.md", "# Public Heading\n")
+        self.write("skip/secret.md", "# Secret Heading\n")
+        self.write("real.md", "# Real Heading\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        (self.repo / "public.md").unlink()
+        try:
+            os.symlink(self.repo / "skip/secret.md", self.repo / "public.md")
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks cannot be made here")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        data = module.build(self.repo, out, stats=stats)
+        self.assertEqual([f["path"] for f in data["files"]], ["real.md"])
+        self.assertEqual(stats["redirected"], ["public.md"])
+        self.assertFalse((out / "public.md").exists())
+        raw = "".join((out / p).read_text(encoding="utf-8") for p in data["outputs"]["search"])
+        self.assertNotIn("Secret", raw)
+        self.assertIn("1 tracked file not published", module.summary(data, redirected=stats["redirected"]))
+
+    def test_a_symlinked_folder_is_left_out_too(self):
+        self.write("docs/a.md", "# Docs Heading\n")
+        self.write("skip/b.md", "# Hidden Heading\n")
+        self.write("skip/docs/a.md", "# Hidden Heading\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        import shutil
+        shutil.rmtree(self.repo / "docs")
+        try:
+            os.symlink(self.repo / "skip/docs", self.repo / "docs", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks cannot be made here")
+        data, out = self.build()
+        self.assertEqual([f["path"] for f in data["files"]], [])
+        self.assertFalse((out / "docs").exists())
+
+    def test_a_byte_order_mark_does_not_hide_front_matter(self):
+        (self.repo / "a.md").write_bytes("\ufeff---\ndescription: With a mark\n---\n# Title\n".encode("utf-8"))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        self.assertEqual(self.file(data, "a.md")[0]["description"], "With a mark")
+        self.assertEqual(self.rows(out, data)[0][1][1], 4)
 
     def test_shards_split_at_the_size_limit_and_hold_each_path_once(self):
         for i in range(6):

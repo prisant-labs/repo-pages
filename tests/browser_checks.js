@@ -235,9 +235,27 @@ window.rpChecks = async function rpChecks() {
     check("Esc closes and returns focus", !q("#settingsBackdrop").classList.contains("open") && document.activeElement.id === "settingsBtn");
 
     // Search index. Each row's ordinal, level and text must be the heading marked renders at that position.
-    if (!OUTPUTS.search || !OUTPUTS.search.length) skip("search index: this site has no search shards");
-    else {
-      await loadMarkdownLibs();
+    await loadMarkdownLibs();
+    if (Array.isArray(window.__headingCases)) {
+      // The generator's tests hold these same cases against its own scan, so the two cannot drift apart.
+      const squashed = s => s.replace(/\s+/g, " ").trim();
+      const off = window.__headingCases.filter(c => {
+        const div = document.createElement("div");
+        div.innerHTML = DOMPurify.sanitize(marked.parse(stripFrontMatter(c.md.replace(/^﻿/, "")), { gfm: true }));
+        const got = [...div.querySelectorAll("h1, h2, h3, h4, h5, h6")].map(h => [Number(h.tagName[1]), squashed(h.textContent)]);
+        return JSON.stringify(got) !== JSON.stringify(c.headings);
+      });
+      check("marked renders the headings the generator expects", !off.length, off.slice(0, 2).map(c => JSON.stringify(c.md)).join("; "));
+    } else skip("heading cases: run through tests/run_browser_checks.mjs");
+    if (!OUTPUTS.search || !OUTPUTS.search.length) {
+      // A site with Markdown headings and no shards is a broken build, not one with nothing to index.
+      let headed = "";
+      for (const f of FILES.filter(f => f.ext === "md" || f.ext === "markdown")) {
+        if (/^ {0,3}#{1,6}[ \t]+\S/m.test(await fetchText(f))) { headed = f.path; break; }
+      }
+      if (headed) check("search shards listed for a site with headings", false, `${headed} has headings but outputs.search is empty`);
+      else skip("search index: this site has no Markdown headings");
+    } else {
       const squash = s => s.replace(/\s+/g, " ").trim();
       const shards = await Promise.all(OUTPUTS.search.map(p => fetch(p).then(r => r.json())));
       const wrong = [];

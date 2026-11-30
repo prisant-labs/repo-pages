@@ -6,17 +6,19 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Added
 
-- **A heading index for search.** The generator now writes the headings of published Markdown files, ATX and setext, to shards under `_viewer/search/`, and lists them under `outputs.search` in `site-data.json`. It is on by default and adds no config key. Each heading carries its line, its position in the file and its level. The index holds only the heading text of files that are already published, so an excluded, hidden or unpublished file adds nothing to it. A file is cut at 256 KB of heading text and a site at 20 MB, and hitting either only warns in the run summary. The viewer does not use the index yet, so a reader sees no change.
+- **A heading index for search.** The generator now writes the headings of published Markdown files, ATX and setext, to shards under `_viewer/search/`, and lists them under `outputs.search` in `site-data.json`. It is on by default and adds no config key. Each heading carries its line, its position in the file and its level. The index holds only the heading text of files that are already published, so an excluded, hidden or unpublished file adds nothing to it. A file is cut at 2000 headings or 256 KB and a site at 20 MB, the index never needs more than the 64 shards the viewer reads, and hitting any limit only warns in the run summary. The viewer does not use the index yet, so a reader sees no change.
 - **Keyboard and screen-reader fixes.** "Skip to content" and "Skip to the file tree" are now the first two Tab stops. Each kind of page has one heading and a `main` landmark, and a route change is announced. The info and Referenced by popovers are dialogs that take focus and give it back. Buttons with a state say whether they are pressed, settings rows are named groups, and icons and code line numbers are hidden from screen readers. A Markdown image with no alt text gets its file name.
 - **Keyboard checks.** `tests/run_keyboard_checks.mjs` presses real keys on the demo and runs on every pull request.
 
 ### Changed
 
-- **Setext headings are read.** A title underlined with `===` or `---` now counts as a heading for Referenced by, so a link under one names that section.
+- **More headings are read.** A title underlined with `===` or `---`, a heading inside a list item or a block quote, and indented code are now read as `marked` renders them, and a byte order mark no longer hides front matter. A link under a setext heading now names that section in Referenced by.
 - **`outputs` entries can be lists.** The viewer accepts one path or a list of paths, each a `.json` file under `_viewer/`. The refs file is unchanged.
 
 ### Fixed
 
+- **An unstaged symlink no longer publishes an excluded file.** If the working tree held a symlink where the index recorded a regular file, the build followed it. It now leaves the file out and lists it in the run summary.
+- **The demo build survives a heading like `__DATA__`.** The placeholders in the embedded page are filled in one pass.
 - **A hidden panel no longer takes focus.** Tab used to move into the collapsed panel and the closed phone drawer, which could not be seen.
 - **Focus no longer drops to the page.** Pressing Next kept focus only once, and closing the settings with the close button or the backdrop left focus nowhere. A disabled A+ or A− also dropped it. Each now keeps focus or moves it to a sensible neighbor.
 - **Esc closes the phone drawer and the Browse panel, and returns focus.** Before, only the toggle or picking a file closed the drawer, and closing the Browse panel left focus behind.
