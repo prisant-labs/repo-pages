@@ -690,7 +690,7 @@ class RefsTests(BuildTests):
         self.assertEqual(sorted(refs["refs"]), ["data/ledger.csv", "docs/chart.png", "docs/guide.md"])
         [[src, mentions]] = refs["refs"]["data/ledger.csv"]
         self.assertEqual(src, "docs/guide.md")
-        self.assertEqual(mentions, [{"h": "Data", "x": "The numbers are in the ledger. Again: ledger.", "a": "", "k": "l", "o": 1}])  # one per block, with the heading's ordinal
+        self.assertEqual(mentions, [{"h": "Data", "x": "The numbers are in the ledger. Again: ledger.", "a": "", "k": "l", "n": 0}])  # one per block, with the heading's place among same-text headings
         self.assertEqual(refs["refs"]["docs/chart.png"][0][1][0]["k"], "i")
         self.assertEqual(refs["refs"]["docs/guide.md"][0][1][0]["a"], "data")
         self.assertNotIn("README.md", refs["refs"])  # a self link is not a reference
@@ -703,10 +703,19 @@ class RefsTests(BuildTests):
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         data, refs = self.refs()
         [[_, b_mentions]] = refs["refs"]["b.md"]
-        self.assertEqual((b_mentions[0]["h"], b_mentions[0]["o"]), ("Links", 2))  # the second of two identical headings
+        self.assertEqual((b_mentions[0]["h"], b_mentions[0]["n"]), ("Links", 1))  # the second of two identical headings
         by_src = dict(refs["refs"]["a.md"])
-        self.assertEqual(by_src["notes.md"][0]["o"], 1)
-        self.assertNotIn("o", by_src["top.md"][0])  # no heading above it, so no ordinal
+        self.assertEqual(by_src["notes.md"][0]["n"], 0)
+        self.assertNotIn("n", by_src["top.md"][0])  # no heading above it
+
+    def test_a_raw_html_heading_above_repeats_does_not_shift_the_count(self):
+        self.write("notes.md", "# Notes\n\n<h2>Raw heading</h2>\n\n## Same!\n\nFirst [one](a.md).\n\n## Same?\n\nSecond [two](b.md).\n")
+        self.write("a.md", "a\n")
+        self.write("b.md", "b\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, refs = self.refs()
+        [[_, mentions]] = refs["refs"]["b.md"]
+        self.assertEqual(mentions[0]["n"], 1)  # "Same!" and "Same?" share the slug "same", and the raw heading is not counted
 
     def test_unpublished_files_never_appear(self):
         self.write("a.md", "[secret](skip/secret.md) [hidden](.notes/n.md) [gone](missing.md) [folder](docs/)\n")

@@ -126,7 +126,7 @@ if (shardPaths.length) {
       await page.waitForFunction(() => typeof SEARCH !== "undefined" && SEARCH.state === "ready", null, { timeout: 15000 }).catch(() => {});
       const seen = await page.evaluate(([path, text]) => ({
         state: SEARCH.state,
-        heading: [...document.querySelectorAll("#searchResults a.result")].some(a => a.dataset.file === path && a.querySelector("mark") && a.textContent.includes(text)),
+        heading: [...document.querySelectorAll("#searchResults a.result")].some(a => a.dataset.file === path && /#h-/.test(a.getAttribute("href")) && a.querySelector("mark") && a.textContent.includes(text)),
         note: (document.querySelector(".search-note") || {}).textContent || "",
       }), [first ? first[0] : "", query]);
       if (seen.state !== "ready") problems.push(`the search index did not load on the ordinary site (${seen.state})`);
@@ -157,6 +157,7 @@ try {
       got[want.name] = status;
       if (status !== 200) problems.push(`${check.route}: ${want.name} was not served (${status ? "status " + status : "no matching request"})`);
     }
+    if ((check.absent || []).length) await page.waitForLoadState("networkidle"); // a late request would arrive by now
     for (const path of check.absent || []) if (statuses["/" + path] !== undefined) problems.push(`${check.route}: ${path} was requested before it was needed`);
     const shown = await check.verify(page, problems);
     routes++;

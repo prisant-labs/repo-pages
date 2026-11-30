@@ -204,6 +204,17 @@ Every folder row holds both shapes, and the row's `.open` class chooses which on
 
 The outline shapes come from [Lucide](https://lucide.dev), which uses the ISC license. Its `folder-open` path is used as it stands, and the `folder` shape is the same outline. The Lucide copyright and permission notice is in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), and it must stay with the viewer.
 
+## Marked words
+
+A `<mark>` has a fill and a text color of its own, set together by `--mark` and `--mark-fg`, so it never takes its text color from whatever it sits in. Each theme sets the pair, and a document theme sets it too, because a document can be dark while the interface is light and the reverse.
+
+| Theme | Fill | Text | Text on fill | Fill on its surroundings |
+|---|---|---|---|---|
+| Light, and a light document | `#b45309` | `#ffffff` | 5.0 to 1 | 5.0 to 1 on white |
+| Dark, and a dark document | `#fde047` | `#111111` | 14 to 1 or better | 12 to 1 or better on `#111111` and `#222222` |
+
+The rule is text at 4.5 to 1 or better on the fill, and the fill at 3 to 1 or better on what surrounds it, in all four pairs of interface and document theme. A browser check measures it with `getComputedStyle` on a mark in a landed heading and on a mark in a selected Find row, so a new theme that sets only `--mark` fails it.
+
 ## Type scale
 
 Each size below is multiplied by its scale. All other font sizes in the viewer are unchanged.

@@ -599,8 +599,8 @@ try {
       for (let i = 0; i < at; i++) await fresh.keyboard.press("ArrowDown");
       const sel = await fresh.evaluate(() => { const o = document.getElementById("paletteInput").getAttribute("aria-activedescendant"); return o && document.getElementById(o).textContent; });
       await fresh.keyboard.press("Enter"); await fresh.waitForTimeout(400);
-      const landed = await fresh.evaluate(() => { const h = document.querySelector(".md-body .hit"), r = h && h.getBoundingClientRect(); return { pal: document.getElementById("paletteBackdrop").classList.contains("show"), focus: !!document.activeElement.closest("#mainBody"), text: h && h.textContent.trim(), ord: state.route.ord, visible: !!r && r.top >= 0 && r.bottom <= innerHeight }; });
-      check("Enter on a heading result closes Find, keeps focus in the content and lands on the marked heading", !landed.pal && landed.focus && landed.text === "Required fields" && Number.isInteger(landed.ord) && landed.visible && /Required fields/.test(sel || ""), JSON.stringify({ ...landed, sel }));
+      const landed = await fresh.evaluate(() => { const h = document.querySelector(".md-body .hit"), r = h && h.getBoundingClientRect(); return { pal: document.getElementById("paletteBackdrop").classList.contains("show"), focus: !!document.activeElement.closest("#mainBody"), text: h && h.textContent.trim(), occ: state.route.occ, visible: !!r && r.top >= 0 && r.bottom <= innerHeight }; });
+      check("Enter on a heading result closes Find, keeps focus in the content and lands on the marked heading", !landed.pal && landed.focus && landed.text === "Required fields" && Number.isInteger(landed.occ) && landed.visible && /Required fields/.test(sel || ""), JSON.stringify({ ...landed, sel }));
       await fresh.evaluate(() => { location.hash = "#/search?q=required%20fields"; });
       await fresh.waitForSelector('#searchResults a.result[href*="h-required-fields"]', { timeout: 3000 }).catch(() => null);
       await fresh.evaluate(() => document.activeElement.blur()); await fresh.keyboard.press("Shift");

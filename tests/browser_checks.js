@@ -782,12 +782,13 @@ window.rpChecks = async function rpChecks() {
           return (prefix && accent) || JSON.stringify({ prefix, accent });
         });
         await attempt("file name matches rank before heading matches in Find", () => {
-          const rows = paletteRows("tps").rows, firstHead = rows.findIndex(r => r.h), lastFile = rows.map(r => !r.h).lastIndexOf(true);
-          return (rows.length > 0 && rows[0].f.name.toLowerCase().includes("tps") && (firstHead < 0 || lastFile < firstHead)) || JSON.stringify(rows.map(r => (r.h ? "h:" : "f:") + r.f.name));
+          // "cover" is in file names and in headings, so both kinds of row must be there.
+          const rows = paletteRows("cover").rows, firstHead = rows.findIndex(r => r.h), lastFile = rows.map(r => !r.h).lastIndexOf(true);
+          return (rows.length > 0 && rows[0].f.name.toLowerCase().includes("cover") && firstHead > 0 && lastFile >= 0 && lastFile < firstHead) || JSON.stringify(rows.map(r => (r.h ? "h:" : "f:") + r.f.name));
         });
-        await attempt("a heading result is a link to the heading, with the ordinal and the words", () => {
+        await attempt("a heading result is a link to the heading, with its place among same-text headings and the words", () => {
           const href = resultHref(searchHeadings("required fields", "all", "all")[0]);
-          return /^#\/p\/handbook\/policies\/tps-reports\.md#h-required-fields\?o=\d+&hl=required%20fields$/.test(href) || href;
+          return /^#\/p\/handbook\/policies\/tps-reports\.md#h-required-fields\?n=\d+&hl=required%20fields$/.test(href) || href;
         });
 
         // The heading result row: a real link on the search page, words marked, one status count.
@@ -825,47 +826,47 @@ window.rpChecks = async function rpChecks() {
           return qa(".md-body .hit").length === 1 && q(".md-body .hit") === other || qa(".md-body .hit").length;
         });
 
-        // Two identical headings: the ordinal chooses, from a search result and from Referenced by.
-        await attempt("a repeated heading lands on the one the ordinal names, from search and from Referenced by", async () => {
+        // Two identical headings: the place among same-text headings chooses, from a search result and from Referenced by.
+        await attempt("a repeated heading lands on the one its place names, from search and from Referenced by", async () => {
           // Long enough that the page must scroll, so the landing position says which heading was chosen.
           const filler = Array.from({ length: 40 }, (_, i) => "Filler paragraph " + i + ".\n\n").join("");
           const body = "# Title\n\n## Same\n\nfirst\n\n" + filler + "## Same\n\nsecond\n\n" + filler + "## Other\n\nx\n";
           textCache.set(tps, Promise.resolve(body));
           try {
             const landed = async href => { location.hash = "#/"; await wait(100); await visit(href, () => q(".md-body .hit")); const h = q(".md-body .hit"); return h ? h.id + ":" + h.nextElementSibling.textContent : "none"; };
-            const second = await landed(pageHref(tps, "h-same", { o: 2, hl: "same" })), first = await landed(pageHref(tps, "h-same", { o: 1, hl: "same" }));
-            // An ordinal that names a heading with other text is stale, so the first heading with the right text wins.
-            const stale = await landed(pageHref(tps, "h-same", { o: 3, hl: "same" })), gone = await landed(pageHref(tps, "h-same", { o: 0, hl: "same" }));
+            const second = await landed(pageHref(tps, "h-same", { n: 1, hl: "same" })), first = await landed(pageHref(tps, "h-same", { n: 0, hl: "same" }));
+            // A place past the end falls back to the first heading with the right text.
+            const stale = await landed(pageHref(tps, "h-same", { n: 5, hl: "same" }));
             // Referenced by builds its links with the same helper.
-            const entry = { rows: [{ src: tps, mentions: [{ h: "Same", x: "x", a: "", k: "l", o: 2 }] }], more: 0 };
+            const entry = { rows: [{ src: tps, mentions: [{ h: "Same", x: "x", a: "", k: "l", n: 1 }] }], more: 0 };
             location.hash = "#/"; await wait(100); showRefs(entry, q("#homeBtn") || document.body);
             const refHref = q(".ref-mention").getAttribute("href"); closePopover();
-            location.hash = refHref; await until(() => state.route.ord === 2 && q(".md-body h2#h-same-1")); await wait(150);
+            location.hash = refHref; await until(() => state.route.occ === 1 && q(".md-body h2#h-same-1")); await wait(150);
             const mainTop = q("#mainBody").getBoundingClientRect().top, second$ = q("#h-same-1").getBoundingClientRect().top - mainTop, first$ = q("#h-same").getBoundingClientRect().bottom - mainTop;
-            const ok = second === "h-same-1:second" && first === "h-same:first" && stale === "h-same:first" && gone === "h-same:first" && /\?o=2$/.test(refHref) && first$ <= 2 && second$ >= -2 && second$ < 150;
-            return ok || JSON.stringify({ second, first, stale, gone, refHref, firstBottom: first$, secondTop: second$ });
+            const ok = second === "h-same-1:second" && first === "h-same:first" && stale === "h-same:first" && /\?n=1$/.test(refHref) && first$ <= 2 && second$ >= -2 && second$ < 150;
+            return ok || JSON.stringify({ second, first, stale, refHref, firstBottom: first$, secondTop: second$ });
           } finally { textCache.delete(tps); }
         });
-        await attempt("a heading with no ordinal still lands by its id, as before", async () => {
+        await attempt("a heading link with no place still lands by its id, as before", async () => {
           location.hash = "#/"; await wait(100);
           const ok = await visit("#/p/" + tps + "#" + encodeURIComponent("h-required-fields"), () => state.route.anchor === "h-required-fields");
           await wait(200);
-          return (ok && state.route.ord === null && !q(".md-body .hit") && q("#h-required-fields").getBoundingClientRect().top < innerHeight / 2) || "no landing";
+          return (ok && state.route.occ === null && !q(".md-body .hit") && q("#h-required-fields").getBoundingClientRect().top < innerHeight / 2) || "no landing";
         });
-        await attempt("a missing heading with an ordinal says so and opens the file", async () => {
+        await attempt("a missing heading with a place says so and opens the file", async () => {
           location.hash = "#/"; await wait(100);
-          await visit(pageHref(tps, "h-no-such-heading", { o: 999, hl: "x" }), () => state.route.kind === "p" && q(".md-body h1, .md-body h2"));
+          await visit(pageHref(tps, "h-no-such-heading", { n: 999, hl: "x" }), () => state.route.kind === "p" && q(".md-body h1, .md-body h2"));
           await wait(200);
           return (q("#toast").classList.contains("show") && /no longer/.test(q("#toast").textContent)) || q("#toast").textContent;
         });
-        await attempt("routes read the ordinal and words, and an anchor with a question mark still works", () => {
+        await attempt("routes read the place and words, and an anchor with a question mark still works", () => {
           const at = h => { location.hash = h; return parseRoute(); };
-          const one = at("#/p/" + tps + "#h-a?o=2&hl=foo%20bar"), two = at("#/p/" + tps + "#h-what%3F"), three = at("#/p/" + tps + "#h-a?o=x"), four = at("#/p/" + tps + "#h-b?hl=z");
-          return (one.anchor === "h-a" && one.ord === 2 && one.hl === "foo bar" && two.anchor === "h-what?" && two.ord === null && three.ord === null && three.anchor === "h-a" && four.ord === null && four.hl === "z") || JSON.stringify([one, two, three, four]);
+          const one = at("#/p/" + tps + "#h-a?n=2&hl=foo%20bar"), two = at("#/p/" + tps + "#h-what%3F"), three = at("#/p/" + tps + "#h-a?n=x"), four = at("#/p/" + tps + "#h-b?hl=z");
+          return (one.anchor === "h-a" && one.occ === 2 && one.hl === "foo bar" && two.anchor === "h-what?" && two.occ === null && three.occ === null && three.anchor === "h-a" && four.occ === null && four.hl === "z") || JSON.stringify([one, two, three, four]);
         });
-        await attempt("Referenced by keeps the heading ordinal and drops a bad one", () => {
-          const good = parseRefs({ refs: { [tps]: [["README.md", [{ h: "A", x: "x", a: "", k: "l", o: 4 }]]] } }), bad = parseRefs({ refs: { [tps]: [["README.md", [{ h: "A", x: "x", a: "", k: "l", o: -1 }]]] } });
-          return (good.get(tps) && good.get(tps).rows[0].mentions[0].o === 4 && !bad.size) || "ordinal not kept or not checked";
+        await attempt("Referenced by keeps a heading's place and drops a bad one", () => {
+          const good = parseRefs({ refs: { [tps]: [["README.md", [{ h: "A", x: "x", a: "", k: "l", n: 4 }]]] } }), bad = parseRefs({ refs: { [tps]: [["README.md", [{ h: "A", x: "x", a: "", k: "l", n: -1 }]]] } });
+          return (good.get(tps) && good.get(tps).rows[0].mentions[0].n === 4 && !bad.size) || "place not kept or not checked";
         });
 
         // Stored text is data. A hostile heading is escaped, and a malformed shard shows fewer results, not more.
@@ -908,6 +909,178 @@ window.rpChecks = async function rpChecks() {
           await loadSearch(true);
           const ok = SEARCH.state === "partial" && searchHeadings("required fields", "all", "all").length > 0 && /Part of the heading index/.test(searchNote("x"));
           return ok || SEARCH.state;
+        });
+
+        // Review fixes. Each check below fails on the viewer as it was before its fix.
+        const padding = Array.from({ length: 40 }, (_, i) => "Filler paragraph " + i + ".\n\n").join("");
+        const withDoc = async (body, fn) => { textCache.set(tps, Promise.resolve(body)); try { return await fn(); } finally { textCache.delete(tps); location.hash = "#/"; await wait(80); } };
+        const landOn = async href => { location.hash = "#/"; await wait(100); await visit(href, () => q(".md-body .hit")); const h = q(".md-body .hit"); return h ? h.id + ":" + h.nextElementSibling.textContent : "none"; };
+        await attempt("shard and refs paths that are not own files, such as __proto__ and constructor, are dropped", () => {
+          const rows = [["h", 1, 0, "Proto", 1]];
+          const docs = parseShard({ v: 1, docs: [["__proto__", rows], ["constructor", rows], ["toString", rows], [tps, rows]] });
+          const refs = parseRefs({ refs: { __proto__: [], constructor: [["README.md", [{ h: "A", x: "x", a: "", k: "l" }]]], [tps]: [["constructor", [{ h: "A", x: "x", a: "", k: "l" }]]] } });
+          location.hash = "#/p/constructor"; const route = parseRoute();
+          return (docs.length === 1 && docs[0].f.path === tps && !refs.size && route.kind === "missing") || JSON.stringify({ docs: docs.map(d => d.f.path), refs: refs.size, route: route.kind });
+        });
+        await attempt("a shard number that is negative, fractional or not a safe integer is dropped", () => {
+          const docs = parseShard({ v: 1, docs: [[tps, [["h", -1, 0, "Neg line", 1], ["h", 1, 1.5, "Half", 1], ["h", 2 ** 60, 0, "Huge line", 1], ["h", 1, 2 ** 60, "Huge ordinal", 1], ["h", 1, 0, "Fine", 1]]]] });
+          return (docs.length === 1 && docs[0].rows.length === 1 && docs[0].rows[0].text === "Fine") || JSON.stringify(docs.map(d => d.rows.map(r => r.text)));
+        });
+        await attempt("a file listed in two shards is searched once", async () => {
+          const realF = window.fetch, a = "_viewer/search/dup-a.json", b = "_viewer/search/dup-b.json";
+          window.fetch = (u, i) => (u === a || u === b ? realF(realOutputs[0], i) : realF(u, i));
+          try { reset([a, b]); await loadSearch(true); return (SEARCH.state === "ready" && SEARCH.docs.filter(d => d.f.path === tps).length === 1) || JSON.stringify({ state: SEARCH.state, n: SEARCH.docs.filter(d => d.f.path === tps).length }); }
+          finally { window.fetch = realF; reset(); await loadSearch(true); }
+        });
+        await attempt("results are usable as shards arrive, without waiting for a slow one", async () => {
+          const realF = window.fetch, slow = "_viewer/search/slow-shard.json";
+          window.fetch = (u, i) => (u === slow ? new Promise(() => {}) : realF(u, i));
+          try {
+            reset([realOutputs[0], slow]); loadSearch(true);
+            await until(() => SEARCH.docs.length > 0);
+            return (SEARCH.state === "loading" && searchHeadings("required fields", "all", "all").length > 0) || SEARCH.state;
+          } finally { window.fetch = realF; reset(); await loadSearch(true); }
+        });
+        await attempt("the second of two headings chosen while the file is still loading wins", async () => {
+          const body = "# Title\n\n## Same\n\nfirst\n\n" + padding + "## Same\n\nsecond\n\n" + padding;
+          textCache.set(tps, new Promise(r => setTimeout(() => r(body), 500)));
+          try {
+            location.hash = "#/"; await wait(100);
+            location.hash = pageHref(tps, "h-same", { n: 0, hl: "same" }); await wait(60);
+            location.hash = pageHref(tps, "h-same", { n: 1, hl: "same" });
+            await until(() => q(".md-body .hit"), 3000); await wait(120);
+            const h = q(".md-body .hit"); return (h && h.id === "h-same-1") || (h ? h.id : "none");
+          } finally { textCache.delete(tps); location.hash = "#/"; await wait(80); }
+        });
+        await attempt("a pending retype on the search page does not pull the reader back after they open a result", async () => {
+          if (!await visit("#/search?q=a", () => q("#searchPageInput"))) return "no search page";
+          const inp = q("#searchPageInput"); inp.value = "req"; inp.oninput();
+          location.hash = pageHref(tps); await wait(600);
+          return state.route.kind === "p" || state.route.kind;
+        });
+        await attempt("a repeated heading lands right when a raw HTML heading comes before it, from search and from Referenced by", async () => {
+          const body = "# Title\n\n<h2>Raw heading</h2>\n\n## Same\n\nfirst\n\n" + padding + "## Same\n\nsecond\n\n" + padding;
+          const saved = SEARCH.docs;
+          // The generator does not count the raw heading, so the second "Same" has ordinal 2 here, but is the fourth heading on the page.
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Title", 1], ["h", 5, 1, "Same", 2], ["h", 60, 2, "Same", 2]]]] });
+          try {
+            const hits = searchHeadings("same", "all", "all").sort((a, b) => a.h.ord - b.h.ord);
+            return await withDoc(body, async () => {
+              const first = await landOn(resultHref(hits[0])), second = await landOn(resultHref(hits[1]));
+              const entry = { rows: [{ src: tps, mentions: [{ h: "Same", x: "x", a: "", k: "l", n: 1 }] }], more: 0 };
+              location.hash = "#/"; await wait(100); showRefs(entry, q("#homeBtn") || document.body);
+              const refHref = q(".ref-mention").getAttribute("href"); closePopover();
+              location.hash = refHref; await until(() => q("#h-same-1")); await wait(150);
+              const mainTop = q("#mainBody").getBoundingClientRect().top, at = q("#h-same-1").getBoundingClientRect().top - mainTop, above = q("#h-same").getBoundingClientRect().bottom - mainTop;
+              // A link made before this change has no n, and still lands on the first by its id.
+              const legacy = await (async () => { location.hash = "#/"; await wait(100); location.hash = "#/p/" + tps + "#h-same"; await until(() => q("#h-same")); await wait(150); return Math.abs(q("#h-same").getBoundingClientRect().top - mainTop) < 150; })();
+              const ok = first === "h-same:first" && second === "h-same-1:second" && above <= 2 && at >= -2 && at < 150 && legacy;
+              return ok || JSON.stringify({ first, second, above, at, legacy });
+            });
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("a query that ends in an emoji after 114 spaces still builds links and a page", () => {
+          const long = "alpha" + " ".repeat(114) + "😀", saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Alpha beta", 2]]]] });
+          try {
+            const hit = searchHeadings(long, "all", "all")[0], href = resultHref(hit);
+            openPalette(long); const link = q("#palAllLink").getAttribute("href"); closeAll();
+            const page = renderSearchPage(long);
+            return (hit && decodeURIComponent(href.slice(href.indexOf("hl=") + 3)).length <= 121 && !/%ED%A0/.test(href) && link.startsWith("#/search?q=") && page.includes("Alpha") && enc("\ud83d") === "%EF%BF%BD") || href;
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("with no results yet, Down keeps the first slot, and results that arrive select it", async () => {
+          const saved = SEARCH.docs; await loadSearch(true);
+          try {
+            SEARCH.docs = [];
+            openPalette("required fields");
+            const key = k => $("#paletteInput").dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+            key("ArrowDown"); key("ArrowDown");
+            const during = palSel;
+            SEARCH.docs = saved; drawPalette();
+            const active = document.getElementById($("#paletteInput").getAttribute("aria-activedescendant") || "");
+            const ok = during === 0 && palSel === 0 && palRes.length > 0 && active && active.getAttribute("aria-selected") === "true";
+            closeAll();
+            return ok || JSON.stringify({ during, palSel, n: palRes.length, active: !!active });
+          } finally { SEARCH.docs = saved; closeAll(); }
+        });
+        await attempt("the highlight never moves to a different result when heading results arrive", async () => {
+          const saved = SEARCH.docs; await loadSearch(true);
+          // "md" is in many file names, so a full list of files is pushed back when three heading rows join it.
+          const docs = parseShard({ v: 1, docs: FILES.filter(f => f.ext === "md").slice(0, 3).map(f => [f.path, [["h", 1, 0, "Notes in md form", 2]]]) });
+          try {
+            SEARCH.docs = [];
+            openPalette("md");
+            const key = k => $("#paletteInput").dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+            for (let i = 0; i < 8; i++) key("ArrowDown");
+            const want = palKey(palRes[palSel]), before = palSel;
+            SEARCH.docs = docs; drawPalette();
+            const got = palRes[palSel], same = palKey(got) === want;
+            const active = document.getElementById($("#paletteInput").getAttribute("aria-activedescendant") || "");
+            closeAll();
+            // Either the same result stays highlighted, or the first row does. A different file or a heading row at the old index is the bug.
+            return (before === 8 && palRes.some(r => r.h) && (same || palSel === 0) && active && active.getAttribute("aria-selected") === "true") || JSON.stringify({ before, palSel, want, got: palKey(got) });
+          } finally { SEARCH.docs = saved; closeAll(); }
+        });
+        await attempt("typing waits for a pause before it matches, and moving the highlight does not match again", async () => {
+          const real = paletteRows; let n = 0;
+          paletteRows = query => { n++; return real(query); };
+          try {
+            openPalette(""); n = 0;
+            const inp = $("#paletteInput");
+            for (const v of ["c", "co", "cov", "cove", "cover"]) { inp.value = v; inp.oninput(); }
+            await wait(300);
+            const typed = n, key = k => inp.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+            key("ArrowDown"); key("ArrowDown"); key("ArrowUp"); const moved = n;
+            // Enter on a list that has not settled acts on the settled one.
+            inp.value = "required fields"; inp.oninput(); key("Enter"); await wait(150);
+            const opened = state.route.path === tps && /required-fields/.test(location.hash);
+            closeAll();
+            return (typed === 1 && moved === 1 && opened) || JSON.stringify({ typed, moved, opened, hash: location.hash });
+          } finally { paletteRows = real; closeAll(); }
+        });
+        await attempt("a decomposed accent is marked, and a heading inside a closed details opens on landing", async () => {
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "déjà vu", 2]]]] });
+          try {
+            const hit = searchHeadings("deja", "all", "all")[0], html = hit ? headingLine(hit) : "";
+            const body = "# T\n\n<details>\n<summary>More</summary>\n\n## Hidden\n\ntext\n\n</details>\n";
+            return await withDoc(body, async () => {
+              location.hash = "#/"; await wait(100);
+              await visit(pageHref(tps, "h-hidden", { n: 0, hl: "hid" }), () => q(".md-body .hit")); await wait(100);
+              const d = q(".md-body details"), opened = d && d.open && q(".md-body .hit").getBoundingClientRect().height > 0;
+              return (html.includes("<mark>déjà</mark>") && opened) || JSON.stringify({ html, opened: !!opened });
+            });
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("marked text reads at 4.5:1 on its mark and the mark at 3:1 on its surroundings, in every interface and document theme", async () => {
+          const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
+          const lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+          const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q2) => q2 - p); return (x + 0.05) / (y + 0.05); };
+          const behind = el => {
+            const layers = [];
+            for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length === 4 && c[3] === 0) continue; layers.push(c.length === 3 ? [...c, 1] : c); if (layers[layers.length - 1][3] === 1) break; }
+            return layers.reverse().reduce((under, c) => [0, 1, 2].map(i => c[i] * c[3] + under[i] * (1 - c[3])), [255, 255, 255]);
+          };
+          const weak = [], measure = (label, mark) => {
+            const cs = getComputedStyle(mark), fg = parse(cs.color).slice(0, 3), fill = parse(cs.backgroundColor).slice(0, 3), around = behind(mark.parentElement);
+            const text = ratio(fg, fill), edge = ratio(fill, around);
+            if (text < 4.5 || edge < 3) weak.push(`${label} text ${text.toFixed(2)} edge ${edge.toFixed(2)}`);
+          };
+          try {
+            for (const ui of ["light", "dark"]) for (const doc of ["light", "dark"]) {
+              PREFS.theme = ui; applyTheme(); mdDocTheme = doc === ui ? "match" : doc;
+              location.hash = "#/p/" + tps; await until(() => q(".md-body h2")); applyDocTheme();
+              const h = q(".md-body h2"), m = document.createElement("mark"); m.className = "hit-mark"; m.textContent = "x"; h.classList.add("hit"); h.append(m);
+              measure(`document ${doc} in ${ui} interface`, m); m.remove(); h.classList.remove("hit");
+              openPalette("required fields");
+              const sel = q("#paletteList .palette-item.sel mark"), plain = q("#paletteList .snip mark");
+              if (sel) measure(`Find selected row in ${ui}`, sel); else weak.push("no mark in Find");
+              if (plain) measure(`Find in ${ui}`, plain);
+              closeAll();
+            }
+          } finally { PREFS.theme = savedPrefs.theme; applyTheme(); mdDocTheme = savedDoc[2]; applyDocTheme(); }
+          return !weak.length || weak.join("; ");
         });
       } else skip("search headings: this site has no search shards or no sample file");
       window.fetch = realFetch;
