@@ -332,6 +332,7 @@
   /* A long trail scrolls sideways, kept scrolled to the deepest folder */
   .breadcrumb { display: flex; align-items: center; font-size: calc(0.76rem * var(--ui-scale)); color: var(--text-muted); white-space: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; }
   .breadcrumb::-webkit-scrollbar { display: none; }
+  .breadcrumb[hidden] { display: none; }
   .crumb { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 2px 3px; border-radius: 3px; white-space: nowrap; flex-shrink: 0; }
   .crumb:hover, .crumb.open { color: var(--accent); background: var(--hover-accent); }
   .breadcrumb .sep { margin: 0 0.15rem; opacity: 0.5; flex-shrink: 0; }
@@ -687,9 +688,9 @@
       <button class="home-icon-btn" id="homeBtn" title="Home"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</button>
       <span class="site-title-text" id="siteTitle"></span>
       <span class="header-sep hide-sm"></span>
-      <div class="breadcrumb" id="breadcrumb"></div>
+      <nav class="breadcrumb" id="breadcrumb" aria-label="Folder path"></nav>
       <span class="header-spacer"></span>
-      <button class="search-trigger" id="searchTrigger"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><span>Find files</span><kbd>&#8984;K</kbd></button>
+      <button class="search-trigger" id="searchTrigger" aria-label="Find files"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><span>Find files</span><kbd>&#8984;K</kbd></button>
       <button class="share-btn" id="shareBtn" title="Copy link"><svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>Share</button>
     </header>
     <div class="header-row-2" id="headerRow2"></div>
@@ -709,6 +710,7 @@
 <div class="menu" id="menu" role="menu"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
+<div class="sr-only" id="srCount" role="status" aria-live="polite"></div>
 
 <script>
 /* ───────────── Browser storage: one key registry, every value validated on load ───────────── */
@@ -1529,6 +1531,7 @@ function renderHeader() {
   const r = state.route, row2 = $("#headerRow2");
   const bc = $("#breadcrumb");
   bc.innerHTML = r.kind === "p" ? crumbs(BY_PATH[r.path].dir) : r.kind === "f" || r.kind === "map" ? crumbs(r.path) : r.kind === "search" ? "Find" : "";
+  bc.hidden = !bc.innerHTML; // an empty navigation landmark is noise
   bc.scrollLeft = bc.scrollWidth;
   if (r.kind === "p") {
     const f = BY_PATH[r.path], sib = siblings(f), idx = sib.indexOf(f), many = sib.length > 1;
@@ -1797,7 +1800,7 @@ function renderMap(r) {
   const groups = Object.keys(GROUP_LABEL).filter(g => FILES.some(f => f.group === g && f.path.startsWith(r.path ? r.path + "/" : "")));
   const note = node.kids.length > MAP_ROWS ? `<p class="muted" id="mapNote">Showing the ${MAP_ROWS} largest of ${node.kids.length} items. <button class="src-link" id="mapMore" type="button">Show all ${node.kids.length}</button></p>` : "";
   return `<div class="page map-page"><nav class="map-bar" aria-label="Map location"><span class="map-crumbs">${trail}</span></nav>
-    ${node.kids.length ? `<div class="map-box" id="mapBox"></div><div class="map-info" id="mapInfo">Hover or focus a cell to see its details.</div>
+    ${node.kids.length ? `<div class="map-box" id="mapBox" role="group" aria-label="Map of ${esc(r.path || "the repository")}"></div><div class="map-info" id="mapInfo">Hover or focus a cell to see its details.</div>
     <div class="map-key">${groups.map(g => `<span><i class="g-${g}"></i>${GROUP_LABEL[g]}</span>`).join("")}<span><i class="folder"></i>Folder</span><p>Area is the square root of size, so a large file does not hide small ones. A folder's area is the sum of its files' areas. A cell too small to read is merged with its neighbors into a "too small" cell. Sizes and shares below are true.</p></div>
     <h2 id="mapTable" tabindex="-1">Contents by size</h2><table class="files"><thead><tr><th>Name</th><th>Type</th><th class="num">Size</th><th class="num">Share</th><th class="num hide-sm">Updated</th></tr></thead><tbody id="mapRows">${mapRows(node, MAP_ROWS)}</tbody></table>${note}` : `<p class="muted">No published files in this folder.</p>`}</div>`;
 }
@@ -1901,7 +1904,7 @@ async function renderFile(f, body, token) {
     return;
   }
   if (f.ext === "csv" || f.ext === "tsv") {
-    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><div class="seg" id="csvSwitch" role="group" aria-label="Show the file as" hidden><button type="button" class="active" aria-pressed="true" data-view="table">Table</button><button type="button" aria-pressed="false" data-view="chart">Chart</button></div><span class="csv-tools" id="csvTools"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount"></span><span>Choose a column heading to sort</span></span></div><div style="overflow:auto" id="csvTableBox"><table class="grid" id="csvTable"></table></div><div class="csv-chart" id="csvChart" hidden></div></div>`;
+    body.innerHTML = `<div class="csv-wrap"><div class="csv-bar"><div class="seg" id="csvSwitch" role="group" aria-label="Show the file as" hidden><button type="button" class="active" aria-pressed="true" data-view="table">Table</button><button type="button" aria-pressed="false" data-view="chart">Chart</button></div><span class="csv-tools" id="csvTools"><input id="csvFilter" placeholder="Filter rows..." aria-label="Filter rows"><span id="csvCount" role="status"></span><span>Choose a column heading to sort</span></span></div><div style="overflow:auto" id="csvTableBox"><table class="grid" id="csvTable"></table></div><div class="csv-chart" id="csvChart" hidden></div></div>`;
     wireCsv(src, f.ext === "tsv" ? "\t" : ",");
     return;
   }
@@ -2309,6 +2312,13 @@ function refreshSearchPage() {
   if (!status || !box || !inp || !state.route || state.route.kind !== "search") return;
   const { count, list } = searchResultsHtml(inp.value.trim());
   status.innerHTML = count; box.innerHTML = list;
+  announceCount(status.textContent);
+}
+// The search page redraws on every keystroke, so its own count node is replaced and a screen reader never speaks it.
+// This one region lives in the page shell, and its text changes after the typing pauses.
+function announceCount(msg) {
+  clearTimeout(announceCount._t);
+  announceCount._t = setTimeout(() => { $("#srCount").textContent = msg || ""; }, 500);
 }
 function renderSearchPage(q) {
   const first = searchResultsHtml(q);
@@ -2318,7 +2328,7 @@ function renderSearchPage(q) {
     <div class="search-box"><input id="searchPageInput" value="${esc(q)}" placeholder="Find files by name, folder, description, tag or heading" aria-label="Find files"></div>
     <div class="facets"><span class="facet-label">Type</span>${groups.map(g => facet(g, state.searchGroup, g === "all" ? "All" : GROUP_LABEL[g], "data-sg")).join("")}</div>
     <div class="facets"><span class="facet-label">Folder</span>${folders.map(g => facet(g, state.searchFolder, g === "all" ? "Anywhere" : g, "data-sf")).join("")}</div>
-    <div class="result-count" role="status" id="searchCount">${first.count}</div>
+    <div class="result-count" id="searchCount">${first.count}</div>
     <div id="searchResults">${first.list}</div>
   </div>`;
 }
@@ -2475,7 +2485,7 @@ function placeFocusAfterRoute(was) {
     const order = { nextBtn: ["nextBtn", "prevBtn", "fileCounter"], prevBtn: ["prevBtn", "nextBtn", "fileCounter"] }[was.id] || [was.id];
     const b = order.map(id => document.getElementById(id)).find(x => x && !x.disabled); if (b) { b.focus(); return; }
   }
-  if (was.closest && was.closest('#infoPopover, #menu, #mapBox, a[href^="#/map"], .to-main')) $("#mainBody").focus({ preventScroll: true });
+  if (was.closest && was.closest('#infoPopover, #menu, #mapBox, a[href^="#/map"], .to-main, #mainBody a[href^="#/"]')) $("#mainBody").focus({ preventScroll: true });
 }
 const routeKey = r => r ? (r.missing !== undefined ? "!" + r.kind + ":" + r.missing : r.kind + ":" + (r.path || "")) : "";
 function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "map" ? (r.missing !== undefined ? "Map: " + r.missing + " is not a folder" : "Map of " + (r.path || "the repository")) : r.kind === "missing" ? "File not found" : "Home"; }
@@ -2525,12 +2535,14 @@ async function renderRoute(force) {
     startMap(r, token);
   } else if (r.kind === "search") {
     body.innerHTML = renderSearchPage(r.q); document.title = "Find · " + CONFIG.title;
+    announceCount($("#searchCount").textContent);
     loadSearch().then(refreshSearchPage);
     const inp = $("#searchPageInput"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
     inp.oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { if (state.route && state.route.kind !== "search") return; history.replaceState(null, "", "#/search?q=" + enc(inp.value)); renderRoute(true); }, 180); };
     body.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { state.searchGroup = b.dataset.sg; renderRoute(true); });
     body.querySelectorAll("[data-sf]").forEach(b => b.onclick = () => { state.searchFolder = b.dataset.sf; renderRoute(true); });
   } else {
+    announceCount("");
     body.innerHTML = renderHome(); document.title = CONFIG.title;
     body.querySelectorAll("[data-group]").forEach(s => s.onclick = () => { state.group = s.dataset.group; syncTypeFilter(); renderSidebar(); });
     if (BY_PATH["README.md"]) fillReadme(BY_PATH["README.md"], "", token);
@@ -2549,8 +2561,14 @@ function selectNavTab(t) { state.view = t.dataset.view; syncNavTabs(); renderSid
 function syncPanelInert(returnTo) {
   const p = $("#navPanel"), narrow = window.innerWidth <= 860;
   const hidden = narrow ? !p.classList.contains("mobile-open") : p.classList.contains("collapsed") && !p.classList.contains("floating");
+  // An open phone drawer is a modal dialog: it takes the dialog role and a name, and the page behind it is inert.
+  // The page is made live again before focus returns to it.
+  const modal = narrow && !hidden;
+  [$("#skipContent"), $("#skipTree"), $(".main-content")].forEach(el => { if (el) el.inert = modal; });
   if (hidden && !p.inert && p.contains(document.activeElement)) { const t = returnTo || $("#navReopen"); if (t) t.focus(); }
   p.inert = hidden;
+  if (modal) { p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-label", "File browser"); }
+  else { p.removeAttribute("role"); p.removeAttribute("aria-modal"); p.setAttribute("aria-label", "Files"); }
   const r = $("#navReopen"); if (r) r.setAttribute("aria-expanded", !hidden);
 }
 // The drawer remembers what opened it, so Esc can hand focus back.
@@ -2565,6 +2583,16 @@ function closeDrawer(refocus) {
   if (refocus && back) back.focus();
   return true;
 }
+// Tab stays inside the open drawer, as in Find. The settings dialog has its own Tab handling.
+$("#navPanel").addEventListener("keydown", e => {
+  const p = $("#navPanel");
+  if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || p.getAttribute("aria-modal") !== "true" || e.target.closest("#settingsBackdrop")) return;
+  const items = [...p.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]')].filter(el => el.tabIndex >= 0 && el.offsetParent !== null && !el.closest("#settingsBackdrop"));
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 function toggleNav() {
   const p = $("#navPanel");
   if (window.innerWidth <= 860) {

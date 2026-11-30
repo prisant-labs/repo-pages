@@ -33,6 +33,12 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Fixed
 
+- **The Find button has a name on a phone.** Its text is hidden below 860px, so a screen reader heard only "button". It now carries the label "Find files" at every width.
+- **The search page's result count is spoken.** The page is redrawn on every keystroke, which replaced the count's own status element before a screen reader could read it. One status region in the page shell now takes the count after typing pauses for half a second.
+- **A link inside a page's content moves focus to the content.** Following a link in a rendered Markdown file or a folder's README used to leave focus on the page body. It now goes to the content, as it does for the tree and the folder cards.
+- **The phone drawer is a modal dialog.** While open it has the dialog role, `aria-modal` and the name "File browser", Tab and Shift+Tab stay inside it, and the page behind it is inert. Esc still closes it and returns focus to the button that opened it. The docked and floating panels on a wide window are unchanged.
+- **The CSV filter's row count is a polite status.** A screen reader hears the new count as the filter changes.
+- **The breadcrumb and the map have names.** The breadcrumb is a navigation landmark named "Folder path", and it is hidden when empty. The map's drawing container is a group named "Map of" and the folder.
 - **Type badge labels are readable in the light theme.** The white label on the HTML and data badges measured 3.56 and 3.77 to 1, below the 4.5 to 1 that small text needs. The label is now `#111` on those two and stays white on the others, and in the dark theme it is `#111` on all six. The tree's geometry is unchanged.
 - **Pressed buttons are readable in the dark theme.** The active segmented button, the active type filter and document footer buttons, and the primary buttons used white text on the dark accent, about 2.5 to 1. They now use the same label token as the badges, `#111` in dark and white in light.
 - **A link under the second of two identical headings now lands on the second.** Referenced by and search results match the heading by its text first and use its position to choose between repeats. Before, Referenced by always landed on the first. `_viewer/refs.json` gains an optional `n` on each mention, which of the file's same-text headings it is. A raw HTML heading above them cannot shift it. That is an additive change, so the file's version stays 1.
