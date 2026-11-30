@@ -8,14 +8,15 @@
    The page runs in a browser. Its results go to tests/setup_compare.py, which recomputes them
    with the generator, the preflight, the workflow template and the Initech sample.
    Install Playwright first: npm install --no-save --no-package-lock playwright
-   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser.
+   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser, or RP_BROWSER_ENGINE
+   (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both.
    Set PYTHON to choose the Python interpreter. The default is python3, then python. */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { engine, launch } from "./browser_engine.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const COMPARE = join(HERE, "setup_compare.py");
@@ -56,7 +57,7 @@ for (const repoVis of ["public", "private", "internal"])
 
 const server = await serve(folder);
 const base = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ channel: process.env.RP_BROWSER_CHANNEL || undefined });
+const browser = await launch();
 const problems = [];
 let page;
 try {

@@ -15,11 +15,12 @@
      node tests/run_keyboard_checks.mjs <https-url>  check the deployed demo
 
    Install Playwright first: npm install --no-save --no-package-lock playwright
-   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser. */
+   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser, or RP_BROWSER_ENGINE
+   (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both. */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { join, normalize, resolve } from "node:path";
-import { chromium } from "playwright";
+import { engine, launch } from "./browser_engine.mjs";
 
 const target = process.argv[2] || "_site";
 const isUrl = /^https?:\/\//.test(target);
@@ -46,7 +47,7 @@ const check = (name, ok, detail) => { if (ok) res.pass++; else res.fail.push(det
 
 const server = isUrl ? null : await serve(target);
 const base = isUrl ? target.replace(/\/?$/, "/") : `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ channel: process.env.RP_BROWSER_CHANNEL || undefined });
+const browser = await launch();
 const pageErrors = [];
 
 // Helpers that run in the page
@@ -394,14 +395,16 @@ try {
     const inView = await page.evaluate(() => { const v = document.getElementById("navView").getBoundingClientRect(), a = document.activeElement, r = a.getBoundingClientRect(); return !!a.closest("#navView .tree-folder") && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; });
     check("a route change keeps the focused tree row in view", inView);
 
-    // The accessibility tree puts a folder's rows under the folder.
-    const cdp = await page.context().newCDPSession(page);
-    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
-    await cdp.detach();
-    const byId = new Map(nodes.map(n => [n.nodeId, n]));
-    const leaf = nodes.find(n => n.role && n.role.value === "treeitem" && n.name && n.name.value === t.mid.split("/").pop());
-    const chain = []; for (let n = leaf && byId.get(leaf.parentId); n && chain.length < 6; n = byId.get(n.parentId)) chain.push((n.role && n.role.value) + ":" + (n.name ? n.name.value : ""));
-    check("screen readers find a file's row under its folder rows", chain[0] === "group:" && chain[1] === "treeitem:" + t.dir.split("/").pop(), chain.join(" < "));
+    // The accessibility tree puts a folder's rows under the folder. Only Chromium exposes that tree to Playwright.
+    if (engine === "chromium") {
+      const cdp = await page.context().newCDPSession(page);
+      const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+      await cdp.detach();
+      const byId = new Map(nodes.map(n => [n.nodeId, n]));
+      const leaf = nodes.find(n => n.role && n.role.value === "treeitem" && n.name && n.name.value === t.mid.split("/").pop());
+      const chain = []; for (let n = leaf && byId.get(leaf.parentId); n && chain.length < 6; n = byId.get(n.parentId)) chain.push((n.role && n.role.value) + ":" + (n.name ? n.name.value : ""));
+      check("screen readers find a file's row under its folder rows", chain[0] === "group:" && chain[1] === "treeitem:" + t.dir.split("/").pop(), chain.join(" < "));
+    } else res.skip.push(`tree rows under folders: ${engine} exposes no accessibility tree to Playwright`);
     await page.evaluate(() => { document.getElementById("expandAll").click(); });
   }
 

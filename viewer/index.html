@@ -673,7 +673,7 @@
       </div>
       <div class="tree-actions" id="treeActions"><button class="tree-action" id="expandAll" aria-label="Expand all folders">Expand</button>|<button class="tree-action" id="collapseAll" aria-label="Collapse all folders">Collapse</button></div>
     </div>
-    <div class="nav-view" id="navView" role="tabpanel" aria-labelledby="tab-folders"></div>
+    <div class="nav-view" id="navView" role="tabpanel" aria-labelledby="tab-folders" tabindex="-1"></div>
     <div class="nav-footer">
       <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsDialog"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
       <span class="build-stamp" id="buildStamp"></span>
@@ -964,7 +964,8 @@ const MERMAID_FRAME_JS = `(() => {
       const { svg } = await mermaid.render(id, src);
       parent.postMessage({ n, svg: String(svg) }, "*");
     } catch (err) {
-      parent.postMessage({ n, error: String(err && (err.message || err.str) || err) }, "*");
+      // An image shape fails when the policy blocks its image. Every engine names that EncodingError, but the message differs.
+      parent.postMessage({ n, error: String(err && (err.message || err.str) || err), image: !!err && err.name === "EncodingError" }, "*");
     } finally {
       for (const x of [id, "d" + id, "i" + id]) { const el = document.getElementById(x); if (el) el.remove(); }
     }
@@ -1006,7 +1007,7 @@ addEventListener("message", e => {
   if ("ready" in e.data) { if (e.data.ready === true) { mermaidBusy = false; f.ok(); } else f.fail(new Error("The diagram library did not start.")); return; }
   const w = mermaidWaiting.get(e.data.n); if (!w) return;
   mermaidWaiting.delete(e.data.n);
-  typeof e.data.svg === "string" ? w.ok(e.data.svg) : w.no(new Error(String(e.data.error).slice(0, 4000)));
+  typeof e.data.svg === "string" ? w.ok(e.data.svg) : w.no(Object.assign(new Error(String(e.data.error).slice(0, 4000)), { image: e.data.image === true }));
 });
 // One frame for the page, laid out (not display: none) so Mermaid can measure text, and off screen.
 // A frame that does not start in time is dropped, so the next page tries again. After a layout timeout, the likely cause
@@ -1162,7 +1163,7 @@ async function drawDiagram(b) {
     const message = String(e && (e.message || e.str) || e);
     if (e && e.timeout) { mermaidStopped = token; diagramShown(b, "large", `This diagram took longer than ${mermaidTimeout / 1000} seconds to lay out, so it shows the source.`); }
     else if (e && e.busy) diagramShown(b, "failed", MERMAID_BUSY_NOTE);
-    else if (/image cannot be decoded/i.test(message)) diagramShown(b, "unsupported", "This viewer does not support diagrams that load images from another address, so it shows the source.");
+    else if (e && e.image) diagramShown(b, "unsupported", "This viewer does not support diagrams that load images from another address, so it shows the source.");
     else diagramShown(b, "failed", "The diagram could not be drawn. The diagram library said:", message.split("\n").slice(0, 8).join("\n").slice(0, 800));
   }
 }
@@ -2924,7 +2925,8 @@ document.addEventListener("click", e => {
   if (link) {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the browser's job
     // Enter on a link, a click with no pointer, ends the browsing there, so focus moves to the content, as for a tree row.
-    e.preventDefault(); go(link.getAttribute("href")); closePanel(); if (e.detail === 0) $("#mainBody").focus({ preventScroll: true }); return;
+    // Firefox gives that click a detail of 1, so an empty pointerType counts too.
+    e.preventDefault(); go(link.getAttribute("href")); closePanel(); if (e.detail === 0 || e.pointerType === "") $("#mainBody").focus({ preventScroll: true }); return;
   }
   if (file && !e.target.closest("a")) { go(pageHref(file.dataset.file)); closePanel(); return; }
   if (folder) {
