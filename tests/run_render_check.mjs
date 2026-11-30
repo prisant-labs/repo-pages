@@ -45,10 +45,9 @@ function serve(folder) {
 /* What to check. Each entry:
      route     the hash route to open
      ready     a selector that shows the page has drawn
-     requests  [{ name, match, probe? }]: a request the route must make, matched against the URL
-               path (a RegExp, or a site-relative path), and the status it must get. A request
-               with probe: true is fetched from the page when the route did not make it. Use it
-               only for a file the viewer does not load yet, and drop it once the viewer does.
+     requests  [{ name, match }]: a request the route must make, matched against the URL
+               path (a RegExp, or a site-relative path), and the status it must get
+     absent    [path]: site-relative paths the route must not request, such as a lazy file
      verify    async (page, problems) for anything else the route must show */
 const data = JSON.parse(await read("site-data.json"));
 const refsPath = listed(data.outputs && data.outputs.refs)[0];
@@ -69,6 +68,7 @@ if (!shardPaths.length && await hasHeadings()) problems.push("the build has Mark
 const checks = [{
   route,
   ready: ".md-body h1, .md-body h2, .md-plain",
+  absent: shardPaths, // the search index loads on first use of Find or the search page, not at boot
   requests: [
     { name: "marked", match: /\/_viewer\/vendor\/marked-[^/]+\.js$/ },
     { name: "DOMPurify", match: /\/_viewer\/vendor\/purify-[^/]+\.js$/ },
@@ -102,12 +102,17 @@ if (refsPath && Object.keys(refs.refs).length) {
 }
 
 if (shardPaths.length) {
+  // The search page asks for the shards itself, so a wrong or stale name fails here. The query is the first
+  // indexed heading, so the page must also show a result that links to it.
+  const published = new Set(data.files.map(f => f.path));
+  const first = JSON.parse(await read(shardPaths[0])).docs.find(d => published.has(d[0]));
+  const row = first ? first[1].find(r => /[\p{L}\p{N}]/u.test(r[3])) : null;
+  const query = row ? row[3] : "";
   checks.push({
-    route: "#/",
-    ready: "body",
-    requests: shardPaths.map(p => ({ name: p, match: "/" + p, probe: true })),
+    route: "#/search?q=" + encodeURIComponent(query),
+    ready: "#searchResults .head-hash", // a heading result, which only a loaded index can draw
+    requests: shardPaths.map(p => ({ name: p, match: "/" + p })),
     async verify(page, problems) {
-      const published = new Set(data.files.map(f => f.path));
       let rows = 0;
       for (const p of shardPaths) {
         const shard = JSON.parse(await read(p));
@@ -118,7 +123,15 @@ if (shardPaths.length) {
         }
       }
       if (!rows) problems.push("the search shards hold no rows");
-      return { shards: shardPaths.length, rows };
+      await page.waitForFunction(() => typeof SEARCH !== "undefined" && SEARCH.state === "ready", null, { timeout: 15000 }).catch(() => {});
+      const seen = await page.evaluate(([path, text]) => ({
+        state: SEARCH.state,
+        heading: [...document.querySelectorAll("#searchResults a.result")].some(a => a.dataset.file === path && /#h-/.test(a.getAttribute("href")) && a.querySelector("mark") && a.textContent.includes(text)),
+        note: (document.querySelector(".search-note") || {}).textContent || "",
+      }), [first ? first[0] : "", query]);
+      if (seen.state !== "ready") problems.push(`the search index did not load on the ordinary site (${seen.state})`);
+      if (!seen.heading) problems.push(`no heading result for "${query}" on the search page`);
+      return { shards: shardPaths.length, rows, ...seen };
     },
   });
 }
@@ -140,11 +153,12 @@ try {
     const got = {};
     for (const want of check.requests) {
       const hit = Object.keys(statuses).find(p => (want.match instanceof RegExp ? want.match.test(p) : p === want.match));
-      let status = hit ? statuses[hit] : undefined;
-      if (status === undefined && want.probe) status = await page.evaluate(async p => (await fetch(p)).status, want.match.slice(1));
+      const status = hit ? statuses[hit] : undefined;
       got[want.name] = status;
       if (status !== 200) problems.push(`${check.route}: ${want.name} was not served (${status ? "status " + status : "no matching request"})`);
     }
+    if ((check.absent || []).length) await page.waitForLoadState("networkidle"); // a late request would arrive by now
+    for (const path of check.absent || []) if (statuses["/" + path] !== undefined) problems.push(`${check.route}: ${path} was requested before it was needed`);
     const shown = await check.verify(page, problems);
     routes++;
     console.log(`${base}${check.route} ${JSON.stringify({ ...shown, requests: got })}`);

@@ -79,7 +79,7 @@
     --hover: rgba(0,0,0,0.04); --hover-accent: rgba(37,99,235,0.06);
     --badge-bg: #e5e7eb; --input-bg: #ffffff;
     --added-bg: #dcfce7; --added-text: #166534; --updated-bg: #dbeafe; --updated-text: #1e40af;
-    --code-bg: #f6f8fa; --mark: #fef08a;
+    --code-bg: #f6f8fa; --mark: #b45309; --mark-fg: #ffffff;
     --t-md: #2563eb; --t-html: #ea580c; --t-data: #059669; --t-code: #7c3aed; --t-media: #db2777; --t-other: #6b7280;
     --on-md: #ffffff; --on-html: #111111; --on-data: #111111; --on-code: #ffffff; --on-media: #ffffff; --on-other: #ffffff; /* label on each fill, 4.6:1 or better */
     --tok-kw: #7c3aed; --tok-str: #047857; --tok-com: #9ca3af; --tok-num: #c2410c;
@@ -93,7 +93,7 @@
     --hover: rgba(255,255,255,0.05); --hover-accent: rgba(96,165,250,0.1);
     --badge-bg: #333333; --input-bg: #2a2a2a;
     --added-bg: #14532d; --added-text: #86efac; --updated-bg: #1e3a5f; --updated-text: #93c5fd;
-    --code-bg: #1c1c1c; --mark: #854d0e;
+    --code-bg: #1c1c1c; --mark: #fde047; --mark-fg: #111111;
     --t-md: #60a5fa; --t-html: #fb923c; --t-data: #34d399; --t-code: #a78bfa; --t-media: #f472b6; --t-other: #9ca3af;
     --on-md: #111111; --on-html: #111111; --on-data: #111111; --on-code: #111111; --on-media: #111111; --on-other: #111111;
     --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
@@ -108,7 +108,7 @@
       --hover: rgba(255,255,255,0.05); --hover-accent: rgba(96,165,250,0.1);
       --badge-bg: #333333; --input-bg: #2a2a2a;
       --added-bg: #14532d; --added-text: #86efac; --updated-bg: #1e3a5f; --updated-text: #93c5fd;
-      --code-bg: #1c1c1c; --mark: #854d0e;
+      --code-bg: #1c1c1c; --mark: #fde047; --mark-fg: #111111;
       --t-md: #60a5fa; --t-html: #fb923c; --t-data: #34d399; --t-code: #a78bfa; --t-media: #f472b6; --t-other: #9ca3af;
       --on-md: #111111; --on-html: #111111; --on-data: #111111; --on-code: #111111; --on-media: #111111; --on-other: #111111;
       --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
@@ -129,7 +129,7 @@
     --bg: #ffffff; --nav-bg: #f8f9fa; --nav-border: #e2e5e9; --accent: #2563eb;
     --text: #1a1a1a; --text-muted: #6b7280; --surface: #ffffff;
     --hover: rgba(0,0,0,0.04); --hover-accent: rgba(37,99,235,0.06); --badge-bg: #e5e7eb;
-    --code-bg: #f6f8fa; --tok-kw: #7c3aed; --tok-str: #047857; --tok-com: #9ca3af; --tok-num: #c2410c;
+    --code-bg: #f6f8fa; --mark: #b45309; --mark-fg: #ffffff; --tok-kw: #7c3aed; --tok-str: #047857; --tok-com: #9ca3af; --tok-num: #c2410c;
     --scroll-thumb: rgba(0,0,0,0.2); --scroll-thumb-hover: rgba(0,0,0,0.38);
     background: var(--bg); color: var(--text);
   }
@@ -137,7 +137,7 @@
     --bg: #111111; --nav-bg: #1a1a1a; --nav-border: #2d2d2d; --accent: #60a5fa;
     --text: #e5e5e5; --text-muted: #8b8b8b; --surface: #222222;
     --hover: rgba(255,255,255,0.05); --hover-accent: rgba(96,165,250,0.1); --badge-bg: #333333;
-    --code-bg: #1c1c1c; --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
+    --code-bg: #1c1c1c; --mark: #fde047; --mark-fg: #111111; --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
     --scroll-thumb: rgba(255,255,255,0.16); --scroll-thumb-hover: rgba(255,255,255,0.32);
     background: var(--bg); color: var(--text);
   }
@@ -562,7 +562,12 @@
   .palette-item .snip { font-size: calc(0.66rem * var(--ui-scale)); color: var(--text-muted); line-height: 1.4; margin-top: 0.1rem; }
   .palette-foot { display: flex; gap: 1rem; justify-content: space-between; font-size: calc(0.6rem * var(--ui-scale)); color: var(--text-muted); padding: 0.4rem 0.8rem; border-top: 1px solid var(--nav-border); background: var(--nav-bg); }
   .palette-foot kbd { font-family: var(--mono); border: 1px solid var(--nav-border); border-radius: 3px; padding: 0 0.25rem; }
-  mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+  mark { background: var(--mark); color: var(--mark-fg); border-radius: 2px; padding: 0 1px; } /* text 4.5:1 on the fill, fill 3:1 on the page, in every theme pair */
+  .palette-note, .search-note { color: var(--text-muted); }
+  .palette-note { font-size: calc(0.64rem * var(--ui-scale)); padding: 0 0.9rem 0.35rem; }
+  .palette-note:empty { display: none; }
+  .head-hash { color: var(--text-muted); font-family: var(--mono); }
+  .md-body .hit { background: var(--hover-accent); box-shadow: 0 0 0 0.3rem var(--hover-accent); border-radius: 4px; scroll-margin-top: 0.7rem; }
   .search-page .search-box { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }
   .search-page .search-box input { flex: 1; padding: 0.55rem 0.8rem; font-size: 0.9rem; border: 1px solid var(--nav-border); border-radius: 8px; background: var(--input-bg); color: var(--text); outline: none; }
   .search-page .search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--hover-accent); }
@@ -670,8 +675,9 @@
 
 <div class="palette-backdrop" id="paletteBackdrop">
   <div class="palette" role="dialog" aria-modal="true" aria-label="Find files">
-    <input id="paletteInput" placeholder="Find a file by name, folder, description or tag..." autocomplete="off" aria-label="Find files" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" />
+    <input id="paletteInput" placeholder="Find a file by name, folder, tag or heading..." autocomplete="off" aria-label="Find files" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list" aria-describedby="paletteNote" />
     <div class="palette-list" id="paletteList" role="listbox" aria-label="Files"></div>
+    <div class="palette-note" id="paletteNote"></div>
     <div class="palette-foot"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> move &middot; <kbd>&crarr;</kbd> open &middot; <kbd>esc</kbd> close</span><span id="paletteAll"></span></div>
   </div>
 </div>
@@ -780,7 +786,13 @@ const fileUrl = p => p.split("/").map(encodeURIComponent).join("/"); // the file
 // The viewer route of a file or folder page, for a real link's href: new tab and copy link work on it.
 const routePart = p => p.split("/").map(encodeURIComponent).join("/"); // not fileUrl, which the demo build replaces
 // Every route is built here, so a name with #, %, ? or a space survives: parseRoute splits first and decodes each part once.
-const pageHref = (p, anchor) => "#/p/" + routePart(p) + (anchor ? "#" + encodeURIComponent(anchor) : ""), folderHref = p => "#/f/" + routePart(p);
+// land: { n: which of the file's same-text headings, counted from 0, hl: words to highlight } rides after the anchor as ?n=1&hl=words. parseRoute reads it back.
+// Text from the reader goes through enc, which cannot throw: a lone surrogate, such as half an emoji, becomes U+FFFD.
+const enc = t => encodeURIComponent(String(t).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "\ufffd"));
+const clip = (t, n) => Array.from(t).slice(0, n).join(""); // by code point, so a pair is never cut
+const onSite = p => typeof p === "string" && Object.hasOwn(BY_PATH, p); // an own key only, so __proto__ and constructor are not files
+const landQuery = land => { const q = land ? [Number.isInteger(land.n) && land.n >= 0 ? "n=" + land.n : "", land.hl ? "hl=" + enc(land.hl) : ""].filter(Boolean).join("&") : ""; return q ? "?" + q : ""; };
+const pageHref = (p, anchor, land) => "#/p/" + routePart(p) + (anchor ? "#" + enc(anchor) + landQuery(land) : ""), folderHref = p => "#/f/" + routePart(p);
 const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;
 const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
@@ -798,6 +810,33 @@ function resolveRel(base, href) {
   return parts.join("/");
 }
 function slugify(t) { return t.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/\s/g, "-"); }
+const squash = t => t.replace(/\s+/g, " ").trim();
+// Lowercase with accents removed, so "uber" finds "Über". Search and highlighting both read words through TOKEN.
+const norm = t => t.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+const TOKEN = /[\p{L}\p{N}\p{M}]+/gu; // marks stay in a word, so decomposed text such as e + U+0301 is one word
+const queryTerms = q => [...new Set(norm(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean))].slice(0, 8);
+// Where words that start with one of the terms sit in text: [[start, end], ...] in the original string.
+function markRanges(text, terms) {
+  const out = [];
+  for (const m of text.matchAll(TOKEN)) {
+    const n = norm(m[0]), term = terms.find(t => n.startsWith(t));
+    if (!term) continue;
+    let len = 0, got = 0;
+    for (const ch of m[0]) {
+      const w = norm(ch).length;
+      if (got >= term.length && w) break; // the term is covered, and only marks that belong to its last letter remain
+      got += w; len += ch.length;
+    }
+    out.push([m.index, m.index + len]);
+  }
+  return out;
+}
+// Text as HTML with the matched words in <mark>. Every piece is escaped, so stored text can never become markup.
+function markHtml(text, terms) {
+  let html = "", at = 0;
+  for (const [a, b] of markRanges(text, terms)) { html += esc(text.slice(at, a)) + "<mark>" + esc(text.slice(a, b)) + "</mark>"; at = b; }
+  return html + esc(text.slice(at));
+}
 const isDarkUi = () => { const t = document.documentElement.getAttribute("data-theme"); return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
 
 const textCache = new Map();
@@ -810,20 +849,20 @@ async function fetchText(f) {
 }
 
 /* ───────────── Referenced by: _viewer/refs.json, written by the generator ───────────── */
-// Shape: { refs: { target: [[source, [{ h, x, a, k }, ...]], ...] }, more: { target: n } }.
+// Shape: { refs: { target: [[source, [{ h, x, a, k, n? }, ...]], ...] }, more: { target: n } }. n says which of the file's same-text headings holds the link.
 // Everything is checked, and a file or source that is not on this site is dropped, so a
 // malformed or forged file can only show fewer references, never a link out of the site.
 let refsLoad = null;
 const isRefMention = m => m && typeof m === "object" && typeof m.h === "string" && m.h.length <= 300 && typeof m.x === "string" && m.x.length <= 400
-  && typeof m.a === "string" && m.a.length <= 300 && (m.k === "l" || m.k === "i");
+  && typeof m.a === "string" && m.a.length <= 300 && (m.k === "l" || m.k === "i") && (m.n === undefined || (Number.isSafeInteger(m.n) && m.n >= 0 && m.n < 100000));
 function parseRefs(d) {
   const map = new Map();
   if (!d || typeof d !== "object" || !d.refs || typeof d.refs !== "object" || Array.isArray(d.refs)) return map;
   const more = d.more && typeof d.more === "object" && !Array.isArray(d.more) ? d.more : {};
   for (const [target, list] of Object.entries(d.refs)) {
-    if (!BY_PATH[target] || !Array.isArray(list)) continue;
+    if (!onSite(target) || !Array.isArray(list)) continue;
     const rows = list.slice(0, 100)
-      .filter(e => Array.isArray(e) && typeof e[0] === "string" && e[0] !== target && BY_PATH[e[0]] && Array.isArray(e[1]) && e[1].length && e[1].every(isRefMention))
+      .filter(e => Array.isArray(e) && e[0] !== target && onSite(e[0]) && Array.isArray(e[1]) && e[1].length && e[1].every(isRefMention))
       .map(([src, mentions]) => ({ src, mentions: mentions.slice(0, 5) }));
     const extra = Number.isInteger(more[target]) && more[target] > 0 ? more[target] : 0;
     if (rows.length) map.set(target, { rows, more: extra });
@@ -1548,11 +1587,11 @@ function fillRefs(f) {
 }
 function showRefs(entry, anchor) {
   // Each entry opens the referring file at the section that holds the link.
-  const to = (src, h) => pageHref(src, h && slugify(h) ? "h-" + slugify(h) : "");
+  const to = (src, m) => pageHref(src, m.h && slugify(m.h) ? "h-" + slugify(m.h) : "", { n: m.n });
   const rows = entry.rows.map(({ src, mentions }) => {
     const s = BY_PATH[src];
-    return `<div class="ref-item"><a class="ref-file" href="${esc(to(src, mentions[0].h))}">${tbadge(s)}<b>${esc(s.name)}</b><span class="ref-dir">${esc(s.dir || "/")}</span></a>`
-      + mentions.map(m => `<a class="ref-mention" href="${esc(to(src, m.h))}">${m.h ? `<span class="ref-head">${esc(m.h)}</span>` : ""}<span class="ref-x">${esc(m.x)}</span></a>`).join("") + `</div>`;
+    return `<div class="ref-item"><a class="ref-file" href="${esc(to(src, mentions[0]))}">${tbadge(s)}<b>${esc(s.name)}</b><span class="ref-dir">${esc(s.dir || "/")}</span></a>`
+      + mentions.map(m => `<a class="ref-mention" href="${esc(to(src, m))}">${m.h ? `<span class="ref-head">${esc(m.h)}</span>` : ""}<span class="ref-x">${esc(m.x)}</span></a>`).join("") + `</div>`;
   }).join("");
   const n = entry.rows.length + entry.more;
   const more = entry.more ? `<div class="ref-more">And ${entry.more} more ${entry.more === 1 ? "file" : "files"}, not listed here.</div>` : "";
@@ -1942,7 +1981,100 @@ $("#settingsReset").onclick = () => {
   applyTheme(); applyPrefs(); if (PREFS.sort !== sortWas) applySortToPage(); refreshSettings();
 };
 
-/* ───────────── Search (names, folders, descriptions and tags) ───────────── */
+/* ───────────── Search index: _viewer/search/*.json, loaded on first use ───────────── */
+// A shard is { v: 1, docs: [[path, [[kind, line, ordinal, text, level], ...]], ...] }. Slice 1 holds Markdown headings only (kind "h").
+// Every row is checked and a path that is not on this site is dropped, so a malformed shard can only show fewer results.
+// state: idle, loading, ready, partial (some shards failed), failed (all did) or none (the build listed no shards).
+const SEARCH = { state: "idle", docs: [] }, MAX_SEARCH_ROWS = 100000;
+let searchLoad = null;
+function parseShard(d) {
+  if (!d || d.v !== 1 || !Array.isArray(d.docs)) return null;
+  const docs = [], uint = v => Number.isSafeInteger(v) && v >= 0;
+  for (const e of d.docs) {
+    if (!Array.isArray(e) || !onSite(e[0]) || !Array.isArray(e[1])) continue;
+    const rows = [], seen = new Map();
+    for (const r of e[1]) {
+      if (!Array.isArray(r) || r[0] !== "h" || !uint(r[1]) || !uint(r[2]) || typeof r[3] !== "string" || !r[3] || r[3].length > 400 || !Number.isInteger(r[4]) || r[4] < 1 || r[4] > 6) continue;
+      const n = norm(r[3]), slug = slugify(squash(r[3])) || "section", occ = seen.get(slug) || 0;
+      seen.set(slug, occ + 1); // the heading's place among headings with the same text, which a landing counts the same way
+      rows.push({ ord: r[2], occ, text: r[3], level: r[4], norm: n, tokens: n.match(TOKEN) || [] });
+    }
+    if (rows.length) docs.push({ f: BY_PATH[e[0]], rows });
+  }
+  return docs;
+}
+// Starts the load once. Results are usable as each shard arrives, and a shard that has not answered in 15 seconds counts as failed.
+// A site where every shard failed is tried again only when retry is set, which opening Find does.
+function loadSearch(retry) {
+  if (!OUTPUTS.search.length) { SEARCH.state = "none"; return Promise.resolve(SEARCH); }
+  if (SEARCH.state === "failed" && !retry) return Promise.resolve(SEARCH);
+  if (!searchLoad) {
+    SEARCH.state = "loading"; SEARCH.docs = [];
+    let left = OUTPUTS.search.length, good = 0, rows = 0, cut = false;
+    const paths = new Set(), mine = new Promise(resolve => {
+      const settle = () => {
+        if (searchLoad !== mine || --left) return;
+        SEARCH.state = good === OUTPUTS.search.length && !cut ? "ready" : good ? "partial" : "failed";
+        if (SEARCH.state === "failed") searchLoad = null;
+        onSearchChange(); resolve(SEARCH);
+      };
+      OUTPUTS.search.forEach(path => {
+        const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+        fetch(path, { cache: "no-cache", signal: ctl.signal })
+          .then(r => { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); })
+          .then(parseShard)
+          .then(docs => {
+            if (!docs) return;
+            good++;
+            if (searchLoad !== mine) return;
+            for (const doc of docs) {
+              if (paths.has(doc.f.path)) continue; // a path in two shards is indexed once
+              if (rows + doc.rows.length > MAX_SEARCH_ROWS) { cut = true; continue; } // rows past the cap read as a shard that did not load
+              paths.add(doc.f.path); rows += doc.rows.length; SEARCH.docs.push(doc);
+            }
+            onSearchChange();
+          })
+          .catch(() => {})
+          .finally(() => { clearTimeout(timer); settle(); });
+      });
+    });
+    searchLoad = mine;
+  }
+  return searchLoad;
+}
+// The line under the results that says what is being searched, or "" when everything is.
+function searchNote(q) {
+  if (!q) return "";
+  if (SEARCH.state === "loading" || SEARCH.state === "idle") return "Loading headings...";
+  if (SEARCH.state === "partial") return "Part of the heading index did not load, so some headings are missing.";
+  if (SEARCH.state === "failed" || SEARCH.state === "none") return "Searching names only.";
+  return "";
+}
+function searchHeadings(q, group, folder) {
+  const terms = queryTerms(q), phrase = terms.join(" "), out = [];
+  if (!terms.length) return out;
+  for (const { f, rows } of SEARCH.docs) {
+    if ((group !== "all" && f.group !== group) || (folder !== "all" && !f.path.startsWith(folder + "/"))) continue;
+    const hits = [];
+    for (const h of rows) {
+      let score = 0;
+      for (const t of terms) {
+        const whole = h.tokens.includes(t);
+        if (!whole && !h.tokens.some(k => k.startsWith(t))) { score = 0; break; }
+        score += whole ? 3 : 2;
+      }
+      if (!score) continue;
+      hits.push({ f, h, q, terms, score: score + (terms.length > 1 && h.norm.includes(phrase) ? 4 : 0) + (7 - h.level) });
+    }
+    out.push(...hits.sort((a, b) => b.score - a.score || a.h.ord - b.h.ord).slice(0, 3)); // at most three headings per file
+  }
+  return out.sort((a, b) => b.score - a.score || b.f.last.date.localeCompare(a.f.last.date) || a.h.ord - b.h.ord);
+}
+// A result opens its file, or, for a heading, the file at that heading with the words marked.
+const resultHref = r => r.h ? pageHref(r.f.path, "h-" + (slugify(squash(r.h.text)) || "section"), { n: r.h.occ, hl: clip(r.q, 120) }) : pageHref(r.f.path);
+const headingLine = r => `<span class="sr-only">Heading: </span><span class="head-hash" aria-hidden="true">#</span> ${markHtml(r.h.text, r.terms)}`;
+
+/* ───────────── Search (names, folders, descriptions, tags and headings) ───────────── */
 function searchFiles(q, group, folder) {
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
@@ -1959,27 +2091,49 @@ function searchFiles(q, group, folder) {
     return { f, score, snip };
   }).filter(Boolean).sort((a, b) => b.score - a.score || b.f.last.date.localeCompare(a.f.last.date));
 }
-function renderSearchPage(q) {
-  const res = searchFiles(q, state.searchGroup, state.searchFolder);
-  const groups = ["all", "md", "html", "data", "code", "media"], folders = ["all", ...new Set(FILES.filter(f => f.dir).map(f => f.path.split("/")[0]))];
-  const facet = (val, cur, label, attr) => `<button class="facet ${val === cur ? "active" : ""}" ${attr}="${esc(val)}" aria-pressed="${val === cur}">${esc(label)}</button>`;
-  return `<div class="page search-page"><h1 class="sr-only">Find files</h1>
-    <div class="search-box"><input id="searchPageInput" value="${esc(q)}" placeholder="Find files by name, folder, description or tag" aria-label="Find files"></div>
-    <div class="facets"><span class="facet-label">Type</span>${groups.map(g => facet(g, state.searchGroup, g === "all" ? "All" : GROUP_LABEL[g], "data-sg")).join("")}</div>
-    <div class="facets"><span class="facet-label">Folder</span>${folders.map(g => facet(g, state.searchFolder, g === "all" ? "Anywhere" : g, "data-sf")).join("")}</div>
-    <div class="result-count" role="status">${q ? `${res.length} file${res.length === 1 ? "" : "s"} match <b>${esc(q)}</b>` : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags. Searching inside files comes later."}</div>
-    ${res.slice(0, 200).map(r => `<a class="result" href="${esc(pageHref(r.f.path))}" data-file="${esc(r.f.path)}">
+// The results and their count, drawn again in place when the index finishes loading.
+function searchResultsHtml(q) {
+  const res = searchFiles(q, state.searchGroup, state.searchFolder), heads = searchHeadings(q, state.searchGroup, state.searchFolder);
+  const note = searchNote(q), s = n => n === 1 ? "" : "s";
+  const count = q ? `${res.length} file${s(res.length)} match <b>${esc(q)}</b>${heads.length ? `, and ${heads.length} heading${s(heads.length)} in ${new Set(heads.map(r => r.f.path)).size} file${s(new Set(heads.map(r => r.f.path)).size)}` : ""}${note ? ` <span class="search-note">${esc(note)}</span>` : ""}`
+    : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags, then headings inside Markdown files.";
+  const list = `${res.slice(0, 200).map(r => `<a class="result" href="${esc(resultHref(r))}" data-file="${esc(r.f.path)}">
       <div class="result-title">${tbadge(r.f)}${esc(r.f.name)}</div>
       <div class="result-path">${esc(r.f.path)}</div>
       ${r.snip ? `<div class="result-snip">${r.snip}</div>` : ""}
       <div class="result-meta">updated ${ago(r.f.last.date)} by ${esc(r.f.last.author)}</div>
     </a>`).join("")}
+    ${heads.slice(0, 200).map(r => `<a class="result" href="${esc(resultHref(r))}" data-file="${esc(r.f.path)}">
+      <div class="result-title">${tbadge(r.f)}${esc(r.f.name)}</div>
+      <div class="result-snip">${headingLine(r)}</div>
+      <div class="result-path">${esc(r.f.path)}</div>
+    </a>`).join("")}`;
+  return { count, list };
+}
+// The status node stays where it is and only its text changes, so a screen reader hears the count that arrives after the index loads.
+function refreshSearchPage() {
+  const status = $("#searchCount"), box = $("#searchResults"), inp = $("#searchPageInput");
+  if (!status || !box || !inp || !state.route || state.route.kind !== "search") return;
+  const { count, list } = searchResultsHtml(inp.value.trim());
+  status.innerHTML = count; box.innerHTML = list;
+}
+function renderSearchPage(q) {
+  const first = searchResultsHtml(q);
+  const groups = ["all", "md", "html", "data", "code", "media"], folders = ["all", ...new Set(FILES.filter(f => f.dir).map(f => f.path.split("/")[0]))];
+  const facet = (val, cur, label, attr) => `<button class="facet ${val === cur ? "active" : ""}" ${attr}="${esc(val)}" aria-pressed="${val === cur}">${esc(label)}</button>`;
+  return `<div class="page search-page"><h1 class="sr-only">Find files</h1>
+    <div class="search-box"><input id="searchPageInput" value="${esc(q)}" placeholder="Find files by name, folder, description, tag or heading" aria-label="Find files"></div>
+    <div class="facets"><span class="facet-label">Type</span>${groups.map(g => facet(g, state.searchGroup, g === "all" ? "All" : GROUP_LABEL[g], "data-sg")).join("")}</div>
+    <div class="facets"><span class="facet-label">Folder</span>${folders.map(g => facet(g, state.searchFolder, g === "all" ? "Anywhere" : g, "data-sf")).join("")}</div>
+    <div class="result-count" role="status" id="searchCount">${first.count}</div>
+    <div id="searchResults">${first.list}</div>
   </div>`;
 }
 
 /* ───────────── Palette ───────────── */
 // palOpener: what had focus before the palette opened. Esc and a backdrop click give focus back to it.
-let palSel = 0, palRes = [], palOpener = null;
+let palSel = 0, palRes = [], palOpener = null, palWant = null, palFound = null, palTimer = 0;
+const palKey = r => r.h ? "h:" + r.f.path + ":" + r.h.ord : "f:" + r.f.path; // a result's identity, so the highlight stays on it while results arrive
 // Find is modal: opening it closes Settings, a popover, a menu, the floating panel and the drawer first, so Esc
 // later closes only Find. Focus returns to whatever those hand it to, such as the gear. The rest of the page is inert.
 let palInert = [];
@@ -1995,26 +2149,58 @@ function openPalette(q) {
     palInert = [...document.body.children].filter(el => el !== bd && !el.inert && !el.matches("script, #srStatus, #toast"));
     palInert.forEach(el => { el.inert = true; });
   }
-  bd.classList.add("show");
-  const inp = $("#paletteInput"); inp.value = q || ""; palSel = 0; drawPalette(); inp.focus();
+  bd.classList.add("show"); announcePalette._last = null;
+  const inp = $("#paletteInput"); inp.value = q || ""; palSel = 0; palWant = null; drawPalette(); inp.focus();
+  loadSearch(true);
 }
 function closePalette(restore) {
   const bd = $("#paletteBackdrop"); if (!bd.classList.contains("show")) return;
-  bd.classList.remove("show");
+  bd.classList.remove("show"); clearTimeout(palTimer); palTimer = 0;
   palInert.forEach(el => { el.inert = false; }); palInert = [];
   const back = palOpener; palOpener = null;
   if (restore === "content") $("#mainBody").focus({ preventScroll: true });
   else if (restore) { if (back && back !== document.body && back.isConnected) back.focus(); else $("#paletteInput").blur(); }
 }
+// Called as each shard arrives and when loading ends: Find and the search page show what is there so far.
+function onSearchChange() {
+  if ($("#paletteBackdrop").classList.contains("show")) { clearTimeout(palTimer); palTimer = 0; matchPalette(); paintPalette(); }
+  refreshSearchPage();
+}
 // A result opens its file and, as Enter on a tree row does, moves focus to the content.
-const pickPalette = i => { closePalette("content"); go(pageHref(palRes[i].f.path)); };
-function drawPalette() {
+const pickPalette = i => { closePalette("content"); go(resultHref(palRes[i])); };
+// Files first, but when headings match they keep at least three of the ten rows.
+function paletteRows(q) {
+  const files = searchFiles(q, "all", "all"), heads = searchHeadings(q, "all", "all");
+  const nh = Math.min(heads.length, Math.max(3, 10 - files.length)), nf = Math.min(files.length, 10 - nh);
+  return { rows: [...files.slice(0, nf), ...heads.slice(0, nh)], files: files.length, heads: heads.length };
+}
+// The count goes to the status region once typing pauses, so a screen reader does not read every keystroke.
+function announcePalette(found) {
+  clearTimeout(announcePalette._t);
+  if (found === announcePalette._last) return; // moving the highlight redraws the list, but the count has not changed
+  announcePalette._t = setTimeout(() => { if ($("#paletteBackdrop").classList.contains("show")) { announcePalette._last = found; announce(found); } }, 500);
+}
+// Matching is the slow part, so it runs when the words change or results arrive, never when the highlight moves.
+function matchPalette() {
   const q = $("#paletteInput").value.trim();
-  palRes = q ? searchFiles(q, "all", "all").slice(0, 10) : FILES.slice().sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 6).map(f => ({ f }));
-  palSel = Math.min(palSel, Math.max(0, palRes.length - 1));
-  $("#paletteList").setAttribute("aria-label", !palRes.length ? "No matching files" : q ? "Matching files" : "Recently updated");
-  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head" role="presentation" aria-hidden="true">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" id="palOpt${i}" role="option" aria-selected="${i === palSel}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note" role="presentation" aria-hidden="true">No matches.</div>`);
-  $("#paletteAll").innerHTML = q ? `<a href="#/search?q=${encodeURIComponent(q)}" id="palAllLink">See all results</a>` : "";
+  palFound = q ? paletteRows(q) : null;
+  palRes = palFound ? palFound.rows : FILES.slice().sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 6).map(f => ({ f }));
+  // Keep the highlight on the same result when results arrive, or else on the first one.
+  const at = palWant ? palRes.findIndex(r => palKey(r) === palWant) : -1;
+  palSel = at >= 0 ? at : 0;
+  palWant = palRes[palSel] ? palKey(palRes[palSel]) : null;
+}
+function drawPalette() { clearTimeout(palTimer); palTimer = 0; matchPalette(); paintPalette(); }
+function paintPalette() {
+  const q = $("#paletteInput").value.trim(), found = palFound;
+  $("#paletteList").setAttribute("aria-label", !palRes.length ? "No matching files" : q ? "Matching files and headings" : "Recently updated");
+  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head" role="presentation" aria-hidden="true">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" id="palOpt${i}" role="option" aria-selected="${i === palSel}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.h ? `<div class="snip">${headingLine(r)}</div>` : r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note" role="presentation" aria-hidden="true">No matches.</div>`);
+  const note = searchNote(q); $("#paletteNote").textContent = note;
+  if (found) {
+    const s = n => n === 1 ? "" : "s";
+    announcePalette(`${found.files} file${s(found.files)}${found.heads ? ` and ${found.heads} heading${s(found.heads)}` : ""} found${note && SEARCH.state !== "loading" ? ". " + note : ""}`);
+  }
+  $("#paletteAll").innerHTML = q ? `<a href="#/search?q=${enc(q)}" id="palAllLink">See all results</a>` : "";
   const al = $("#palAllLink"); if (al) al.onclick = () => closePalette(); // the search page takes focus
   $("#paletteList").querySelectorAll(".palette-item").forEach(el => el.onclick = () => pickPalette(+el.dataset.i));
   const sel = $("#paletteList .sel"); if (sel) sel.scrollIntoView({ block: "nearest" });
@@ -2030,10 +2216,13 @@ function parseRoute() {
   const h = location.hash || "#/";
   if (h.startsWith("#/p/")) {
     const rest = h.slice(4), at = rest.indexOf("#"), raw = at < 0 ? rest : rest.slice(0, at);
-    const anchor = at < 0 ? null : decodePart(rest.slice(at + 1));
-    const known = p => BY_PATH[p] ? p : RENAMES[p] && BY_PATH[RENAMES[p]] ? RENAMES[p] : null;
+    // After the anchor, ?n=<which same-text heading> and &hl=<words> are read only when they start with n= or hl=, so an anchor with a ? in it still works.
+    const tail = at < 0 ? "" : rest.slice(at + 1), qAt = tail.search(/\?(?:n|hl)=/), query = new URLSearchParams(qAt < 0 ? "" : tail.slice(qAt + 1));
+    const anchor = at < 0 ? null : decodePart(qAt < 0 ? tail : tail.slice(0, qAt));
+    const occ = /^\d{1,6}$/.test(query.get("n") || "") ? Number(query.get("n")) : null, hl = clip(query.get("hl") || "", 120);
+    const known = p => onSite(p) ? p : Object.hasOwn(RENAMES, p) && onSite(RENAMES[p]) ? RENAMES[p] : null;
     const path = known(decodePart(raw)) || known(raw);
-    if (path) return { kind: "p", path, anchor };
+    if (path) return { kind: "p", path, anchor, occ, hl };
     return { kind: "missing", path: decodePart(raw) };
   }
   if (h.startsWith("#/f/")) { const raw = h.slice(4).replace(/\/$/, ""), dec = decodePart(raw); return { kind: "f", path: DIRS.has(dec) || !DIRS.has(raw) ? dec : raw }; }
@@ -2042,8 +2231,44 @@ function parseRoute() {
 }
 function go(h) { if (location.hash === h) renderRoute(true); else location.hash = h; }
 // focus: an outline link or in-document anchor was activated, so focus moves to the heading too. The route stays.
-function scrollToAnchor(id, focus) {
-  const t = id && document.getElementById(id); if (!t) return;
+// The heading a link or a search result means, among the headings of a rendered document: those whose text slug matches,
+// and among them the one at the given place, counted from 0. Counting among same-text headings, not among all headings,
+// means a raw HTML heading above them cannot shift the count. A place past the end falls back to the first.
+function findHeading(root, slug, occ) {
+  const same = [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter(h => (slugify(squash(h.textContent)) || "section") === slug);
+  return same[occ] || same[0] || null;
+}
+// A landed-on heading is marked until the next landing or route: a tint on the heading, and the matched words in <mark>.
+function clearHit() {
+  document.querySelectorAll(".md-body .hit").forEach(h => {
+    h.classList.remove("hit");
+    h.querySelectorAll("mark.hit-mark").forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+    h.normalize();
+  });
+}
+function markHit(h, hl) {
+  h.classList.add("hit");
+  const terms = queryTerms(hl); if (!terms.length) return;
+  const walker = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const ranges = markRanges(node.data, terms); if (!ranges.length) continue;
+    const frag = document.createDocumentFragment(); let at = 0;
+    for (const [a, b] of ranges) {
+      frag.append(node.data.slice(at, a));
+      const m = document.createElement("mark"); m.className = "hit-mark"; m.textContent = node.data.slice(a, b); frag.append(m); at = b;
+    }
+    frag.append(node.data.slice(at)); node.replaceWith(frag);
+  }
+}
+// occ: which same-text heading, from a search result or Referenced by. hl: the words to mark in that heading.
+function scrollToAnchor(id, focus, occ, hl) {
+  clearHit();
+  const body = document.querySelector(".md-body"), byOcc = Number.isInteger(occ);
+  const t = (byOcc && body && /^h-/.test(id || "") ? findHeading(body, id.slice(2), occ) : null) || (id && document.getElementById(id));
+  if (!t) { if (byOcc && body) toast("That heading is no longer in this file"); return; }
+  for (let d = t.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true; // a hidden heading opens its sections
+  if (hl) markHit(t, hl); // before the scroll, so the tint's scroll margin counts
   t.scrollIntoView({ block: "start" });
   if (focus) { if (!t.hasAttribute("tabindex")) t.setAttribute("tabindex", "-1"); t.focus({ preventScroll: true }); }
 }
@@ -2062,13 +2287,15 @@ const routeKey = r => r ? r.kind + ":" + (r.path || "") : "";
 function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "missing" ? "File not found" : "Home"; }
 // A hidden status region tells a screen reader that the page changed. Cleared first, so the same name is read again.
 function announce(msg) { const s = $("#srStatus"); s.textContent = ""; clearTimeout(announce._t); announce._t = setTimeout(() => { s.textContent = msg; }, 60); }
+let searchTimer = 0;
 async function renderRoute(force) {
+  clearTimeout(searchTimer); // a search page's pending retype must not send the reader back after they have moved on
   const prev = state.route, r = parseRoute(), body = $("#mainBody"), was = document.activeElement;
   closePopover();
   closeMenu();
   if (prev && routeKey(prev) !== routeKey(r)) announce("Opened " + routeName(r));
   // Only the anchor changed: scroll, do not re-render.
-  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && r.anchor !== prev.anchor) { state.route = r; scrollToAnchor(r.anchor, true); return; }
+  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && (r.anchor !== prev.anchor || r.occ !== prev.occ || r.hl !== prev.hl)) { state.route = r; scrollToAnchor(r.anchor, true, r.occ, r.hl); return; }
   state.route = r;
   const token = ++routeToken;
   body.onscroll = null;
@@ -2091,7 +2318,9 @@ async function renderRoute(force) {
     const hist = load(KEYS.history, isStrList, []).filter(p => p !== f.path); hist.unshift(f.path); save(KEYS.history, hist.slice(0, 30));
     document.title = f.name + " · " + CONFIG.title;
     await renderFile(f, body, token);
-    if (token === routeToken && r.anchor) scrollToAnchor(r.anchor);
+    // The latest route lands, not the one this render started with: a second heading chosen while the file loaded wins.
+    const now = state.route;
+    if (token === routeToken && now.kind === "p" && now.path === r.path && now.anchor) scrollToAnchor(now.anchor, false, now.occ, now.hl);
     if (state.view === "history") renderSidebar();
   } else if (r.kind === "f") {
     body.innerHTML = renderFolder(r.path); document.title = r.path + " · " + CONFIG.title;
@@ -2099,8 +2328,9 @@ async function renderRoute(force) {
     if (rd) fillReadme(rd, r.path, token);
   } else if (r.kind === "search") {
     body.innerHTML = renderSearchPage(r.q); document.title = "Find · " + CONFIG.title;
+    loadSearch().then(refreshSearchPage);
     const inp = $("#searchPageInput"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
-    inp.oninput = () => { clearTimeout(inp._t); inp._t = setTimeout(() => { history.replaceState(null, "", "#/search?q=" + encodeURIComponent(inp.value)); renderRoute(true); }, 180); };
+    inp.oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { if (state.route && state.route.kind !== "search") return; history.replaceState(null, "", "#/search?q=" + enc(inp.value)); renderRoute(true); }, 180); };
     body.querySelectorAll("[data-sg]").forEach(b => b.onclick = () => { state.searchGroup = b.dataset.sg; renderRoute(true); });
     body.querySelectorAll("[data-sf]").forEach(b => b.onclick = () => { state.searchFolder = b.dataset.sf; renderRoute(true); });
   } else {
@@ -2269,13 +2499,18 @@ $("#paletteBackdrop").addEventListener("keydown", e => {
   const stops = [$("#paletteInput"), $("#palAllLink")].filter(Boolean), i = stops.indexOf(document.activeElement);
   e.preventDefault(); stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
 });
-$("#paletteInput").oninput = () => { palSel = 0; drawPalette(); };
+// Typing waits 80 ms for a pause before it matches. Enter and Down act on the settled list, so they settle it first.
+const settlePalette = () => { if (palTimer) drawPalette(); };
+$("#paletteInput").oninput = () => { palWant = null; clearTimeout(palTimer); palTimer = setTimeout(drawPalette, 80); };
 const composing = e => e.isComposing || e.keyCode === 229;
 $("#paletteInput").onkeydown = e => {
   if (composing(e)) return;
-  if (e.key === "ArrowDown") { palSel = Math.min(palSel + 1, palRes.length - 1); drawPalette(); e.preventDefault(); }
-  else if (e.key === "ArrowUp") { palSel = Math.max(palSel - 1, 0); drawPalette(); e.preventDefault(); }
-  else if (e.key === "Enter" && palRes[palSel]) { e.preventDefault(); pickPalette(palSel); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    settlePalette(); e.preventDefault();
+    palSel = Math.max(0, Math.min(palSel + (e.key === "ArrowDown" ? 1 : -1), palRes.length - 1));
+    palWant = palRes[palSel] ? palKey(palRes[palSel]) : null; paintPalette();
+  }
+  else if (e.key === "Enter") { settlePalette(); if (palRes[palSel]) { e.preventDefault(); pickPalette(palSel); } }
   else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePalette(true); }
 };
 const SINGLE_KEYS = new Set(["/", "?", "[", "t"]);

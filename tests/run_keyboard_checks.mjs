@@ -581,6 +581,36 @@ try {
     s = await st();
     check("a palette result opens and moves focus to the content", !s.pal && s.path === pick && s.id === "mainBody", `${s.path}, ${s.id}`);
 
+    // Heading search: the index loads on first use of Find, and a heading result lands on its heading from the keyboard.
+    {
+      const fresh = await ctx.newPage();
+      fresh.on("pageerror", e => pageErrors.push(e.message));
+      await fresh.goto(base + "#/p/handbook/policies/tps-reports.md");
+      await fresh.waitForFunction(() => document.querySelector(".md-body"), null, { timeout: 15000 });
+      // Each check below fails alone on a viewer without heading search, instead of stopping the run.
+      const idle = await fresh.evaluate(() => typeof SEARCH === "undefined" ? "missing" : SEARCH.state);
+      await fresh.keyboard.press("ControlOrMeta+k");
+      await fresh.keyboard.type("required fields");
+      await fresh.waitForFunction(() => typeof SEARCH !== "undefined" && SEARCH.state === "ready", null, { timeout: 3000 }).catch(() => null);
+      await fresh.waitForTimeout(800);
+      const said = await fresh.evaluate(() => document.getElementById("srStatus").textContent);
+      const at = await fresh.evaluate(() => palRes.findIndex(r => r.h));
+      check("the heading index loads when Find opens, not at boot, and Find announces the count", idle === "idle" && at >= 0 && /\d+ files? and \d+ headings? found/.test(said), JSON.stringify({ idle, at, said }));
+      for (let i = 0; i < at; i++) await fresh.keyboard.press("ArrowDown");
+      const sel = await fresh.evaluate(() => { const o = document.getElementById("paletteInput").getAttribute("aria-activedescendant"); return o && document.getElementById(o).textContent; });
+      await fresh.keyboard.press("Enter"); await fresh.waitForTimeout(400);
+      const landed = await fresh.evaluate(() => { const h = document.querySelector(".md-body .hit"), r = h && h.getBoundingClientRect(); return { pal: document.getElementById("paletteBackdrop").classList.contains("show"), focus: !!document.activeElement.closest("#mainBody"), text: h && h.textContent.trim(), occ: state.route.occ, visible: !!r && r.top >= 0 && r.bottom <= innerHeight }; });
+      check("Enter on a heading result closes Find, keeps focus in the content and lands on the marked heading", !landed.pal && landed.focus && landed.text === "Required fields" && Number.isInteger(landed.occ) && landed.visible && /Required fields/.test(sel || ""), JSON.stringify({ ...landed, sel }));
+      await fresh.evaluate(() => { location.hash = "#/search?q=required%20fields"; });
+      await fresh.waitForSelector('#searchResults a.result[href*="h-required-fields"]', { timeout: 3000 }).catch(() => null);
+      await fresh.evaluate(() => document.activeElement.blur()); await fresh.keyboard.press("Shift");
+      await fresh.evaluate(() => { const a = document.querySelector('#searchResults a.result[href*="h-required-fields"]'); if (a) a.focus(); });
+      await fresh.keyboard.press("Enter"); await fresh.waitForTimeout(400);
+      const fromPage = await fresh.evaluate(() => { const h = document.querySelector(".md-body .hit"); return { path: state.route.path, text: h && h.textContent.trim(), focus: !!document.activeElement.closest("#mainBody") }; });
+      check("Enter on a heading link on the search page lands on the marked heading with focus in the content", fromPage.path === "handbook/policies/tps-reports.md" && fromPage.text === "Required fields" && fromPage.focus, JSON.stringify(fromPage));
+      await fresh.close();
+    }
+
     // Left and Right step files from the body and the content only.
     await open(page, "#/p/" + mid, () => document.getElementById("nextBtn"));
     const stepFrom = async (label, focus) => {

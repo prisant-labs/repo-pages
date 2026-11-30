@@ -204,6 +204,17 @@ Every folder row holds both shapes, and the row's `.open` class chooses which on
 
 The outline shapes come from [Lucide](https://lucide.dev), which uses the ISC license. Its `folder-open` path is used as it stands, and the `folder` shape is the same outline. The Lucide copyright and permission notice is in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), and it must stay with the viewer.
 
+## Marked words
+
+A `<mark>` has a fill and a text color of its own, set together by `--mark` and `--mark-fg`, so it never takes its text color from whatever it sits in. Each theme sets the pair, and a document theme sets it too, because a document can be dark while the interface is light and the reverse.
+
+| Theme | Fill | Text | Text on fill | Fill on its surroundings |
+|---|---|---|---|---|
+| Light, and a light document | `#b45309` | `#ffffff` | 5.0 to 1 | 5.0 to 1 on white |
+| Dark, and a dark document | `#fde047` | `#111111` | 14 to 1 or better | 12 to 1 or better on `#111111` and `#222222` |
+
+The rule is text at 4.5 to 1 or better on the fill, and the fill at 3 to 1 or better on what surrounds it, in all four pairs of interface and document theme. A browser check measures it with `getComputedStyle` on a mark in a landed heading and on a mark in a selected Find row, so a new theme that sets only `--mark` fails it.
+
 ## Type scale
 
 Each size below is multiplied by its scale. All other font sizes in the viewer are unchanged.
@@ -221,7 +232,7 @@ Each size below is multiplied by its scale. All other font sizes in the viewer a
 | Header | Home button 0.7, site title 0.9, breadcrumb 0.76, search trigger 0.7, its key hint 0.6, Share 0.72, file counter 0.66, Browse 0.7, file name 0.82, info icon 0.6, source links 0.68, segmented buttons 0.64 |
 | Menus and info | Menu item 0.76, menu number 0.6, info popover 0.7, info code 0.66 |
 | Doc footer | Footer 0.64, buttons 0.66 |
-| Palette | Input 0.9, heading 0.66, result name 0.74, result path 0.6, result snippet 0.66, footer 0.6 |
+| Palette | Input 0.9, heading 0.66, result name 0.74, result path 0.6, result snippet 0.66, note under the list 0.64, footer 0.6 |
 | Type badges | 0.5, in the header row, menus and palette only. Page badges are content and keep this size unscaled |
 | Toast | 0.72 |
 

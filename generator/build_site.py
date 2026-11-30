@@ -666,6 +666,23 @@ def scan_files(repo: Path, files: list[str]) -> dict[str, dict]:
     return scans
 
 
+def heading_slug(text: str) -> str:
+    """The viewer's slugify of a heading's squashed text, which is what its id is built from."""
+    t = re.sub(r"[^\w\s-]", "", " ".join(text.split()).lower().strip(), flags=re.ASCII)
+    return t.replace(" ", "-") or "section"
+
+
+def heading_occurrences(headings: list[dict]) -> list[int]:
+    """For each heading, how many headings before it have the same slug."""
+    seen: dict[str, int] = {}
+    out = []
+    for h in headings:
+        slug = heading_slug(h["text"])
+        out.append(seen.get(slug, 0))
+        seen[slug] = seen.get(slug, 0) + 1
+    return out
+
+
 def collect_refs(repo: Path, files: list[str], renames: dict, tracked: list[str] | None = None,
                  scans: dict[str, dict] | None = None) -> tuple[dict, list[dict]]:
     """For each published file, the published Markdown files that link to it, and the broken links.
@@ -707,7 +724,14 @@ def collect_refs(repo: Path, files: list[str], renames: dict, tracked: list[str]
             mentions = found.setdefault(target, {}).setdefault(src, [])
             if len(mentions) < REFS_MENTIONS:
                 heading = scan["headings"][link["heading"]]["text"] if link["heading"] >= 0 else ""
-                mentions.append({"h": heading, "x": excerpt(link["block"], link["start"]), "a": frag, "k": "i" if link["image"] else "l"})
+                mention = {"h": heading, "x": excerpt(link["block"], link["start"]), "a": frag, "k": "i" if link["image"] else "l"}
+                if link["heading"] >= 0:
+                    # Which of the file's same-text headings this is, counted from 0, so a repeated heading lands on the right one.
+                    # Counting among same-text headings means a raw HTML heading above them cannot shift it.
+                    if "occurrences" not in scan:
+                        scan["occurrences"] = heading_occurrences(scan["headings"])
+                    mention["n"] = scan["occurrences"][link["heading"]]
+                mentions.append(mention)
     refs, more = {}, {}
     for target in sorted(found):
         sources = sorted(found[target])
