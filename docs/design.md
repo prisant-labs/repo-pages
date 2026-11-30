@@ -9,6 +9,15 @@ This document holds the measurements, colors and exact wording. [settings-spec.m
 
 The screenshots use the Initech sample repo. They were taken before 1.2.0, so the tree in them uses the older, wider indentation, and turning on folder icons in them still pushes files to the right. The measurements in this file are current. The screenshots will be retaken with the settings panel redesign, because most of them show the settings popover.
 
+## Focus rings
+
+- **The default ring** is 2px of `--accent` with a 1px offset, which gives about 5.2 to 1 against the light panel and 6.9 to 1 against the dark one.
+- **Inside a clipping container**, the ring is drawn inside the control instead, with a -2px offset. This covers segmented buttons, the type filter, menu items and the palette input, whose containers have `overflow: hidden`.
+- **On a pressed button** whose background is `--accent`, the inset ring uses `--surface`, so it does not vanish into the button.
+- **Menu items** show the ring on focus. The current item keeps its tint and has no ring, so the two never look the same.
+- **Text inputs** show the outset ring as well as their accent border.
+- **The width handle** shows a 2px accent stripe on focus. In forced-colors mode the stripe disappears, so the handle draws a `Highlight` outline instead.
+
 ## Screenshots
 
 ### The sidebar at default settings

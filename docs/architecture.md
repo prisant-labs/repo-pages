@@ -17,7 +17,9 @@ flowchart LR
     Viewer --> Demo
     Demo --> Page["One self-contained page"]
     Page --> Checks["tests/run_browser_checks.mjs"]
+    Page --> Keys["tests/run_keyboard_checks.mjs"]
     Checks --> Live["Published demo, from main only"]
+    Keys --> Live
     Setup["setup/index.html"] --> SetupCheck["tests/run_setup_checks.mjs"]
     SetupCheck --> Live
 ```
@@ -34,6 +36,7 @@ flowchart LR
 | Demo build | `examples/build_demo.py` | Replays the history, runs the generator and folds everything into one page |
 | Browser checks | `tests/browser_checks.js` | Settings behavior and Referenced by checks that run inside the page. The runner prints the current count |
 | Check runner | `tests/run_browser_checks.mjs` | Opens a build or a URL in a browser and fails on any failed check |
+| Keyboard checks | `tests/run_keyboard_checks.mjs` | Presses real keys on the demo: skip links, the hidden panel and drawer, popover and menu focus, Next, the settings close paths and visible focus rings. The in-page checks cannot Tab, so these run apart |
 | Render check | `tests/run_render_check.mjs` | Opens one Markdown file on an ordinary build, which loads `marked` and DOMPurify by URL, and fails unless both load and the file renders |
 | Setup page | `setup/index.html` | A form that writes an adopter's workflow and config files. It is published beside the demo and is not part of any adopter's site |
 | Setup check | `tests/run_setup_checks.mjs`, `tests/setup_compare.py` | Runs the setup page in a browser and compares its results with the generator, the preflight, the template and the sample |
@@ -142,7 +145,7 @@ After each release, `RELEASE` in the page must name the new tag and `git rev-par
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `build` | Every trigger | Runs the action in build-only mode, tests the generator, builds the demo, runs the render check on the action's site and the browser checks on the demo, copies the setup page to `_site/setup/`, runs the setup check on that copy, and uploads the folder |
+| `build` | Every trigger | Runs the action in build-only mode, tests the generator, builds the demo, runs the render check on the action's site and the browser and keyboard checks on the demo, copies the setup page to `_site/setup/`, runs the setup check on that copy, and uploads the folder |
 | `deploy` | `main` only, not pull requests | Publishes the uploaded folder to GitHub Pages |
 
 The demo comes from the viewer and generator in the same commit, so it cannot fall behind them. A failed test or check stops the run before anything is published.
@@ -167,11 +170,12 @@ python3 examples/build_demo.py --viewer viewer --generator generator/build_site.
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
 node tests/run_browser_checks.mjs
+node tests/run_keyboard_checks.mjs
 python3 generator/build_site.py --viewer viewer --out /tmp/repo-pages-site
 node tests/run_render_check.mjs /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
 ```
 
-The generator tests do not cover the viewer. The browser checks cover settings behavior on one Markdown file, and Referenced by on the sample. They also compare the generator's links with the links `marked` renders in every Markdown file. A change to another view still needs a look in the browser.
+The generator tests do not cover the viewer. The browser checks cover settings behavior on one Markdown file, Referenced by on the sample, and the landmarks, headings, names and states that screen readers use. The keyboard checks press real keys for the focus rules. The browser checks also compare the generator's links with the links `marked` renders in every Markdown file. A change to another view still needs a look in the browser.
 
 The browser checks run on the demo, which inlines `marked` and DOMPurify into the page, so they cannot notice a wrong `MARKED_SRC` or `PURIFY_SRC`. The render check covers that gap. It builds this repository the way the action builds an adopter's, opens `README.md`, and fails if either library does not load from `_viewer/vendor/` or the file falls back to plain text. It then fetches each file listed under `outputs` by URL, and opens a file that has references to check its Referenced by button. In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` before passing a `#/p/...` route, or the shell rewrites it as a drive path.

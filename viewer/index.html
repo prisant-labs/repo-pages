@@ -143,6 +143,15 @@
   button { font-family: inherit; color: inherit; }
   a { color: var(--accent); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  /* Keyboard access: skip links, text only screen readers hear, and focus rings that a clipping container cannot cut off */
+  .skip-link { position: fixed; left: 8px; top: -100px; z-index: 300; padding: 0.4rem 0.8rem; border: 1px solid var(--nav-border); border-radius: 6px; background: var(--surface); color: var(--accent); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+  .skip-link:focus { top: 8px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  #mainBody:focus { outline: none; } /* the skip target: the ring would frame the whole page */
+  .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .seg button.active:focus-visible, .type-filter-btn.active:focus-visible { outline-color: var(--surface); }
+  .nav-toolbar input:focus-visible, .custom-indent-input-wrap input:focus-visible, .csv-bar input:focus-visible, .search-page .search-box input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (forced-colors: active) { .nav-panel .nav-resize:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } } /* beats the outline: none below */
   .layout { display: flex; height: 100vh; }
 
   /* Nav panel */
@@ -329,6 +338,7 @@
   .menu.show { display: block; }
   .menu-item { display: flex; align-items: center; gap: 0.45rem; padding: 0.28rem 0.6rem; font-size: calc(0.76rem * var(--ui-scale)); border-radius: 5px; cursor: pointer; white-space: nowrap; }
   .menu-item:hover, .menu-item:focus { background: var(--hover-accent); color: var(--accent); outline: none; }
+  .menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } /* differs from .current, which has the same tint */
   .menu-item.current { background: var(--hover-accent); color: var(--accent); font-weight: 600; }
   .menu-item .tree-name { flex: 1; min-width: 0; }
   .menu-item > svg { width: 14px; height: 14px; fill: var(--text-muted); flex-shrink: 0; }
@@ -352,7 +362,7 @@
   .browse-btn:hover { border-color: var(--text-muted); color: var(--text); }
   .browse-btn.active { border-color: var(--accent); color: var(--accent); background: var(--hover-accent); }
   .nav-collapsed .browse-btn { display: flex; }
-  .primary-filename { font-size: calc(0.82rem * var(--ui-scale)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .primary-filename { margin: 0; font-size: calc(0.82rem * var(--ui-scale)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .info-wrap { position: relative; }
   .info-icon { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--text-muted); background: none; color: var(--text-muted); font-size: calc(0.6rem * var(--ui-scale)); font-weight: 700; font-style: italic; font-family: Georgia, serif; cursor: pointer; }
   .info-popover { display: none; position: fixed; z-index: 50; background: var(--surface); border: 1px solid var(--nav-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); padding: 0.6rem 0.75rem; min-width: 300px; max-width: min(520px, calc(100vw - 32px)); font-size: calc(0.7rem * var(--ui-scale)); }
@@ -386,7 +396,7 @@
   .error-banner { margin: 1.5rem 2.5rem; padding: 0.8rem 1rem; border: 1px solid #f59e0b; background: rgba(245,158,11,0.1); border-radius: 8px; font-size: 0.78rem; }
 
   /* Home */
-  .home-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.25rem; }
+  .home-title { font-size: 1.3rem; font-weight: 700; margin: 0 0 0.25rem; }
   .home-lede { font-size: 0.88rem; color: var(--text-muted); max-width: 46rem; }
   .stat-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.2rem 0 1.6rem; }
   .stat { border: 1px solid var(--nav-border); border-radius: 8px; padding: 0.45rem 0.75rem; background: var(--surface); cursor: pointer; min-width: 92px; text-align: left; }
@@ -431,7 +441,7 @@
   .doc-meta { font-size: 0.68rem; color: var(--text-muted); margin-bottom: 1rem; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
   .doc-meta .tag { background: var(--badge-bg); border-radius: 10px; padding: 0 0.45rem; }
   .toc { position: sticky; top: 1rem; width: 280px; min-width: 280px; max-height: calc(100vh - 140px); overflow-y: auto; font-size: 0.7rem; border-left: 1px solid var(--nav-border); padding-left: 0.8rem; }
-  .toc h4 { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 0.3rem; }
+  .toc .toc-head { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 0.3rem; }
   .toc a { display: block; color: var(--text-muted); text-decoration: none; padding: 0.12rem 0; line-height: 1.35; }
   .toc a:hover, .toc a.active { color: var(--accent); }
   .toc a.l3 { padding-left: 0.8rem; }
@@ -564,12 +574,14 @@
 </style>
 </head>
 <body>
+<button class="skip-link" id="skipContent">Skip to content</button>
+<button class="skip-link" id="skipTree">Skip to the file tree</button>
 <div class="layout">
   <nav class="nav-panel" id="navPanel" aria-label="Files">
     <div class="nav-resize" id="navResize" role="separator" aria-orientation="vertical" aria-label="Resize the file panel" tabindex="0" title="Drag to resize. Double-click to reset"></div>
     <div class="nav-header">
-      <div style="min-width:0"><h2 id="navTitle">Files</h2><div class="file-count" id="fileCount"></div></div>
-      <button class="collapse-btn dock-only" id="navCollapseBtn" title="Hide panel (press [)">
+      <div style="min-width:0"><h2 id="navTitle">Files</h2><div class="file-count" id="fileCount" role="status"></div></div>
+      <button class="collapse-btn dock-only" id="navCollapseBtn" title="Hide panel (press [)" aria-label="Collapse the file panel">
         <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>Collapse
       </button>
       <div class="float-only" style="gap:0.3rem">
@@ -583,34 +595,34 @@
       <button class="nav-chip" id="searchChip"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Find <kbd>/</kbd></button>
     </div>
     <div class="nav-tabs">
-      <button class="nav-tab active" data-view="folders">Folders</button>
-      <button class="nav-tab" data-view="added">New</button>
-      <button class="nav-tab" data-view="updated">Updated</button>
-      <button class="nav-tab" data-view="authors">Authors</button>
-      <button class="nav-tab" data-view="history">History</button>
+      <button class="nav-tab active" data-view="folders" aria-pressed="true">Folders</button>
+      <button class="nav-tab" data-view="added" aria-pressed="false">New</button>
+      <button class="nav-tab" data-view="updated" aria-pressed="false">Updated</button>
+      <button class="nav-tab" data-view="authors" aria-pressed="false">Authors</button>
+      <button class="nav-tab" data-view="history" aria-pressed="false">History</button>
     </div>
     <div class="nav-toolbar">
       <input type="text" id="filterInput" placeholder="Filter by name..." aria-label="Filter files by name" />
       <div class="type-filter-group" id="typeFilter">
-        <button class="type-filter-btn active" data-g="all">All</button>
-        <button class="type-filter-btn" data-g="md">Docs</button>
-        <button class="type-filter-btn" data-g="html">Pages</button>
-        <button class="type-filter-btn" data-g="data">Data</button>
-        <button class="type-filter-btn" data-g="code">Code</button>
-        <button class="type-filter-btn" data-g="media">Media</button>
+        <button class="type-filter-btn active" data-g="all" aria-pressed="true">All</button>
+        <button class="type-filter-btn" data-g="md" aria-pressed="false">Docs</button>
+        <button class="type-filter-btn" data-g="html" aria-pressed="false">Pages</button>
+        <button class="type-filter-btn" data-g="data" aria-pressed="false">Data</button>
+        <button class="type-filter-btn" data-g="code" aria-pressed="false">Code</button>
+        <button class="type-filter-btn" data-g="media" aria-pressed="false">Media</button>
       </div>
-      <div class="tree-actions" id="treeActions"><button class="tree-action" id="expandAll">Expand</button>|<button class="tree-action" id="collapseAll">Collapse</button></div>
+      <div class="tree-actions" id="treeActions"><button class="tree-action" id="expandAll" aria-label="Expand all folders">Expand</button>|<button class="tree-action" id="collapseAll" aria-label="Collapse all folders">Collapse</button></div>
     </div>
     <div class="nav-view" id="navView"></div>
     <div class="nav-footer">
-      <button class="icon-btn" id="settingsBtn" title="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
+      <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsDialog"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
       <span class="build-stamp" id="buildStamp"></span>
-      <button class="icon-btn" id="themeToggle" title="Toggle light/dark"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 01-4.4 2.26 5.403 5.403 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg></button>
+      <button class="icon-btn" id="themeToggle" title="Toggle light/dark" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 01-4.4 2.26 5.403 5.403 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg></button>
     </div>
     <div class="settings-backdrop" id="settingsBackdrop">
-      <div class="settings-modal" role="dialog" aria-label="Settings">
+      <div class="settings-modal" id="settingsDialog" role="dialog" aria-labelledby="settingsTitle">
         <div class="settings-modal-header">
-          <span class="settings-modal-title">Settings</span>
+          <span class="settings-modal-title" id="settingsTitle">Settings</span>
           <button class="settings-modal-close" id="settingsClose" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
         </div>
         <div class="settings-modal-body" id="settingsBody"></div><!-- built by the Settings modal script -->
@@ -620,7 +632,7 @@
   </nav>
 
   <div class="main-content">
-    <div class="header-row-1">
+    <header class="header-row-1">
       <button class="home-icon-btn" id="homeBtn" title="Home"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Home</button>
       <span class="site-title-text" id="siteTitle"></span>
       <span class="header-sep hide-sm"></span>
@@ -628,9 +640,9 @@
       <span class="header-spacer"></span>
       <button class="search-trigger" id="searchTrigger"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><span>Find files</span><kbd>&#8984;K</kbd></button>
       <button class="share-btn" id="shareBtn" title="Copy link"><svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>Share</button>
-    </div>
+    </header>
     <div class="header-row-2" id="headerRow2"></div>
-    <div class="main-body" id="mainBody"><div class="loading">Loading the file list...</div></div>
+    <main class="main-body" id="mainBody" tabindex="-1"><div class="loading">Loading the file list...</div></main>
   </div>
 </div>
 
@@ -641,9 +653,10 @@
     <div class="palette-foot"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> move &middot; <kbd>&crarr;</kbd> open &middot; <kbd>esc</kbd> close</span><span id="paletteAll"></span></div>
   </div>
 </div>
-<div class="info-popover" id="infoPopover"></div>
+<div class="info-popover" id="infoPopover" role="dialog" tabindex="-1"></div>
 <div class="menu" id="menu" role="menu"></div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
 <script>
 /* ───────────── Browser storage: one key registry, every value validated on load ───────────── */
@@ -851,6 +864,7 @@ async function renderMd(src, base) {
   div.querySelectorAll("img[src]").forEach(img => {
     const s = img.getAttribute("src");
     if (!/^[a-z][a-z0-9+.-]*:/i.test(s) && !s.startsWith("//")) { const at = s.indexOf("#"); img.src = fileUrl(linkTarget(base, at < 0 ? s : s.slice(0, at))); }
+    if (!img.hasAttribute("alt")) { let n = s.split(/[?#]/)[0].split("/").pop(); try { n = decodeURIComponent(n); } catch (e) { /* keep it */ } img.alt = n || "Image"; } // a missing alt is read as the URL
     img.loading = "lazy";
   });
   div.querySelectorAll("pre > code").forEach(code => {
@@ -899,7 +913,7 @@ function codeLines(code, lang) {
     lines.push(prefix + line + "</span>".repeat(open.length));
   });
   const shown = lines.slice(0, MAX_CODE_LINES);
-  return shown.map((l, n) => `<div class="code-line"><span class="ln">${n + 1}</span><span>${l || " "}</span></div>`).join("") +
+  return shown.map((l, n) => `<div class="code-line"><span class="ln" aria-hidden="true">${n + 1}</span><span>${l || " "}</span></div>`).join("") +
     (lines.length > MAX_CODE_LINES ? `<div class="cap-note">Showing the first ${MAX_CODE_LINES.toLocaleString()} of ${lines.length.toLocaleString()} lines. Use Raw for the whole file.</div>` : "");
 }
 
@@ -1081,6 +1095,7 @@ function openMenu(anchor, html) {
   closeMenu();
   if (again) return; // a second click on the same crumb or counter closes it
   m.innerHTML = html; m.classList.add("show");
+  m.setAttribute("aria-label", anchor.id === "fileCounter" ? "Files in this folder" : "In " + (anchor.textContent.trim() || "this folder"));
   menuAnchor = anchor; anchor.classList.add("open"); anchor.setAttribute("aria-expanded", "true");
   const r = anchor.getBoundingClientRect();
   m.style.top = (r.bottom + 6) + "px";
@@ -1103,7 +1118,7 @@ function folderMenu(prefix) {
     const rest = f.path.slice(within.length), at = rest.indexOf("/");
     if (at >= 0) { const d = rest.slice(0, at); dirs[d] = (dirs[d] || 0) + 1; } else files.push(f);
   });
-  const item = (cls, attr, inner) => `<div class="menu-item ${cls}" ${attr} tabindex="-1" role="menuitem">${inner}</div>`;
+  const item = (cls, attr, inner) => `<div class="menu-item ${cls}" ${attr} tabindex="-1" role="menuitem"${cls === "current" ? ' aria-current="true"' : ""}>${inner}</div>`;
   let h = prefix ? item("", `data-folder="${esc(prefix)}"`, `${FOLDER_SVG}<span class="tree-name">Open the folder page</span>`)
     : `<a class="menu-item" href="#/" tabindex="-1" role="menuitem" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span class="tree-name">Home</span></a>`;
   h += `<div class="menu-sep"></div>`;
@@ -1115,13 +1130,13 @@ function folderMenu(prefix) {
   return h;
 }
 function jumpMenu(f) {
-  return siblings(f).map((x, i) => `<div class="menu-item ${x === f ? "current" : ""}" data-file="${esc(x.path)}" tabindex="-1" role="menuitem"><span class="menu-num">${i + 1}</span>${tbadge(x)}<span class="tree-name">${esc(x.name)}</span></div>`).join("");
+  return siblings(f).map((x, i) => `<div class="menu-item ${x === f ? "current" : ""}" data-file="${esc(x.path)}" tabindex="-1" role="menuitem"${x === f ? ' aria-current="true"' : ""}><span class="menu-num">${i + 1}</span>${tbadge(x)}<span class="tree-name">${esc(x.name)}</span></div>`).join("");
 }
 const ICON_EXT = `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 const ICON_RAW = `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`;
 const ICON_HIST = `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>`;
 const ICON_LINK = `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`;
-const NAV_REOPEN = `<button class="nav-reopen" id="navReopen" title="Toggle sidebar (press [)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="3" y="3" width="7" height="18" rx="2" fill="currentColor" opacity="0.35"/></svg></button>` +
+const NAV_REOPEN = `<button class="nav-reopen" id="navReopen" title="Toggle sidebar (press [)" aria-label="File panel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="3" y="3" width="7" height="18" rx="2" fill="currentColor" opacity="0.35"/></svg></button>` +
   `<button class="browse-btn" id="browseBtn" title="Browse files without docking the panel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>Browse</button>`;
 
 function renderHeader() {
@@ -1136,8 +1151,8 @@ function renderHeader() {
     if (f.ext === "md") right += `<button class="src-link hide-sm" id="tocToggle">${state.tocOn ? "Hide outline" : "Show outline"}</button>`;
     if (f.pair || f.pairOf) {
       const htmlPath = f.pair ? f.path : f.pairOf;
-      right += `<div class="seg"><button class="${f.ext === "html" ? "active" : ""}" data-go="${esc(htmlPath)}">Prototype</button><button class="${f.ext === "md" ? "active" : ""}" data-go="${esc(htmlPath.replace(/\.html$/, ".md"))}">Notes</button></div>`;
-      if (f.ext === "html") right += `<div class="seg hide-sm" id="notesMode"><button data-mode="hide" class="${state.notesMode === "hide" ? "active" : ""}">Hide</button><button data-mode="sidebar" class="${state.notesMode === "sidebar" ? "active" : ""}">Sidebar</button></div>`;
+      right += `<div class="seg"><button class="${f.ext === "html" ? "active" : ""}" aria-pressed="${f.ext === "html"}" data-go="${esc(htmlPath)}">Prototype</button><button class="${f.ext === "md" ? "active" : ""}" aria-pressed="${f.ext === "md"}" data-go="${esc(htmlPath.replace(/\.html$/, ".md"))}">Notes</button></div>`;
+      if (f.ext === "html") right += `<div class="seg hide-sm" id="notesMode"><button data-mode="hide" class="${state.notesMode === "hide" ? "active" : ""}" aria-pressed="${state.notesMode === "hide"}">Hide</button><button data-mode="sidebar" class="${state.notesMode === "sidebar" ? "active" : ""}" aria-pressed="${state.notesMode === "sidebar"}">Sidebar</button></div>`;
     }
     right += `<span id="refsSlot"></span>`; // filled once refs.json has loaded, and only when the file has references
     if (f.ext === "html") right += `<a class="src-link" href="${fileUrl(f.path)}" target="_blank" rel="noopener">${ICON_EXT}New tab</a>`;
@@ -1148,9 +1163,9 @@ function renderHeader() {
     row2.innerHTML = `${NAV_REOPEN}
       ${many ? `<button class="arrow-btn" id="prevBtn" ${prev ? "" : "disabled"} title="${prev ? "Previous: " + esc(prev.name) : ""}" aria-label="Previous file in this folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>
       <button class="arrow-btn" id="nextBtn" ${next ? "" : "disabled"} title="${next ? "Next: " + esc(next.name) : ""}" aria-label="Next file in this folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></button>
-      <button class="file-counter" id="fileCounter" title="Jump to a file in this folder (press ?)" aria-haspopup="menu" aria-expanded="false">${idx + 1} / ${sib.length}</button>` : ""}
-      ${tbadge(f)}<span class="primary-filename">${esc(f.name)}</span>
-      <div class="info-wrap"><button class="info-icon" id="infoBtn" title="File info" aria-label="File info">i</button></div>
+      <button class="file-counter" id="fileCounter" title="Jump to a file in this folder (press ?)" aria-label="File ${idx + 1} of ${sib.length}, jump to a file in this folder" aria-haspopup="menu" aria-expanded="false">${idx + 1} / ${sib.length}</button>` : ""}
+      ${tbadge(f)}<h1 class="primary-filename">${esc(f.name)}</h1>
+      <div class="info-wrap"><button class="info-icon" id="infoBtn" title="File info" aria-label="File info" aria-haspopup="dialog" aria-controls="infoPopover" aria-expanded="false">i</button></div>
       <div class="row2-right">${right}</div>`;
     if (many) {
       $("#prevBtn").onclick = () => prev && go("#/p/" + prev.path);
@@ -1163,7 +1178,7 @@ function renderHeader() {
     const tt = $("#tocToggle"); if (tt) tt.onclick = () => { state.tocOn = !state.tocOn; const toc = $(".toc"); if (toc) toc.classList.toggle("hidden", !state.tocOn); tt.textContent = state.tocOn ? "Hide outline" : "Show outline"; };
   } else if (r.kind === "f") {
     const n = FILES.filter(f => f.path.startsWith(r.path + "/")).length;
-    row2.innerHTML = `${NAV_REOPEN}<span style="display:flex;width:16px;height:16px">${FOLDER_SVG.replace("<svg", '<svg style="fill:var(--text-muted)"')}</span><span class="primary-filename">${esc(r.path.split("/").pop())}</span><span class="file-counter">${n} files</span><div class="row2-right"><a class="src-link" href="${ghUrl("tree", r.path)}" target="_blank" rel="noopener">${ICON_EXT}GitHub</a></div>`;
+    row2.innerHTML = `${NAV_REOPEN}<span style="display:flex;width:16px;height:16px">${FOLDER_SVG.replace("<svg", '<svg style="fill:var(--text-muted)"')}</span><h1 class="primary-filename">${esc(r.path.split("/").pop())}</h1><span class="file-counter">${n} files</span><div class="row2-right"><a class="src-link" href="${ghUrl("tree", r.path)}" target="_blank" rel="noopener">${ICON_EXT}GitHub</a></div>`;
   } else {
     const sha = CONFIG.sha ? `<a href="${CONFIG.repoUrl}/commit/${CONFIG.sha}" target="_blank" rel="noopener">${esc(CONFIG.sha.slice(0, 7))}</a>` : "";
     const run = CONFIG.runUrl ? ` · <a href="${CONFIG.runUrl}" target="_blank" rel="noopener">build log</a>` : "";
@@ -1171,10 +1186,11 @@ function renderHeader() {
   }
   $("#navReopen").onclick = toggleNav;
   $("#browseBtn").onclick = () => setFloating(!$("#navPanel").classList.contains("floating"));
-  syncBrowseBtn();
+  syncBrowseBtn(); syncPanelInert();
 }
 // The info popover holds either the file info or the references. A second press on the same button closes it.
-function openPopover(kind, html, anchor) {
+// It is a dialog: focus moves in on open, and Esc or a Tab past either end closes it and returns focus to the button.
+function openPopover(kind, html, anchor, label) {
   const p = $("#infoPopover"), r = anchor.getBoundingClientRect();
   const again = p.classList.contains("show") && p.dataset.kind === kind;
   closePopover();
@@ -1183,19 +1199,28 @@ function openPopover(kind, html, anchor) {
   p.style.top = (r.bottom + 8) + "px";
   p.classList.add("show"); // measured once shown, so a wide list stays inside the window
   p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - p.offsetWidth - 8)) + "px";
-  if (anchor.hasAttribute("aria-expanded")) anchor.setAttribute("aria-expanded", "true");
+  anchor.setAttribute("aria-expanded", "true");
+  p.setAttribute("aria-label", label); p._opener = anchor;
+  p.focus({ preventScroll: true });
 }
-function closePopover() {
-  $("#infoPopover").classList.remove("show");
-  const b = $("#refsBtn"); if (b) b.setAttribute("aria-expanded", "false");
+function closePopover(refocus) {
+  const p = $("#infoPopover"), was = p.classList.contains("show");
+  p.classList.remove("show");
+  ["#refsBtn", "#infoBtn"].forEach(s => { const b = $(s); if (b) b.setAttribute("aria-expanded", "false"); });
+  if (was && refocus) { const b = p._opener && p._opener.isConnected ? p._opener : $(p.dataset.kind === "refs" ? "#refsBtn" : "#infoBtn"); if (b) b.focus(); }
 }
+$("#infoPopover").addEventListener("keydown", e => {
+  if (e.key !== "Tab") return;
+  const items = [...e.currentTarget.querySelectorAll("a[href], button")], i = items.indexOf(document.activeElement);
+  if (e.shiftKey ? i <= 0 : i === items.length - 1) { e.preventDefault(); closePopover(true); }
+});
 function fillRefs(f) {
   loadRefs().then(map => {
     const slot = $("#refsSlot"), entry = map.get(f.path);
     if (!slot || !state.route || state.route.path !== f.path || !entry) return;
     const n = entry.rows.length + entry.more;
     // On a phone only the count shows, so the accessible name carries the words.
-    slot.innerHTML = `<button class="src-link" id="refsBtn" aria-expanded="false" aria-label="Referenced by ${n} ${n === 1 ? "file" : "files"}" title="Documents on this site that link to this file">${ICON_LINK}<span class="hide-sm">Referenced by</span> ${n}</button>`;
+    slot.innerHTML = `<button class="src-link" id="refsBtn" aria-haspopup="dialog" aria-controls="infoPopover" aria-expanded="false" aria-label="Referenced by ${n} ${n === 1 ? "file" : "files"}" title="Documents on this site that link to this file">${ICON_LINK}<span class="hide-sm">Referenced by</span> ${n}</button>`;
     $("#refsBtn").onclick = e => { e.stopPropagation(); showRefs(entry, e.currentTarget); };
   });
 }
@@ -1209,7 +1234,8 @@ function showRefs(entry, anchor) {
   }).join("");
   const n = entry.rows.length + entry.more;
   const more = entry.more ? `<div class="ref-more">And ${entry.more} more ${entry.more === 1 ? "file" : "files"}, not listed here.</div>` : "";
-  openPopover("refs", `<div class="ref-title">Referenced by ${n} ${n === 1 ? "file" : "files"}</div>${rows}${more}`, anchor);
+  const title = `Referenced by ${n} ${n === 1 ? "file" : "files"}`;
+  openPopover("refs", `<div class="ref-title">${title}</div>${rows}${more}`, anchor, title);
 }
 function showInfo(f, anchor) {
   const commitLink = c => c.sha ? `<a href="${CONFIG.repoUrl}/commit/${c.sha}" target="_blank" rel="noopener"><code>${esc(c.short)}</code></a> ${esc(c.msg)}` : "-";
@@ -1218,7 +1244,7 @@ function showInfo(f, anchor) {
     <div class="info-row"><span>Size</span><span>${fmtBytes(f.bytes)}</span></div>
     <div class="info-row"><span>Modified</span><span>${fmtDate(f.last.date)} by ${esc(f.last.author)}</span></div>
     <div class="info-row"><span>Commit</span><span>${commitLink(f.last)}</span></div>
-    <div class="info-row"><span>Added</span><span>${fmtDate(f.added.date)} by ${esc(f.added.author)}</span></div>`, anchor);
+    <div class="info-row"><span>Added</span><span>${fmtDate(f.added.date)} by ${esc(f.added.author)}</span></div>`, anchor, "File info");
 }
 
 /* ───────────── Main views ───────────── */
@@ -1234,7 +1260,7 @@ function renderHome() {
   const updated = FILES.filter(f => f.last !== f.added).sort((a, b) => b.last.date.localeCompare(a.last.date)).slice(0, 8);
   const col = (title, list, key) => `<div class="home-col"><h3>${title}</h3>${list.length ? list.map(f => `<div class="home-file" data-file="${esc(f.path)}" tabindex="0" role="link">${tbadge(f)}<div style="min-width:0"><div class="recent-name">${esc(f.name)}</div><div class="recent-path">${esc(f.dir || "/")} · ${esc(f[key].author)}</div></div><span class="when">${ago(f[key].date)}</span></div>`).join("") : `<div class="empty-note">None yet</div>`}</div>`;
   return `<div class="page">
-    <div class="home-title">${esc(CONFIG.title || "")}</div>
+    <h1 class="home-title">${esc(CONFIG.title || "Home")}</h1>
     <div class="home-lede">${esc(CONFIG.description || "")}</div>
     <div class="stat-row">${stats}</div>
     <div class="section-label">Folders</div>
@@ -1271,7 +1297,7 @@ async function fillReadme(f, base, token) {
 
 function fileCard(f, why) {
   const icon = { pdf: "📄", xlsx: "📊", pptx: "📽️", docx: "📝" }[f.ext] || "📦";
-  return `<div class="file-card"><div class="big">${icon}</div><h3>${esc(f.name)}</h3><p>${fmtBytes(f.bytes)} · updated ${ago(f.last.date)} by ${esc(f.last.author)}<br>${why}</p><a class="btn" href="${fileUrl(f.path)}" download="${esc(f.name)}">Download</a> <a class="btn ghost" href="${ghUrl("blob", f.path)}" target="_blank" rel="noopener">View on GitHub</a></div>`;
+  return `<div class="file-card"><div class="big" aria-hidden="true">${icon}</div><h3>${esc(f.name)}</h3><p>${fmtBytes(f.bytes)} · updated ${ago(f.last.date)} by ${esc(f.last.author)}<br>${why}</p><a class="btn" href="${fileUrl(f.path)}" download="${esc(f.name)}">Download</a> <a class="btn ghost" href="${ghUrl("blob", f.path)}" target="_blank" rel="noopener">View on GitHub</a></div>`;
 }
 function docMeta(f) {
   return `<div class="doc-meta"><span>Updated ${ago(f.last.date)} by ${esc(f.last.author)}</span>${f.description ? `<span>· ${esc(f.description)}</span>` : ""}${f.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>`;
@@ -1294,8 +1320,8 @@ async function renderFile(f, body, token) {
   }
   if (f.ext === "pdf") { body.innerHTML = `<iframe class="pdf-frame" title="${esc(f.name)}" src="${fileUrl(f.path)}"></iframe>`; return; }
   if (IMAGE_EXT.has(f.ext)) {
-    body.innerHTML = `<div class="media-view"><img id="mediaImg" alt="${esc(f.name)}" src="${fileUrl(f.path)}"><div class="seg"><button data-zoom="0.5">50%</button><button data-zoom="1" class="active">100%</button><button data-zoom="2">200%</button></div></div>`;
-    body.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => { $("#mediaImg").style.transform = `scale(${b.dataset.zoom})`; body.querySelectorAll("[data-zoom]").forEach(x => x.classList.toggle("active", x === b)); });
+    body.innerHTML = `<div class="media-view"><img id="mediaImg" alt="${esc(f.name)}" src="${fileUrl(f.path)}"><div class="seg"><button data-zoom="0.5" aria-pressed="false">50%</button><button data-zoom="1" class="active" aria-pressed="true">100%</button><button data-zoom="2" aria-pressed="false">200%</button></div></div>`;
+    body.querySelectorAll("[data-zoom]").forEach(b => b.onclick = () => { $("#mediaImg").style.transform = `scale(${b.dataset.zoom})`; body.querySelectorAll("[data-zoom]").forEach(x => { x.classList.toggle("active", x === b); x.setAttribute("aria-pressed", x === b); }); });
     return;
   }
   const isText = f.ext === "md" || f.ext === "markdown" || TEXT_EXT.has(f.ext);
@@ -1305,7 +1331,7 @@ async function renderFile(f, body, token) {
   body.innerHTML = `<div class="loading">Loading ${esc(f.name)}...</div>`;
   let src;
   try { src = await fetchText(f); } catch (e) {
-    if (token === routeToken) body.innerHTML = `<div class="error-banner">Could not load <b>${esc(f.path)}</b> (${esc(e.message)}). <a href="${ghUrl("blob", f.path)}" target="_blank" rel="noopener">Open it on GitHub</a>.</div>`;
+    if (token === routeToken) body.innerHTML = `<div class="error-banner" role="alert">Could not load <b>${esc(f.path)}</b> (${esc(e.message)}). <a href="${ghUrl("blob", f.path)}" target="_blank" rel="noopener">Open it on GitHub</a>.</div>`;
     return;
   }
   if (token !== routeToken) return;
@@ -1313,7 +1339,7 @@ async function renderFile(f, body, token) {
   if (f.ext === "md" || f.ext === "markdown") {
     const r = await renderMd(src, f.dir);
     if (token !== routeToken) return;
-    const toc = r.toc.length > 1 ? `<aside class="toc ${state.tocOn ? "" : "hidden"}"><h4>On this page</h4>${r.toc.map(t => `<a class="l${t.lv}" href="#" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</aside>` : "";
+    const toc = r.toc.length > 1 ? `<nav class="toc ${state.tocOn ? "" : "hidden"}" aria-label="On this page"><div class="toc-head" aria-hidden="true">On this page</div>${r.toc.map(t => `<a class="l${t.lv}" href="#" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</nav>` : "";
     body.innerHTML = `<div class="doc-page ${docThemeClass()}"><div class="doc-wrap"><article class="md-body">${docMeta(f)}</article>${toc}</div><div class="md-footer" data-full="1"></div></div>`;
     body.querySelector("article").append(...r.node.childNodes);
     renderFooters();
@@ -1386,7 +1412,8 @@ function keepMdReadingPosition(change) {
 function setMdReaderPref(selector, change) {
   keepMdReadingPosition(() => { change(); applyMdReaderPrefs(); applyDocTheme(); });
   renderFooters();
-  const btn = [...document.querySelectorAll(".md-footer " + selector)].find(b => !b.disabled);
+  // A+ or A- at its limit is disabled, so focus moves to the other one rather than to the page.
+  const btn = [...document.querySelectorAll(".md-footer " + selector)].find(b => !b.disabled) || [...document.querySelectorAll(".md-footer [data-mdtext]")].find(b => !b.disabled);
   if (btn) btn.focus();
 }
 document.addEventListener("click", e => {
@@ -1463,6 +1490,7 @@ function applyTheme() {
   if (PREFS.theme === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", PREFS.theme);
   applyDocTheme(); renderFooters();
+  $("#themeToggle").setAttribute("aria-pressed", isDarkUi());
 }
 // Push every display preference into CSS variables and panel classes, then redraw the sidebar.
 function applyPrefs() {
@@ -1500,11 +1528,17 @@ function settingSeg(k, choices) {
     return `<button class="indent-opt ${on ? "selected" : ""}" data-pref="${k}" data-val="${v}" aria-pressed="${on}"${title ? ` title="${title}"` : ""}>${label}</button>`;
   }).join("")}</div>`;
 }
-const settingRow = (label, control, opts = {}) => `<div class="settings-row"><div class="settings-label-row"><span class="settings-label">${label}</span>${opts.value ? `<span class="settings-value">${opts.value}</span>` : ""}</div>${control}${opts.hint ? `<div class="settings-hint">${opts.hint}</div>` : ""}</div>`;
+// Each row of options is a group named by its label, so a screen reader says "Row density, Compact" and not just "Compact".
+let settingRowSeq = 0;
+const settingRow = (label, control, opts = {}) => {
+  const id = "srow-" + ++settingRowSeq;
+  return `<div class="settings-row"><div class="settings-label-row"><span class="settings-label" id="${id}">${label}</span>${opts.value ? `<span class="settings-value">${opts.value}</span>` : ""}</div>${control.replace('<div class="indent-track', `<div role="group" aria-labelledby="${id}" class="indent-track`)}${opts.hint ? `<div class="settings-hint">${opts.hint}</div>` : ""}</div>`;
+};
 const settingToggle = (k, label, hint) => `<div class="settings-toggle-row"><span class="settings-toggle-name" id="lbl-${k}">${label}</span><button class="settings-toggle ${PREFS[k] ? "on" : ""}" data-toggle="${k}" role="switch" aria-checked="${PREFS[k]}" aria-labelledby="lbl-${k}"></button></div>${hint ? `<div class="settings-hint">${hint}</div>` : ""}`;
 const settingSub = rows => `<div class="settings-sub">${rows}</div>`;
 
 function renderSettings() {
+  settingRowSeq = 0;
   settingsBody.innerHTML = `
     <div class="settings-modal-section">Appearance</div>
     ${settingRow("Theme", settingSeg("theme", [["light", "Light"], ["dark", "Dark"], ["system", "System"]]), { hint: "System follows your computer. The button beside the build stamp switches between light and dark." })}
@@ -1539,7 +1573,11 @@ function refreshSettings(focusSel) {
   settingsBody.scrollTop = top;
   const el = focusSel && settingsBody.querySelector(focusSel); if (el) el.focus();
 }
-function closeSettings() { settingsBackdrop.classList.remove("open"); settingsBtn.classList.remove("active"); }
+function closeSettings(refocus) {
+  const was = settingsBackdrop.classList.contains("open");
+  settingsBackdrop.classList.remove("open"); settingsBtn.classList.remove("active"); settingsBtn.setAttribute("aria-expanded", "false");
+  if (was && refocus) settingsBtn.focus();
+}
 // Sort also orders the file counter and an open folder page, which the sidebar redraw does not reach.
 function applySortToPage() {
   const r = state.route; if (!r) return;
@@ -1550,12 +1588,12 @@ function changeDocPref(change) { keepMdReadingPosition(() => { change(); applyMd
 
 settingsBtn.onclick = e => {
   e.stopPropagation();
-  const open = settingsBackdrop.classList.toggle("open"); settingsBtn.classList.toggle("active", open);
+  const open = settingsBackdrop.classList.toggle("open"); settingsBtn.classList.toggle("active", open); settingsBtn.setAttribute("aria-expanded", open);
   if (open) { renderSettings(); settingsBody.scrollTop = 0; const first = settingsBody.querySelector(".selected"); if (first) first.focus(); }
 };
-settingsBackdrop.onclick = e => { if (e.target === settingsBackdrop) closeSettings(); };
-$("#settingsClose").onclick = closeSettings;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && settingsBackdrop.classList.contains("open")) { e.stopImmediatePropagation(); closeSettings(); settingsBtn.focus(); } });
+settingsBackdrop.onclick = e => { if (e.target === settingsBackdrop) closeSettings(true); };
+$("#settingsClose").onclick = () => closeSettings(true);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && settingsBackdrop.classList.contains("open")) { e.stopImmediatePropagation(); closeSettings(true); } });
 settingsBody.addEventListener("click", e => {
   const b = e.target.closest("[data-pref], [data-toggle]"); if (!b) return;
   if (b.dataset.toggle) {
@@ -1600,12 +1638,12 @@ function searchFiles(q, group, folder) {
 function renderSearchPage(q) {
   const res = searchFiles(q, state.searchGroup, state.searchFolder);
   const groups = ["all", "md", "html", "data", "code", "media"], folders = ["all", ...new Set(FILES.filter(f => f.dir).map(f => f.path.split("/")[0]))];
-  const facet = (val, cur, label, attr) => `<button class="facet ${val === cur ? "active" : ""}" ${attr}="${esc(val)}">${esc(label)}</button>`;
-  return `<div class="page search-page">
+  const facet = (val, cur, label, attr) => `<button class="facet ${val === cur ? "active" : ""}" ${attr}="${esc(val)}" aria-pressed="${val === cur}">${esc(label)}</button>`;
+  return `<div class="page search-page"><h1 class="sr-only">Find files</h1>
     <div class="search-box"><input id="searchPageInput" value="${esc(q)}" placeholder="Find files by name, folder, description or tag" aria-label="Find files"></div>
     <div class="facets"><span class="facet-label">Type</span>${groups.map(g => facet(g, state.searchGroup, g === "all" ? "All" : GROUP_LABEL[g], "data-sg")).join("")}</div>
     <div class="facets"><span class="facet-label">Folder</span>${folders.map(g => facet(g, state.searchFolder, g === "all" ? "Anywhere" : g, "data-sf")).join("")}</div>
-    <div class="result-count">${q ? `${res.length} file${res.length === 1 ? "" : "s"} match <b>${esc(q)}</b>` : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags. Searching inside files comes later."}</div>
+    <div class="result-count" role="status">${q ? `${res.length} file${res.length === 1 ? "" : "s"} match <b>${esc(q)}</b>` : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags. Searching inside files comes later."}</div>
     ${res.slice(0, 200).map(r => `<div class="result" data-file="${esc(r.f.path)}" tabindex="0" role="link">
       <div class="result-title">${tbadge(r.f)}${esc(r.f.name)}</div>
       <div class="result-path">${esc(r.f.path)}</div>
@@ -1652,10 +1690,26 @@ function parseRoute() {
 }
 function go(h) { if (location.hash === h) renderRoute(true); else location.hash = h; }
 function scrollToAnchor(id) { const t = id && document.getElementById(id); if (t) t.scrollIntoView({ block: "start" }); }
+// Where focus goes after a route change. The header row is rebuilt, so a focused control in it, such as Next,
+// is found again by id; Next that is now disabled hands focus to Previous or the counter. A choice in a menu
+// or the popover ends there, so focus moves to the content.
+function placeFocusAfterRoute(was) {
+  if (!was) return;
+  if (was.id && !was.isConnected) {
+    const order = { nextBtn: ["nextBtn", "prevBtn", "fileCounter"], prevBtn: ["prevBtn", "nextBtn", "fileCounter"] }[was.id] || [was.id];
+    const b = order.map(id => document.getElementById(id)).find(x => x && !x.disabled); if (b) { b.focus(); return; }
+  }
+  if (was.closest && was.closest("#infoPopover, #menu")) $("#mainBody").focus({ preventScroll: true });
+}
+const routeKey = r => r ? r.kind + ":" + (r.path || "") : "";
+function routeName(r) { return r.kind === "p" ? BY_PATH[r.path].name : r.kind === "f" ? r.path : r.kind === "search" ? "Find files" : r.kind === "missing" ? "File not found" : "Home"; }
+// A hidden status region tells a screen reader that the page changed. Cleared first, so the same name is read again.
+function announce(msg) { const s = $("#srStatus"); s.textContent = ""; clearTimeout(announce._t); announce._t = setTimeout(() => { s.textContent = msg; }, 60); }
 async function renderRoute(force) {
-  const prev = state.route, r = parseRoute(), body = $("#mainBody");
+  const prev = state.route, r = parseRoute(), body = $("#mainBody"), was = document.activeElement;
   closePopover();
   closeMenu();
+  if (prev && routeKey(prev) !== routeKey(r)) announce("Opened " + routeName(r));
   // Only the anchor changed: scroll, do not re-render.
   if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && r.anchor !== prev.anchor) { state.route = r; scrollToAnchor(r.anchor); return; }
   state.route = r;
@@ -1667,12 +1721,12 @@ async function renderRoute(force) {
     saveOpen();
   }
   if (r.kind === "missing") {
-    body.innerHTML = `<div class="error-banner"><b>${esc(r.path)}</b> is not on this site. It may have moved, been deleted, or be excluded from publishing. <a href="${ghUrl("blob", r.path)}" target="_blank" rel="noopener">Look for it on GitHub</a>.</div>`;
+    body.innerHTML = `<div class="error-banner" role="alert"><b>${esc(r.path)}</b> is not on this site. It may have moved, been deleted, or be excluded from publishing. <a href="${ghUrl("blob", r.path)}" target="_blank" rel="noopener">Look for it on GitHub</a>.</div>`;
     document.title = "Not found · " + CONFIG.title;
-    renderHeader(); renderSidebar();
+    renderHeader(); renderSidebar(); placeFocusAfterRoute(was);
     return;
   }
-  renderHeader(); renderSidebar();
+  renderHeader(); renderSidebar(); placeFocusAfterRoute(was);
   if (PREFS.reveal) revealActive();
   body.scrollTop = 0;
   if (r.kind === "p") {
@@ -1700,14 +1754,39 @@ async function renderRoute(force) {
 }
 
 /* ───────────── Events ───────────── */
-function syncTypeFilter() { document.querySelectorAll(".type-filter-btn").forEach(b => b.classList.toggle("active", b.dataset.g === state.group)); }
+function syncTypeFilter() { document.querySelectorAll(".type-filter-btn").forEach(b => { b.classList.toggle("active", b.dataset.g === state.group); b.setAttribute("aria-pressed", b.dataset.g === state.group); }); }
+function syncNavTabs() { document.querySelectorAll(".nav-tab").forEach(t => { t.classList.toggle("active", t.dataset.view === state.view); t.setAttribute("aria-pressed", t.dataset.view === state.view); }); }
+// A panel that is out of sight must not take focus: collapsed and not floating on a wide window, or a closed
+// drawer on a narrow one. If focus was inside, it moves to the control that brings the panel back.
+function syncPanelInert(returnTo) {
+  const p = $("#navPanel"), narrow = window.innerWidth <= 860;
+  const hidden = narrow ? !p.classList.contains("mobile-open") : p.classList.contains("collapsed") && !p.classList.contains("floating");
+  if (hidden && !p.inert && p.contains(document.activeElement)) { const t = returnTo || $("#navReopen"); if (t) t.focus(); }
+  p.inert = hidden;
+  const r = $("#navReopen"); if (r) r.setAttribute("aria-expanded", !hidden);
+}
+// The drawer remembers what opened it, so Esc can hand focus back.
+let panelOpener = null;
+function focusPanel() { const t = $("#navView .active[tabindex]") || $("#navView [tabindex='0']") || $("#filterInput"); if (t) t.focus(); }
+function closeDrawer(refocus) {
+  const p = $("#navPanel");
+  if (window.innerWidth > 860 || !p.classList.contains("mobile-open")) return false;
+  const back = panelOpener && panelOpener.isConnected ? panelOpener : $("#navReopen");
+  p.classList.remove("mobile-open"); syncPanelInert(refocus ? back : null); panelOpener = null;
+  if (refocus && back) back.focus();
+  return true;
+}
 function toggleNav() {
   const p = $("#navPanel");
-  if (window.innerWidth <= 860) { p.classList.toggle("mobile-open"); return; }
+  if (window.innerWidth <= 860) {
+    if (closeDrawer(true)) return;
+    panelOpener = document.activeElement; p.classList.add("mobile-open"); syncPanelInert(); focusPanel(); return;
+  }
   setFloating(false);
   const collapsed = p.classList.toggle("collapsed");
   document.body.classList.toggle("nav-collapsed", collapsed);
   save(KEYS.navCollapsed, collapsed);
+  syncPanelInert();
 }
 // Restore a collapsed panel without the slide animation.
 if (load(KEYS.navCollapsed, v => typeof v === "boolean", false)) {
@@ -1725,7 +1804,7 @@ function setFloating(on) {
   p.classList.toggle("floating", on);
   void p.offsetWidth;
   p.style.transition = "";
-  syncBrowseBtn();
+  syncBrowseBtn(); syncPanelInert($("#browseBtn"));
   if (on) revealActive();
 }
 function syncBrowseBtn() {
@@ -1748,7 +1827,7 @@ document.addEventListener("click", e => {
   const file = e.target.closest("[data-file]"), folder = e.target.closest("[data-folder]");
   if (!e.target.closest(".info-wrap") && !e.target.closest("#infoPopover")) closePopover();
   // Picking from the panel closes the mobile drawer and the floating Browse panel.
-  const closePanel = el => { if (!el.closest("#navView")) return; setFloating(false); if (window.innerWidth <= 860) $("#navPanel").classList.remove("mobile-open"); };
+  const closePanel = el => { if (!el.closest("#navView")) return; setFloating(false); closeDrawer(false); };
   if (file && !e.target.closest("a")) { go("#/p/" + file.dataset.file); closePanel(file); return; }
   if (folder) {
     const p = folder.dataset.folder;
@@ -1769,7 +1848,7 @@ $("#menu").addEventListener("keydown", e => {
   else if (e.key === "Enter" && document.activeElement.tagName === "A") { e.preventDefault(); document.activeElement.click(); }
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
 });
-window.addEventListener("resize", () => closeMenu());
+window.addEventListener("resize", () => { closeMenu(); syncPanelInert(); });
 window.addEventListener("blur", () => closeMenu()); // a click inside an HTML page's frame never reaches this document
 $("#mainBody").addEventListener("scroll", () => closeMenu(), { passive: true });
 // Rows that act as links or buttons open with Enter or Space too.
@@ -1780,7 +1859,7 @@ document.addEventListener("keydown", e => {
     else e.target.click();
   }
 });
-document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => { state.view = t.dataset.view; document.querySelectorAll(".nav-tab").forEach(x => x.classList.toggle("active", x === t)); renderSidebar(); });
+document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); });
 document.querySelectorAll(".type-filter-btn").forEach(b => b.onclick = () => { state.group = b.dataset.g; syncTypeFilter(); renderSidebar(); });
 $("#filterInput").oninput = e => { state.filter = e.target.value; renderSidebar(); };
 $("#expandAll").onclick = () => { DIRS.forEach(d => state.open.add(d)); saveOpen(); renderSidebar(); };
@@ -1788,6 +1867,14 @@ $("#collapseAll").onclick = () => { state.open.clear(); saveOpen(); renderSideba
 $("#navCollapseBtn").onclick = toggleNav;
 $("#navDockBtn").onclick = toggleNav;
 $("#navFloatClose").onclick = () => setFloating(false);
+// Skip links: buttons, not #anchors, because any unknown hash routes to home.
+$("#skipContent").onclick = () => $("#mainBody").focus();
+$("#skipTree").onclick = () => {
+  const p = $("#navPanel");
+  if (window.innerWidth <= 860) { if (!p.classList.contains("mobile-open")) { panelOpener = $("#skipTree"); p.classList.add("mobile-open"); } }
+  else if (p.classList.contains("collapsed")) setFloating(true);
+  syncPanelInert(); focusPanel();
+};
 $("#homeBtn").onclick = () => go("#/");
 $("#siteTitle").onclick = () => go("#/");
 $("#searchTrigger").onclick = () => openPalette();
@@ -1795,7 +1882,7 @@ $("#searchChip").onclick = () => openPalette();
 $("#shareBtn").onclick = () => { const u = location.href; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(() => toast("Link copied"), () => toast(u)); };
 $("#themeToggle").onclick = () => { PREFS.theme = isDarkUi() ? "light" : "dark"; savePref("theme"); applyTheme(); refreshSettings(); };
 // System theme: the CSS follows the OS by itself; the doc footer's theme buttons need redrawing.
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (PREFS.theme === "system") { applyDocTheme(); renderFooters(); } });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (PREFS.theme === "system") { applyDocTheme(); renderFooters(); $("#themeToggle").setAttribute("aria-pressed", isDarkUi()); } });
 $("#paletteBackdrop").onclick = e => { if (e.target.id === "paletteBackdrop") closePalette(); };
 $("#paletteInput").oninput = () => { palSel = 0; drawPalette(); };
 $("#paletteInput").onkeydown = e => {
@@ -1808,10 +1895,9 @@ document.addEventListener("keydown", e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
   if (e.key === "Escape" && $("#menu").classList.contains("show")) { closeMenu(true); return; }
-  if (e.key === "Escape" && $("#infoPopover").classList.contains("show")) {
-    const b = $($("#infoPopover").dataset.kind === "refs" ? "#refsBtn" : "#infoBtn");
-    closePopover(); if (b) b.focus(); return;
-  }
+  if (e.key === "Escape" && $("#infoPopover").classList.contains("show")) { closePopover(true); return; }
+  // Esc closes the phone drawer or the floating Browse panel, even from the filter box, and returns focus to its opener.
+  if (e.key === "Escape" && !e.target.closest("#paletteBackdrop") && (closeDrawer(true) || ($("#navPanel").contains(e.target) && $("#navPanel").classList.contains("floating") && (setFloating(false), true)))) return;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "/") { e.preventDefault(); openPalette(); }
   else if (e.key === "?") { const c = $("#fileCounter"); if (c) { e.preventDefault(); c.click(); } }
@@ -1820,6 +1906,14 @@ document.addEventListener("keydown", e => {
   else if (state.route && state.route.kind === "p" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { const b = $(e.key === "ArrowRight" ? "#nextBtn" : "#prevBtn"); if (b && !b.disabled) b.click(); }
 });
 window.addEventListener("hashchange", () => renderRoute());
+// Icons are decoration: their buttons and links carry the names. An SVG inside a rendered document is the author's, so it is left alone.
+function hideIcons(root) {
+  const mark = s => { if (!s.hasAttribute("aria-hidden") && !s.hasAttribute("role") && !s.closest(".md-body")) s.setAttribute("aria-hidden", "true"); };
+  if (root.matches("svg")) mark(root); else root.querySelectorAll("svg").forEach(mark);
+}
+hideIcons(document.body);
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) hideIcons(n); }))).observe(document.body, { childList: true, subtree: true });
+syncPanelInert(); $("#themeToggle").setAttribute("aria-pressed", isDarkUi());
 
 /* ───────────── Boot ───────────── */
 fetch("site-data.json", { cache: "no-cache" })
@@ -1830,12 +1924,12 @@ fetch("site-data.json", { cache: "no-cache" })
     $("#siteTitle").textContent = $("#navTitle").textContent = CONFIG.title || "Files";
     $("#ghChip").href = CONFIG.repoUrl || "#";
     $("#readmeChip").style.display = BY_PATH["README.md"] ? "" : "none";
-    document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("active", t.dataset.view === state.view)); // Settings > Start on tab
+    syncNavTabs(); // Settings > Start on tab
     $("#buildStamp").innerHTML = `Built ${esc(ago(CONFIG.builtAt))}` + (CONFIG.sha ? ` from <a href="${CONFIG.repoUrl}/commit/${CONFIG.sha}" target="_blank" rel="noopener">${esc(CONFIG.sha.slice(0, 7))}</a>` : "");
     renderRoute();
   })
   .catch(e => {
-    $("#mainBody").innerHTML = `<div class="error-banner">The file list did not load (${esc(e.message)}). Reload the page; if this keeps happening, check the latest Pages workflow run.</div>`;
+    $("#mainBody").innerHTML = `<div class="error-banner" role="alert">The file list did not load (${esc(e.message)}). Reload the page; if this keeps happening, check the latest Pages workflow run.</div>`;
   });
 </script>
 </body>

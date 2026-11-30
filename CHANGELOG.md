@@ -2,6 +2,20 @@
 
 All notable changes to repo-pages are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The action's inputs and the keys in `.github/repo-pages.json` are the public contract.
 
+## [Unreleased]
+
+### Added
+
+- **Keyboard and screen-reader fixes.** "Skip to content" and "Skip to the file tree" are now the first two Tab stops. Each kind of page has one heading and a `main` landmark, and a route change is announced. The info and Referenced by popovers are dialogs that take focus and give it back. Buttons with a state say whether they are pressed, settings rows are named groups, and icons and code line numbers are hidden from screen readers. A Markdown image with no alt text gets its file name.
+- **Keyboard checks.** `tests/run_keyboard_checks.mjs` presses real keys on the demo and runs on every pull request.
+
+### Fixed
+
+- **A hidden panel no longer takes focus.** Tab used to move into the collapsed panel and the closed phone drawer, which could not be seen.
+- **Focus no longer drops to the page.** Pressing Next kept focus only once, and closing the settings with the close button or the backdrop left focus nowhere. A disabled A+ or A− also dropped it. Each now keeps focus or moves it to a sensible neighbor.
+- **Esc closes the phone drawer and the Browse panel, and returns focus.** Before, only the toggle or picking a file closed the drawer, and closing the Browse panel left focus behind.
+- **Focus rings show everywhere.** Rings inside segmented buttons, the type filter, menus and the palette were clipped or matched the current item. Inputs and the width handle in forced-colors mode had none.
+
 ## [1.3.0] - 2026-11-29
 
 This release adds a generated file to every site and changes no action input or config key, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.3.0` tag points to.
