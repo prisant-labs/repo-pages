@@ -25,7 +25,7 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 
 - Markdown rendered with vendored `marked`, with every result passed through vendored DOMPurify.
 - Front matter `description` and `tags`, shown under the title and fed to search.
-- Find and the search page also match the headings of Markdown files. A heading result shows the file and the heading, with the matched words marked, and opens the file at that heading, which gets a tint and the words marked. Names and paths rank first, and each file shows its three best headings. The heading index loads the first time a reader opens Find or the search page, not when the site opens. If it cannot load, a note says "Searching names only" and name search works as before. A heading that appears twice in a file lands on the right one.
+- Find and the search page also match the headings of Markdown files. A heading result shows the file and the heading, with the matched words marked, and opens the file at that heading, which gets a tint and the words marked. Names and paths rank first, and each file shows its three best headings. The heading index loads the first time a reader opens Find or the search page, not when the site opens. If it cannot load, a note says "Searching names only" and name search works as before. A site built with `"search": false` in its config has no index, so it always searches names only. A heading that appears twice in a file lands on the right one.
 - An "On this page" outline, and reader controls for text size, width and document theme.
 - Views for CSV (sortable and filterable, with a chart), code, JSON, YAML, images, PDF and HTML, with download cards for other types.
 - Paired notes, in `hide` and `sidebar` modes.

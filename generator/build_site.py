@@ -31,7 +31,7 @@ adds the viewer, and writes site-data.json with each file's size, last change
 and first add (from one `git log` pass), Markdown front matter, and a map of
 renamed paths. It also writes _viewer/refs.json, which lists for each file the
 Markdown documents that link to it, and _viewer/search/, the headings of the
-published Markdown files. The viewer comes from --viewer, or from
+published Markdown files, unless the config sets "search" to false. The viewer comes from --viewer, or from
 .github/site/ without it.
 
 Uses only the Python standard library. Needs the full git history: in
@@ -877,6 +877,7 @@ CONFIG_TYPES = {
     "exclude": (list, "a list of strings"),
     "includeHidden": (bool, "true or false"),
     "sandboxHtml": (bool, "true or false"),
+    "search": (bool, "true or false"),
 }
 
 
@@ -981,12 +982,16 @@ def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None
     refs, found_broken = collect_refs(repo, files, data["renames"], [path for _, path in rows], scans)
     if broken is not None:
         broken.extend(found_broken)
-    docs, search = collect_headings(scans, files)
-    shards, kept = search_shards(docs)
-    if len(kept) < len(docs):  # more shards than the viewer reads: report the files that did not fit
-        search["skipped"] += [(d[0], "shard limit") for d in docs[len(kept):]]
-        search["files"], search["headings"] = len(kept), sum(len(d[1]) for d in kept)
-    search["shards"], search["bytes"] = len(shards), sum(len(t.encode("utf-8")) for _, t in shards)
+    shards: list[tuple[str, str]] = []
+    if cfg.get("search", True):
+        docs, search = collect_headings(scans, files)
+        shards, kept = search_shards(docs)
+        if len(kept) < len(docs):  # more shards than the viewer reads: report the files that did not fit
+            search["skipped"] += [(d[0], "shard limit") for d in docs[len(kept):]]
+            search["files"], search["headings"] = len(kept), sum(len(d[1]) for d in kept)
+        search["shards"], search["bytes"] = len(shards), sum(len(t.encode("utf-8")) for _, t in shards)
+    else:
+        search = {"off": True}
     if stats is not None:
         stats["search"] = search
     outputs: dict = {}
@@ -1088,7 +1093,12 @@ def skipped_lines(skipped: list[tuple[str, str]], limit: int = SEARCH_SKIP_LIMIT
     return lines
 
 
+SEARCH_OFF_LINE = 'Search index: off, because the site\'s settings set "search" to false.'
+
+
 def search_report(search: dict | None) -> list[str]:
+    if search and search.get("off"):
+        return ["", SEARCH_OFF_LINE]
     if not search or not search["shards"]:
         return []
     lines = ["", f"{search_line(search)}. It repeats only the heading text of published Markdown files."]
@@ -1163,7 +1173,9 @@ def main(argv: list[str] | None = None) -> int:
         if not step_summary:
             for p in redirected[:SEARCH_SKIP_LIMIT]:
                 print("  " + html.unescape(safe(clip(p))), file=sys.stderr)
-    if search and search["shards"]:
+    if search and search.get("off"):
+        print(SEARCH_OFF_LINE, file=sys.stderr)
+    elif search and search["shards"]:
         print(search_line(search) + ".", file=sys.stderr)
         skipped = search["skipped"]
         if skipped:

@@ -46,6 +46,7 @@ const CONFIGS = [
   '{"exclude": "a"}', '{"exclude": [1]}', '{"exclude": ["a", true]}', '{"includeHidden": "false"}',
   '{"includeHidden": 1.5}', '{"sandboxHtml": 0}', '{"title": "caf\\u00e9", "exclude": ["a"], "includeHidden": true}',
   '{"unknown": 1, "sandboxHtml": true}', '{"title": 1, "exclude": 2}',
+  '{"search": false}', '{"search": true}', '{"search": "false"}', '{"search": 0}',
 ];
 const PREFLIGHT = [];
 for (const repoVis of ["public", "private", "internal"])
@@ -94,6 +95,19 @@ try {
     H.reset();
     return out;
   }, { SETS, CONFIGS, PREFLIGHT });
+
+  // The search switch survives an import: false, then true, then a config with no search key, each through the page's own import.
+  for (const [text, on, written] of [['{"search": false}', false, false], ['{"search": true}', true, undefined], ['{"title": "Notes"}', true, undefined]]) {
+    await page.evaluate(() => window.__setup.reset());
+    await page.fill("#importBox", text);
+    await page.click("#importBtn");
+    const seen = await page.evaluate(() => ({ on: document.querySelector('[data-toggle="search"]').getAttribute("aria-checked"), config: window.__setup.configText() }));
+    let cfg = {};
+    try { cfg = JSON.parse(seen.config || "{}"); } catch { problems.push(`Importing ${text} exported text that is not JSON: ${seen.config}`); }
+    if (seen.on !== String(on)) problems.push(`Importing ${text} left the search switch at ${seen.on}, not ${on}`);
+    if (cfg.search !== written) problems.push(`Importing ${text} exported search ${JSON.stringify(cfg.search)}, not ${JSON.stringify(written)}`);
+  }
+  await page.evaluate(() => window.__setup.reset());
 
   // No sideways scroll at phone width.
   await page.setViewportSize({ width: 375, height: 800 });
