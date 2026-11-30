@@ -5,7 +5,7 @@ tags: [ideas, backlog, github-pages, repo-pages, features]
 
 # Ideas: Repo Pages
 
-None of these are commitments. Each idea says what it would give a reader and what it would take. Ideas marked **(built)** are in the viewer. Ideas marked **(in prototype)** were sketched in an early prototype and are not built.
+None of these are commitments. Each idea says what it would give a reader and what it would take. Ideas marked **(built)** are in the viewer. Ideas marked **(in prototype)** were sketched in an early prototype and are not built. Ideas marked **(in progress)** have a decided spec and are being built.
 
 ## Reading
 
@@ -67,7 +67,7 @@ Every idea here draws plain SVG in the viewer, so none of them loads anything fr
 | **Pinned files** | A short list of starred files at the top of the sidebar, kept in the browser | One more stored list, validated like History |
 | **Cache-busting by commit** | A reader never sees a stale file after a rebuild | Add the build SHA to file URLs |
 | **Split the viewer into modules** | Faster edits and reviews; no change for readers | Static ES modules served as they are, still no build step |
-| **Keyboard and screen-reader support** | Every file reachable without a mouse | Tree roles, focus order, visible focus |
+| **Keyboard and screen-reader support** (in progress) | Every file reachable without a mouse, and every control named for a screen reader | Tree roles, focus order and visible focus. The decided spec ships in two pull requests: accessibility fixes first, then tree keys and real links for list rows |
 | **Slack post on publish** | The team hears about new and changed docs | A workflow step after deploy that posts the recent list |
 | **GitHub Marketplace listing** | Adopters can find the Action by searching the Marketplace. The Action already works without a listing | The maintainer accepts the Marketplace Developer Agreement and ticks the publish box on a release. Undecided: list it when the project is announced, or treat listing as the announcement. If it ships, add the box to the release steps in `AGENTS.md` |
 
@@ -76,7 +76,7 @@ Every idea here draws plain SVG in the viewer, so none of them loads anything fr
 | Idea | What it gives | What it takes |
 |---|---|---|
 | **Sample repo and one-file demo** (built) | Develop the viewer, show it, and share screenshots using only sample content | [examples/](../examples/README.md) |
-| **Smoke test on the demo** | A viewer change that breaks a view fails before it ships | A Playwright script that opens each file type in the demo and checks for content and no console errors. [tests/run_browser_checks.mjs](../tests/run_browser_checks.mjs) checks settings behavior on one file so far |
+| **Smoke test on the demo** | A viewer change that breaks a view fails before it ships | A Playwright script that opens each file type in the demo and checks for content and no console errors. [tests/run_browser_checks.mjs](../tests/run_browser_checks.mjs) checks settings behavior and Referenced by, and [tests/run_render_check.mjs](../tests/run_render_check.mjs) renders one Markdown file on an ordinary build. No check opens each file type yet |
 | **Generator tests on the sample** | The rename, delete and backdated history are tested on a real repo, not a three-file fixture | Point `test_build_site.py` at a replay of `initech-history.json` |
 | **Demo built in CI** (built) | Every push to `main` publishes the current demo, and every pull request tests it | [.github/workflows/demo.yml](../.github/workflows/demo.yml) |
 | **Demo mode in the viewer** | No build-time swaps; the demo needs no anchors | The viewer reads an embedded data object when one is present. Costs a few lines in the real viewer |
