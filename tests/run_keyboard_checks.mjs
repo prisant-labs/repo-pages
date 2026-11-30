@@ -511,6 +511,17 @@ try {
     await page.mouse.click(5, 450); await page.waitForTimeout(100);
     s = await st();
     check("a backdrop click closes the palette and returns focus to its opener", !s.pal && s.id === "shareBtn", s.id);
+    // From See all results, t stays in the palette and Esc still returns focus to the opener.
+    await keyFocus(page, "#shareBtn");
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    await page.keyboard.type("tps"); await page.waitForTimeout(100);
+    await page.keyboard.press("Tab");
+    const onLink = (await page.evaluate(() => document.activeElement.id)) === "palAllLink";
+    await page.keyboard.press("t"); await page.waitForTimeout(100);
+    const tStays = (await st()).inPal;
+    await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+    s = await st();
+    check("from See all results, t stays in the palette and Esc returns focus to the opener", onLink && tStays && !s.pal && s.id === "shareBtn", JSON.stringify({ onLink, tStays, id: s.id }));
     await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
     await page.keyboard.type("tps"); await page.waitForTimeout(100);
     const pick = await page.evaluate(() => palRes[0] && palRes[0].f.path);

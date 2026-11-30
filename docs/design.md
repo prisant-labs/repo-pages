@@ -12,7 +12,7 @@ The screenshots use the Initech sample repo. They were taken before 1.2.0, so th
 ## Focus rings
 
 - **The default ring** is 2px of `--accent` with a 1px offset. Every ring needs at least 3 to 1 contrast with what it is drawn on, in both themes, and `tests/run_keyboard_checks.mjs` measures it.
-- **Inside a clipping container**, the ring is drawn inside the control instead, with a -2px offset. This covers segmented buttons, the type filter, menu items and the palette input, whose containers have `overflow: hidden`.
+- **Inside a clipping container**, the ring is drawn inside the control instead, with a -2px offset. This covers segmented buttons, the type filter, menu items and the palette input, whose containers have `overflow: hidden`. It also covers the CSV column buttons, which fill their sticky header cells inside a scrolling box.
 - **On a pressed button** whose background is `--accent`, the inset ring uses `--surface`, so it does not vanish into the button.
 - **Menu items** show the ring on focus. The current item keeps its tint and has no ring, so the two never look the same.
 - **Text inputs** show the outset ring as well as their accent border.

@@ -2020,6 +2020,8 @@ const stepsFiles = a => !a || a === document.body || a === document.documentElem
 document.addEventListener("keydown", e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
+  // While Find is open, no shortcut reaches the page behind it. Esc from See all results closes it and returns focus too.
+  if ($("#paletteBackdrop").classList.contains("show")) { if (e.key === "Escape") { e.preventDefault(); closePalette(true); } return; }
   if (e.key === "Escape" && $("#menu").classList.contains("show")) { closeMenu(true); return; }
   if (e.key === "Escape" && $("#infoPopover").classList.contains("show")) { closePopover(true); return; }
   // Esc closes the phone drawer or the floating Browse panel, even from the filter box, and returns focus to its opener.
