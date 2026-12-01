@@ -258,7 +258,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 - A folder tree, plus New, Updated, Authors and History tabs built from commits.
 - A view for each file type, as the table below shows.
 - Breadcrumb menus, a file jump list, folder pages and a command palette (`/` or Cmd+K).
-- A map of the repository, with each file sized by its bytes and colored by type.
+- A map of the repository, with each file sized by its bytes and colored by type or by how long ago it changed.
 - Mermaid diagrams in Markdown, drawn in the page's theme, with the source a click away.
 - Paired notes, which show `page.md` beside `page.html`.
 - A "Referenced by" button on any file that other documents link to, even a PDF or a CSV, with the sentence that links to it.

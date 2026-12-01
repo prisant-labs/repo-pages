@@ -46,6 +46,8 @@ Defaults are in bold. Every key uses the `rp.` prefix.
 | Documents | Text size | 4 options | S 80%, **M 100%**, L 120%, XL 150% | `rp.md.textScale` |
 | Documents | Width | 3 options | Narrow, **Normal**, Full | `rp.md.width` |
 | Documents | Doc theme | 3 options | **Match**, Light, Dark | `rp.md.theme` |
+| Map | Color | 2 options in the map's toolbar | **File type**, Last change | `rp.map.color` |
+| Map | Area | 2 options in the map's toolbar | **Square root**, Actual size | `rp.map.scale` |
 
 ## Storage
 
@@ -102,6 +104,15 @@ Do not change the root font size to do this. Document styles use `rem` as well, 
 ### Single-key shortcuts
 
 WCAG 2.1.4 (Character Key Shortcuts) asks for a way to turn off shortcuts that use a single printable key. The switch covers `/`, `?`, `[` and `t`. It is on by default. When it is off, those keys do nothing at all, and Ctrl+K and Cmd+K still open Find. Reset turns it back on. The hint under the switch lists the keys, from the same list the code uses. [The decision record](internal/decisions/0001-single-key-shortcuts.md) gives the reasons.
+
+## Map
+
+The two map settings sit in a toolbar above the map and not in the Settings popover, because they belong to that view and mean nothing elsewhere. They go through `KEYS` and `PREF_SPEC` like every other setting, so a stored value that is not one of the allowed strings falls back to the default, and Reset to defaults sets both back, including on a map that is open. [The decision record](internal/decisions/0003-map-age-color.md) says why the controls are in the toolbar, why age steps are ranks and why the colors are new tokens.
+
+- **Color** is `type` or `age`. Type colors a file by its file type. Age colors it by how long ago it last changed, in five steps that hold about equal numbers of the folder's files. See [Map colors and layout](design.md#map-colors-and-layout) for the steps and their contrast.
+- **Area** is `sqrt` or `linear`. Square root sizes a file by the square root of its bytes. Linear sizes it by its bytes. A folder is the sum of its files in both, and the details line and the table always show true sizes.
+- **The controls.** Each choice is a group of two real buttons with `aria-pressed`, named by the word "Color" or "Area". Choosing one changes the setting, its stored copy, the pressed state, the legend and the map in place. The page is not redrawn, so focus stays on the button, and the choice is announced, for example "Map colored by last change, area by square root of size".
+- **Age is not only color.** Each cell's name, the details line and the table's Updated column give the age in words, and on a phone the Updated column stays visible while the map is colored by age.
 
 ## Tree
 
@@ -257,7 +268,7 @@ These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real ke
 - **The mouse in the tree.** A click does not leave focus in the tree, as before, so the arrow keys keep stepping files after a click. This holds when the clicked row already had keyboard focus too.
 - **Reveal and focus.** While a tree row has keyboard focus, a route change keeps that row in view. Otherwise Reveal the open file scrolls the open file's row into view.
 - **Picks from the panel.** Enter on the open file's own row closes the phone drawer and the Browse panel too, though the same-page route rebuilds the tree at once.
-- **The map.** `#/map` and `#/map/<folder>` show one `h1` in the header, "Map of" and the folder, and announce "Opened Map of" and the folder. A folder that does not exist shows an alert, the heading "Map: name is not a folder", and its own announcement. Every cell is a real link (`a`) named by its path, its size and its type, or for a folder its file count and size. A cell too small for text has the name and no text. The cell that holds the files too small to draw is named with its file count and is a link that zooms in, or at the top level a button that moves focus to the table. Exactly one cell has `tabindex="0"`, and a redraw keeps it on the same cell. Down and Right move to the next cell in layout order, Up and Left to the previous one, and Home and End to the first and last. Layout order is each folder strip followed by its children, so it is not always the order across the screen. The cell that gets focus scrolls into view with `block: nearest`. Shift, Alt, Ctrl and Cmd pass through. Enter on a file cell opens the file, and Enter on a folder cell zooms the map. Both move focus to the content, and so does Back when a cell had focus. Left and Right never step files from a cell. The details line is not a live region, so moving across cells does not repeat it. A table of the folder's contents sits under the map as the way to reach each item without it, and it says how many rows it leaves out and offers Show all. Focus rings on a cell are two rings, so they show on any fill.
+- **The map.** `#/map` and `#/map/<folder>` show one `h1` in the header, "Map of" and the folder, and announce "Opened Map of" and the folder. A folder that does not exist shows an alert, the heading "Map: name is not a folder", and its own announcement. Every cell is a real link (`a`) named by its path, its size and its type, or for a folder its file count and size. A cell too small for text has the name and no text. The cell that holds the files too small to draw is named with its file count and is a link that zooms in, or at the top level a button that moves focus to the table. Exactly one cell has `tabindex="0"`, and a redraw keeps it on the same cell. Down and Right move to the next cell in layout order, Up and Left to the previous one, and Home and End to the first and last. Layout order is each folder strip followed by its children, so it is not always the order across the screen. The cell that gets focus scrolls into view with `block: nearest`. Shift, Alt, Ctrl and Cmd pass through. Enter on a file cell opens the file, and Enter on a folder cell zooms the map. Both move focus to the content, and so does Back when a cell had focus. Left and Right never step files from a cell. The details line is not a live region, so moving across cells does not repeat it. A table of the folder's contents sits under the map as the way to reach each item without it, and it says how many rows it leaves out and offers Show all. Focus rings on a cell are two rings, so they show on any fill. The color and area toolbar comes before the map in the Tab order, as two groups of buttons that Space and Enter press, and pressing one leaves focus on it.
 - **Popovers.** The info and Referenced by popovers are dialogs named "File info" and "Referenced by N files". Opening one moves focus into it. Esc, or Tab past the last item, or Shift+Tab past the first, closes it and returns focus to its button.
 - **Focus after a route change.** The header row is rebuilt on every route, so a focused Next, Previous, counter or panel button is found again by its id. When Next becomes disabled, focus moves to Previous. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
 - **Settings.** The close button, Esc and a click on the backdrop each return focus to the gear. The panel is not modal, so Tab can leave it without closing it.
@@ -295,6 +306,7 @@ All keys come from the `KEYS` constant in the viewer. The prefix changes in one 
 | `rp.tree.typeBadges`, `rp.tree.folderCounts`, `rp.tree.wrapNames`, `rp.tree.reveal` | Other tree display settings |
 | `rp.nav.defaultTab`, `rp.nav.recentDays` | Lists |
 | `rp.md.theme`, `rp.md.textScale`, `rp.md.width` | Documents |
+| `rp.map.color`, `rp.map.scale` | Map |
 | `rp.tree.open`, `rp.nav.collapsed`, `rp.nav.width`, `rp.notes.mode`, `rp.history` | Remembered state |
 
 Browser storage is shared by origin. Project sites under one domain share an origin, so they also share these preferences. That includes every site under a single custom domain. A per-site prefix would keep them apart, and that is not built.
