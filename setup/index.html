@@ -287,7 +287,7 @@ const OPTIONS = [
   { id: "exclude", sec: "content", where: "config", key: "exclude", type: "list", def: [], label: "Exclude patterns", hint: "One per line. ** spans folders, * and ? stay inside one folder, and every pattern matches the whole path from the root. Added to the defaults .github/**, **/.DS_Store and **/.gitkeep.", source: "generator/build_site.py glob_to_regex" },
   { id: "includeHidden", sec: "content", where: "config", key: "includeHidden", type: "toggle", def: false, label: "Publish hidden files", hint: "includeHidden. Files and folders whose names start with a dot. .github/** stays excluded either way.", source: "generator/build_site.py is_published" },
   { id: "sandboxHtml", sec: "content", where: "config", key: "sandboxHtml", type: "toggle", def: false, label: "Sandbox HTML pages", hint: "sandboxHtml. HTML then runs in the viewer with no access to the site's origin. Turn it on for HTML you do not fully trust.", source: "SECURITY.md, viewer/index.html renderFile" },
-  { id: "search", sec: "content", where: "config", key: "search", type: "toggle", def: true, since: "v1.4.0", label: "Build a search index of headings", hint: "search. Lets Find match headings inside Markdown files. It repeats only text the site already publishes.", source: "generator/build_site.py CONFIG_TYPES" },
+  { id: "search", sec: "content", where: "config", key: "search", type: "toggle", def: true, since: "v1.4.0", label: "Build a search index of Markdown text", hint: "search. Lets Find match the headings, paragraphs, list items and table rows of Markdown files, never code. It repeats only text the site already publishes.", source: "generator/build_site.py CONFIG_TYPES" },
   { id: "writeAll", sec: "content", where: "tool", type: "toggle", def: false, label: "Write every key, even at its default", hint: "Off writes only the keys you changed. On writes the full object, as the README example does.", source: "this page" },
 
   // Advanced workflow
@@ -876,7 +876,7 @@ function summaryHtml(C, list, cfgText, dep) {
   items.push(`The site is titled “${esc(name)}”${s.title ? "" : ", the repository's name"}${s.description ? `, with the description “${esc(s.description)}”` : ""}.`);
   const ex = cleanExclude(s.exclude);
   items.push(`It publishes every tracked regular file except <code>.github/**</code>, ${s.includeHidden ? "" : "hidden files, "}<code>.DS_Store</code> and <code>.gitkeep</code> files${ex.length ? `, and ${ex.map(p => `<code>${esc(p)}</code>`).join(", ")}` : ""}. Symlinks and submodules are skipped.`);
-  if (!s.search) items.push("The site is built without a search index of headings, so Find matches file names, paths, descriptions and tags only.");
+  if (!s.search) items.push("The site is built without a search index of Markdown text, so Find matches file names, paths, descriptions and tags only.");
   items.push(s.sandboxHtml ? "HTML pages run in a sandbox inside the viewer, with no access to the site's origin." : "HTML pages run on the site's own origin.");
   if (list) { const n = list.out.filter(r => r.status === "pub" || r.status === "flag").length; items.push(`From the pasted list, ${n} of ${list.out.length} files would be published.`); }
   const steps = [];

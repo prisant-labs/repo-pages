@@ -162,7 +162,7 @@ Work on a new branch, and do not push to the default branch.
      comment shows.
    - If I named exclusions or a title, write `.github/repo-pages.json` with the keys
      `title` and `exclude`. If this repository holds HTML I may not fully trust, add
-     `"sandboxHtml": true` and tell me. If I do not want a search index of headings
+     `"sandboxHtml": true` and tell me. If I do not want a search index of Markdown text
      published, add `"search": false`.
    - If I made the files with the setup page at
      https://projects.prisantlabs.com/repo-pages/setup/, use mine instead, and still show me what they change.
@@ -288,7 +288,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 
 **What is `_viewer/refs.json`?** It lists which published Markdown files link to which published files, with about 160 characters of text around each link. The Referenced by button reads it. It repeats only text that is already on the site, and a link to an unpublished file is left out, so it never names one.
 
-**What is `_viewer/search/`?** It holds the search index: the heading text of your published Markdown files, with each heading's line and level, in a few JSON files. It repeats only text that is already on the site, and a file that is excluded, hidden or not published is never in it. Find and the search page load it the first time a reader uses them, and match its headings beside file names. Set `search` to `false` in `.github/repo-pages.json` and the build writes no index, with Find matching file names, paths, descriptions and tags only.
+**What is `_viewer/search/`?** It holds the search index: the headings, paragraphs, list items and table rows of your published Markdown files, with each one's line, in a few JSON files. Code blocks and diagrams are left out, and so is a passage that repeats in more than five files, such as a footer. It repeats only text that is already on the site, and a file that is excluded, hidden or not published is never in it. On prose-heavy documentation it is about as large as the Markdown itself before compression and about a third of it compressed, and it is capped at 256 KB per file and 20 MB per site. Find and the search page load it the first time a reader uses them, and match its text beside file names. Set `search` to `false` in `.github/repo-pages.json` and the build writes no index, with Find matching file names, paths, descriptions and tags only.
 
 **Are Mermaid diagrams drawn?** Yes. A `mermaid` code block becomes a diagram in the page's theme, with its source behind a Source toggle. The library is 2.85 MB, so the build copies it only into a site whose Markdown has a diagram, and a reader's browser loads it only on a page that has one. Mindmap, architecture and zenuml diagrams show their source. Mermaid runs in a sandboxed frame whose policy blocks every load, and the drawing is shown as an image, so a diagram that names an image or style at another address does not fetch it, and an image shape shows its source. That was tested against the known cases in Edge only. A wide diagram keeps its size and scrolls sideways. An image in Markdown is different: one with a full URL loads from that host.
 
