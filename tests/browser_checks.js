@@ -1153,7 +1153,7 @@ window.rpChecks = async function rpChecks() {
         return (groups.length === 2 && names.join() === "Color,Area" && btns.length === 4 && btns.every(b => b.type === "button" && b.hasAttribute("aria-pressed") && b.tabIndex >= 0 && b.textContent.trim()) && per.every(l => l.length === 2 && l.filter(b => b.getAttribute("aria-pressed") === "true").length === 1) && !!bar && !bar.contains(q(".map-tools")))
           || JSON.stringify({ n: groups.length, names, btns: btns.length });
       });
-      await attempt("the toolbar is not in the settings popover", () => { const s = q("#settingsBody"); return !!s && !s.querySelector("[data-pref=mapColor], [data-pref=mapScale]") && !/Last change|Actual size/.test(s.textContent) || "found in the popover"; });
+      await attempt("the toolbar is not in the settings popover", () => { const s = q("#settingsBody"); return !!s && !!q(".map-tools") && !s.querySelector("[data-pref=mapColor], [data-pref=mapScale]") && !/Last change|Actual size/.test(s.textContent) || "missing toolbar or found in the popover"; });
       await attempt("choosing a color or an area changes the setting, its storage, the pressed button and the status, and keeps the page and the button", async () => {
         if (!await visit("#/map", rootMap)) return "no map";
         const hash = location.hash, btn = q('.map-tools [data-pref="mapColor"][data-val="age"]'), out = [];

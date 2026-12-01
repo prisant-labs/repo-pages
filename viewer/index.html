@@ -648,6 +648,7 @@
     .notes-side { display: none; }
     .csv-wrap { padding: 1rem 16px; }
     .hide-sm { display: none !important; }
+    .map-page[data-color="age"] .m-share { display: none; } /* age keeps the Updated column on a phone, so the share (also in the details line) gives way and the name does not break mid-word */
   }
 </style>
 </head>
@@ -2149,7 +2150,7 @@ const mapCells = (node, W, H) => mapPlan(node, W, H).map(e => mapCell(e.n, e.r, 
 function mapRows(node, limit) {
   return node.kids.slice().sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path)).slice(0, limit).map(k => {
     const share = node.bytes ? (100 * k.bytes / node.bytes).toFixed(1) + "%" : "-";
-    return `<tr><td><div class="namecell">${k.file ? tbadge(k.file) : FOLDER_SVG}<a href="${esc(k.file ? pageHref(k.path) : mapHref(k.path))}">${esc(k.name)}</a></div></td><td class="muted">${k.file ? GROUP_LABEL[k.file.group] : "Folder, " + filesWord(k.files)}</td><td class="num muted">${fmtBytes(k.bytes)}</td><td class="num muted">${share}</td><td class="num muted hide-sm">${ago(k.last)}</td></tr>`;
+    return `<tr><td><div class="namecell">${k.file ? tbadge(k.file) : FOLDER_SVG}<a href="${esc(k.file ? pageHref(k.path) : mapHref(k.path))}">${esc(k.name)}</a></div></td><td class="muted">${k.file ? GROUP_LABEL[k.file.group] : "Folder, " + filesWord(k.files)}</td><td class="num muted">${fmtBytes(k.bytes)}</td><td class="num muted m-share">${share}</td><td class="num muted hide-sm">${ago(k.last)}</td></tr>`;
   }).join("");
 }
 const mapDay = t => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -2179,7 +2180,7 @@ function renderMap(r) {
     ${node.kids.length ? `<div class="map-tools">${opt("mapColorL", "Color", "mapColor", [["type", "File type"], ["age", "Last change"]])}${opt("mapScaleL", "Area", "mapScale", [["sqrt", "Square root"], ["linear", "Actual size"]])}</div>
     <div class="map-box" id="mapBox" role="group" aria-label="Map of ${esc(r.path || "the repository")}"></div><div class="map-info" id="mapInfo">Hover or focus a cell to see its details.</div>
     <div class="map-key" id="mapKey">${mapKey(node, r.path)}</div>
-    <h2 id="mapTable" tabindex="-1">Contents by size</h2><table class="files"><thead><tr><th>Name</th><th>Type</th><th class="num">Size</th><th class="num">Share</th><th class="num hide-sm">Updated</th></tr></thead><tbody id="mapRows">${mapRows(node, MAP_ROWS)}</tbody></table>${note}` : `<p class="muted">No published files in this folder.</p>`}</div>`;
+    <h2 id="mapTable" tabindex="-1">Contents by size</h2><table class="files"><thead><tr><th>Name</th><th>Type</th><th class="num">Size</th><th class="num m-share">Share</th><th class="num hide-sm">Updated</th></tr></thead><tbody id="mapRows">${mapRows(node, MAP_ROWS)}</tbody></table>${note}` : `<p class="muted">No published files in this folder.</p>`}</div>`;
 }
 let mapWatch = null, mapSync = null; // mapSync: redraw the open map after a setting changes elsewhere, as Reset does
 function startMap(r, token) {
