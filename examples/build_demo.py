@@ -96,7 +96,7 @@ EMBED_JS = """window.RP_EMBED = (() => {
   // The data file and every generated side file it lists under "outputs", such as _viewer/refs.json.
   const GENERATED = { "site-data.json": DATA, ...__GENERATED__ };
   const realFetch = window.fetch.bind(window);
-  window.fetch = (input, init) => typeof input === "string" && Object.hasOwn(GENERATED, input)
+  window.fetch = (input, init) => typeof input === "string" && Object.prototype.hasOwnProperty.call(GENERATED, input)
     ? Promise.resolve(new Response(JSON.stringify(GENERATED[input]), { headers: { "Content-Type": "application/json" } }))
     : realFetch(input, init);
   return { url, enc };

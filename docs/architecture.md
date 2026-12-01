@@ -33,7 +33,7 @@ flowchart LR
 | Generator | `generator/build_site.py` | Copies published files, adds the viewer, and writes `site-data.json`, `_viewer/refs.json` and the search shards under `_viewer/search/` |
 | Generator tests | `generator/test_build_site.py` | Standard library `unittest` tests that build temporary repositories |
 | Sample | `examples/initech/`, `examples/initech-history.json` | 88 parody files, and a script of 41 commits that gives them a history |
-| Demo build | `examples/build_demo.py` | Replays the history, runs the generator and folds everything into one page |
+| Demo build | `examples/build_demo.py` | Replays the history, runs the generator and folds the site into one page, with the Mermaid library and its license published beside it in `_viewer/vendor/` |
 | Browser checks | `tests/browser_checks.js` | Settings behavior, Referenced by, search-index and map checks that run inside the page. The runner prints the current count |
 | Check runner | `tests/run_browser_checks.mjs` | Opens a build or a URL in a browser and fails on any failed check |
 | Engine choice | `tests/browser_engine.mjs` | Every runner launches its browser through it. `RP_BROWSER_ENGINE` picks Chromium, Firefox or WebKit, and `RP_BROWSER_CHANNEL` picks an installed Chromium browser. In Firefox and WebKit, one keyboard check that reads Chromium's accessibility tree skips by name. In WebKit, Tab skips links by default, as in Safari, so the keyboard checks stop at the first popover |
