@@ -2622,7 +2622,7 @@ function passageSnip(text, terms) {
 const passageLine = r => `<span class="sr-only">${r.p.kind === "r" ? "Table row" : "Text"}: </span>${passageSnip(r.p.text, r.terms)}${moreLine(r)}`;
 const contentLine = r => r.h ? headingLine(r) : passageLine(r);
 
-/* ───────────── Search (names, folders, descriptions, tags and headings) ───────────── */
+/* ───────────── Search (names, folders, descriptions, tags, headings and Markdown text) ───────────── */
 function searchFiles(q, group, folder) {
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
@@ -2845,11 +2845,15 @@ function findPassage(root, head, ps, hl) {
   const words = b => b.words || (b.words = blockWords(b.el));
   const section = head ? all.filter(b => b.under === head) : all.filter(b => !b.under);
   const pick = (list, key) => { let best = null; for (const b of list) if (words(b).includes(key) && (!best || words(b).length < words(best).length)) best = b; return best; };
+  const has = b => terms.length && terms.every(t => words(b).includes(" " + t));
   for (let n = keys.length; n >= Math.min(3, keys.length) && n > 0; n = n > 6 ? 6 : n - 1) {
     const key = " " + keys.slice(0, n).join(" "), found = pick(section, key) || pick(all, key); // the last word may be cut, so it matches as a start
-    if (found) return found.el;
+    if (!found) continue;
+    if (!terms.length || has(found)) return found.el;
+    // A passage that runs on past its first block, such as rows of an HTML table, may hold the words a little further on.
+    const at = all.indexOf(found), next = all.slice(at + 1, at + 13).filter(b => b.under === found.under && has(b));
+    return (next.length ? next.reduce((a, b) => words(b).length < words(a).length ? b : a) : found).el;
   }
-  const has = b => terms.length && terms.every(t => words(b).includes(" " + t));
   const near = section.find(has) || all.find(has);
   return near ? near.el : null;
 }

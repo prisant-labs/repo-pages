@@ -1373,6 +1373,21 @@ window.rpChecks = async function rpChecks() {
             });
           } finally { SEARCH.docs = saved; }
         });
+        await attempt("a passage that runs on into a table lands on the row that holds the words", async () => {
+          // A table written without leading pipes reads as one paragraph to the generator, but marked renders a paragraph and a table.
+          const body = "# Title\n\nCaption words for the birds\nName | Kind\n---|---\nrobin | songbird\npenguin | seabird\n\n" + padding;
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Title", 1], ["p", 3, 0, "Caption words for the birds Name | Kind ---|--- robin | songbird penguin | seabird"]]]] });
+          try {
+            const hit = searchPassages("penguin", "all", "all")[0];
+            return await withDoc(body, async () => {
+              location.hash = "#/"; await wait(100);
+              if (!hit || !await visit(resultHref(hit), () => q(".md-body .hit"))) return "no marked passage";
+              const t = q(".md-body .hit");
+              return (t.tagName === "TR" && /penguin/.test(t.textContent) && !!t.querySelector("mark.hit-mark")) || t.tagName + ": " + t.textContent.slice(0, 60);
+            });
+          } finally { SEARCH.docs = saved; }
+        });
         await attempt("routes read a passage's first words, with or without an anchor", () => {
           const at = h => { location.hash = h; return parseRoute(); };
           const one = at("#/p/" + tps + "#?hl=a&ps=b%20c"), two = at("#/p/" + tps + "#h-x?n=1&hl=a&ps=d"), three = at("#/p/" + tps + "#h-y");
