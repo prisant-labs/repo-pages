@@ -1503,8 +1503,9 @@ function csvChart(box, plan) {
   plot.addEventListener("blur", () => { if (cur) cur.unmark(); });
   plot.addEventListener("keydown", e => {
     if (!cur || !cur.n) return;
-    const to = { ArrowRight: pos + 1, ArrowLeft: pos - 1, Home: 0, End: cur.n - 1 }[e.key];
-    if (to === undefined) return;
+    const keys = { ArrowRight: pos + 1, ArrowLeft: pos - 1, Home: 0, End: cur.n - 1 };
+    if (!own(keys, e.key)) return; // an own key only, so a synthetic "constructor" key is ignored
+    const to = keys[e.key];
     e.stopPropagation(); // Left and Right never step files from here
     if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); cur.mark(Math.max(0, Math.min(to, cur.n - 1)), true); }
   });
