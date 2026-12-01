@@ -897,23 +897,37 @@ class DemoEmbedTests(unittest.TestCase):
             self.assertIn(f"__{name}__", demo.EMBED_JS)  # the placeholders the build fills are the ones the template holds
         self.assertEqual(sorted(set(re.findall(r"__([A-Z]+)__", demo.EMBED_JS))), ["DATA", "FILES", "GENERATED"])
 
-    def test_the_demo_carries_the_mermaid_license_inside_its_script(self):
+    def test_the_demo_publishes_mermaid_beside_the_page_and_never_inlines_it(self):
         demo_spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")
         demo = importlib.util.module_from_spec(demo_spec)
         demo_spec.loader.exec_module(demo)
         vendor = SCRIPT.parent.parent / "viewer/vendor"
-        notice = (vendor / "LICENSE-mermaid").read_text(encoding="utf-8")
-        self.assertNotIn("*/", notice)  # it sits in a /*! ... */ comment
-        library = next(vendor.glob("mermaid-*.js"))
-        tag = demo.vendor_script(library)
-        # Inert text with the license first: the viewer runs it only inside its sandboxed diagram frame.
-        self.assertTrue(tag.startswith('<script type="text/plain" id="rp-mermaid-lib">\n/*!\n' + notice + "*/\n"))
-        self.assertIn("Copyright (c) 2014 - 2022 Knut Sveidqvist", tag)
-        self.assertEqual(tag.lower().count("</script"), 1)  # only the closing tag: nothing inside can end it early
-        # The library holds "<!--". After one, a "<script" inside would make the parser skip the real closing tag.
-        self.assertEqual(tag.lower().count("<script"), 1)
-        self.assertNotIn("Knut Sveidqvist", demo.vendor_script(next(vendor.glob("marked-*.js"))))  # only Mermaid gains it
-        self.assertNotIn("<!--", tag)  # escaped, so nothing after it can change how the closing tag is read
+        # The 2.85 MB library stays out of the page, so a visitor downloads it only for a page with a diagram.
+        with self.assertRaises(SystemExit):
+            demo.vendor_script(next(vendor.glob("mermaid-*.js")))
+        self.assertTrue(demo.vendor_script(next(vendor.glob("marked-*.js"))).startswith("<script>\n"))
+        with tempfile.TemporaryDirectory() as tmp:
+            site, out = Path(tmp) / "site", Path(tmp) / "out" / "index.html"
+            (site / "_viewer/vendor").mkdir(parents=True)
+            (site / "_viewer/vendor/mermaid-2.0.0.tiny.js").write_text("// new")
+            (site / "_viewer/vendor/LICENSE-mermaid").write_text("MIT")
+            (site / "_viewer/vendor/marked-1.0.0.min.js").write_text("// marked")
+            stale = out.parent / "_viewer/vendor"
+            stale.mkdir(parents=True)
+            (stale / "mermaid-1.0.0.tiny.js").write_text("// old")
+            (stale / "keep.txt").write_text("not ours")
+            written = demo.publish_mermaid(site, out)
+            # The same fixed URL an ordinary build serves, with its license beside it: a site gets both or neither.
+            self.assertEqual(sorted(p.name for p in written), ["LICENSE-mermaid", "mermaid-2.0.0.tiny.js"])
+            self.assertEqual(sorted(p.name for p in stale.iterdir()), ["LICENSE-mermaid", "keep.txt", "mermaid-2.0.0.tiny.js"])
+            self.assertEqual((stale / "mermaid-2.0.0.tiny.js").read_text(), "// new")
+            (site / "_viewer/vendor/LICENSE-mermaid").unlink()
+            with self.assertRaises(SystemExit):
+                demo.publish_mermaid(site, out)
+            # A site with no diagram has no library, and the demo then publishes none.
+            (site / "_viewer/vendor/mermaid-2.0.0.tiny.js").unlink()
+            self.assertEqual(demo.publish_mermaid(site, out), [])
+            self.assertEqual(sorted(p.name for p in stale.iterdir()), ["keep.txt"])
 
     def test_script_text_escapes_script_tags_and_comment_openers_in_any_case(self):
         demo_spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")

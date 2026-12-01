@@ -68,8 +68,15 @@ jobs:
       - name: Test the generator
         run: python generator/test_build_site.py
 
+      # The demo page inlines everything but the 2.85 MB Mermaid library, which it publishes
+      # with its license at _viewer/vendor/ beside the page. The artifact is all of _site/,
+      # so both files ship; the browser checks fetch the library from there.
       - name: Build the demo
-        run: python examples/build_demo.py --viewer viewer --generator generator/build_site.py
+        run: |
+          python examples/build_demo.py --viewer viewer --generator generator/build_site.py
+          test -f _site/index.html
+          ls _site/_viewer/vendor/mermaid-*.js
+          test -f _site/_viewer/vendor/LICENSE-mermaid
 
       - name: Install Playwright and Chromium
         run: |
@@ -77,7 +84,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       # The demo inlines marked and DOMPurify, so its checks cannot see a broken loader
-      # path. The site the action built loads them by URL, as every published site does.
+      # path for them. The site the action built loads them by URL, as every published site does.
       - name: Check that Markdown renders on the site the action built
         env:
           SITE: ${{ steps.action.outputs.site_path }}

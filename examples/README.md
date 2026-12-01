@@ -1,5 +1,5 @@
 ---
-description: The Initech sample repo, its commit script, and the script that builds the self-contained repo-pages demo from them.
+description: The Initech sample repo, its commit script, and the script that builds the repo-pages demo from them.
 tags: [examples, sample-data, demo, fixture, initech]
 ---
 
@@ -11,7 +11,7 @@ A sample repo for building, testing and showing repo-pages. It is a parody of th
 |---|---|
 | [initech/](initech/) | 88 files: the intranet of Initech, a parody software company. Markdown with front matter, CSV, JSON, YAML, Python, SQL, shell, a Makefile, SVG, PNG, PDF, a zip and two HTML pages with paired notes |
 | [initech-history.json](initech-history.json) | The commit script: 41 commits by 9 authors, including a rename and a delete. Paths are the names at the time of the commit; dates are days before the build |
-| [build_demo.py](build_demo.py) | Replays the history into a temporary git repo, runs the real generator, and writes one self-contained page to `_site/index.html` |
+| [build_demo.py](build_demo.py) | Replays the history into a temporary git repo, runs the real generator, and writes one page to `_site/index.html`, with the Mermaid library and its license beside it in `_site/_viewer/vendor/` |
 
 ## Build the demo
 
@@ -19,7 +19,7 @@ A sample repo for building, testing and showing repo-pages. It is a parody of th
 python3 examples/build_demo.py --viewer viewer --generator generator/build_site.py
 ```
 
-`--viewer` is the folder with the viewer's `index.html` and `vendor/`. `--generator` is `build_site.py`. The build needs only the Python standard library and git. It swaps three lines in the viewer so files load from the page instead of the server, and it stops if any of those lines has changed. It also adds a `noindex` tag, which stays until the project is announced.
+`--viewer` is the folder with the viewer's `index.html` and `vendor/`. `--generator` is `build_site.py`. The build needs only the Python standard library and git. It swaps three lines in the viewer so files load from the page instead of the server, and it stops if any of those lines has changed. It also adds a `noindex` tag, which stays until the project is announced. Everything but the 2.85 MB Mermaid library is inlined into the page. The library goes to `_site/_viewer/vendor/`, and the viewer fetches it only for a page with a diagram, so serve the folder, for example with `python3 -m http.server 8000 --directory _site`, to see the org chart drawn. Opened from disk, the page shows the diagram's source.
 
 ## Changing the sample
 

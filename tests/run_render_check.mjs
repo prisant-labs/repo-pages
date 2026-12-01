@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* Check that an ordinary built site, the kind the action publishes, serves what each page needs.
 
-   The browser checks run against the demo, which inlines marked, DOMPurify, Mermaid and every
-   generated side file into the page. An ordinary site loads them by URL instead, so a wrong
-   MARKED_SRC or MERMAID_SRC, a wrong name under "outputs" or a missing shard would pass the browser
+   The browser checks run against the demo, which inlines marked, DOMPurify and every generated
+   side file into the page. An ordinary site loads them by URL instead, so a wrong MARKED_SRC, a
+   wrong name under "outputs" or a missing shard would pass the browser
    checks while every published site broke. This check opens a list of routes on an ordinary build.
    Each entry is a route plus the requests that route must make, and it fails on any miss.
 
@@ -304,7 +304,7 @@ const fixtures = [
       "README.md": "# Fixture\n\n" + DIAGRAM,
       "page.html": "<!doctype html><title>Page</title><p>A page with notes.</p>\n",
       "page.md": "# Notes\n\n" + DIAGRAM,
-      // An element with the id of the demo's inert library copy. An ordinary site must never run it.
+      // An element with the id an earlier demo read its library from. No site may ever run it.
       "poison.md": '# Poison\n\n<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "" }) };\nsetTimeout(() => { location.href = "https://rp-beacon.invalid/poison"; }, 50);</pre>\n\n' + DIAGRAM,
     },
     checks: lib => [
