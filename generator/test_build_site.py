@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -937,6 +938,83 @@ class DemoEmbedTests(unittest.TestCase):
         self.assertEqual(got, 'a="<\\/Script>"; b="\\x3CSCRIPT src=x>"; c=/\\x3C!--/; d="<\\/sCrIpT"')
         for bad in ("</script", "<script", "<!--"):
             self.assertNotIn(bad, got.lower())
+
+
+class PassageScanTests(unittest.TestCase):
+    """The search scan against what marked 18.2.1 shows. Each expected result was checked by rendering the input with
+    the vendored marked, and each test failed on the scan it guards against."""
+
+    def scan(self, text):
+        scan = module.scan_markdown(text)
+        return [h["text"] for h in scan["headings"]], [x["dest"] for x in scan["links"]], scan["mermaid"], [
+            row[3] for row in module.file_passages(scan)]
+
+    def test_a_fence_in_a_quote_in_a_list_item_keeps_the_headings_links_and_diagrams_after_it(self):
+        # The closing line "  > ```" once failed to close this fence, which then hid the rest of the file.
+        heads, links, mermaid, passages = self.scan(
+            "# Top\n\n- > ```\n  > quoteinlistcode\n  > ```\n\n## Later heading\n\nSee [the guide](guide.md) here.\n\n"
+            "```mermaid\ngraph TD\n```\n")
+        self.assertEqual((heads, links, mermaid), (["Top", "Later heading"], ["guide.md"], True))
+        self.assertEqual(passages, ["See the guide here."])
+
+    def test_an_unclosed_fence_on_a_list_marker_line_ends_with_the_item(self):
+        heads, _, _, passages = self.scan("- ```\n  markerlinecode\n\n# Heading after\n\nText after.\n")
+        self.assertEqual(heads, ["Heading after"])
+        self.assertEqual(passages, ["Text after."])
+
+    def test_fenced_code_is_never_indexed_however_it_is_quoted(self):
+        for text in (
+            "> ```\n> - ```\n> stillcodeword\n> ```\n\nAfter.\n",  # a list marker inside the code closes nothing
+            "> > > > > > > ```\n> > > > > > > deepquotecode\n> > > > > > > ```\n\nAfter.\n",  # seven quote levels
+            "> - ```\n>   listinquotecode\n>   ```\n\nAfter.\n",
+            "- > ```\n  > quoteinlistcode\n  > ```\n\nAfter.\n",
+            "1. ```js\n   orderedcode()\n   ```\n2. two\n   - ~~~~\n     nestedtildecode\n     ~~~~\n\nAfter.\n",
+            "> ```\n> unclosedcodeword\n\nAfter.\n",
+        ):
+            heads, _, _, passages = self.scan(text)
+            self.assertEqual(passages[-1], "After.", text)
+            self.assertNotRegex(" ".join(passages), r"code(word)?\b|\(\)", text)
+
+    def test_headings_inside_quoted_code_are_kept_for_links_but_left_out_of_search(self):
+        scan = module.scan_markdown("> ```bash\n> # install\n> ```\n\n# Install\n")
+        self.assertEqual([(h["text"], h.get("code", False)) for h in scan["headings"]], [("install", True), ("Install", False)])
+
+    def test_an_element_name_that_only_starts_like_pre_hides_nothing(self):
+        _, _, _, passages = self.scan("<pre-wrap>\nCustom kiloword\n</pre-wrap>\n\nAfter limaword.\n\nAnd mikeword.\n")
+        self.assertEqual(passages, ["Custom kiloword", "After limaword.", "And mikeword."])
+
+    def test_comments_as_marked_reads_them(self):
+        cases = {
+            "<!-->\n\nVisible alphaword.\n": ["Visible alphaword."],  # an empty comment hides nothing after it
+            "<!--->\n\nVisible charlieword.\n": ["Visible charlieword."],
+            "- <!-- hidden in item\n\n  still item foxtrotword\n\nAfter golfword.\n": ["After golfword."],
+            "> <!-- quoted\n> hotelword\n\nAfter indiaword.\n": ["After indiaword."],
+            "Real \\\\<!-- comment --> julietword.\n": ["Real \\ julietword."],  # the backslash is itself escaped
+            "Write \\<!-- literally --> kiloword.\n": ["Write <!-- literally --> kiloword."],
+        }
+        for text, passages in cases.items():
+            self.assertEqual(self.scan(text)[3], passages, text)
+
+    def test_tags_are_removed_only_where_marked_reads_a_tag(self):
+        shown = lambda s: module.plain_text(s, shown=True)
+        # marked reads a quoted attribute value to its closing quote, > included.
+        self.assertEqual(shown('A <span title="x > y">visiblespan</span> here.'), "A visiblespan here.")
+        # The quote closes at "{{< ref ", and #x" is no attribute, so marked shows the opening tag as text.
+        self.assertEqual(shown('Read <a href="{{< ref "#x" >}}">the guide</a> now.'), 'Read <a href="{{< ref "#x" >}}">the guide now.')
+        self.assertEqual(shown("A <span title='it's'>dontword</span> here."), "A <span title='it's'>dontword here.")
+        self.assertEqual(shown('Text {{<glossary_tooltip text="node" >}} <br/>more'), 'Text {{<glossary_tooltip text="node" >}} more')
+
+    def test_unclosed_openers_cost_linear_time(self):
+        # Each unclosed opener once scanned to the end of its block, so a file of them took seconds.
+        def seconds(unit):
+            para = "\n".join([(unit * 1200)[:9000]] * 2)
+            text = "\n\n".join([para] * 14)
+            start = time.perf_counter()
+            module.file_passages(module.scan_markdown(text))
+            return time.perf_counter() - start
+        plain = seconds("a b c d ")
+        for unit in ("a <!-- ", "a <pre>x", "\\\\<!-- "):
+            self.assertLess(seconds(unit), max(1.0, 8 * plain), unit)
 
 
 class SearchTests(BuildTests):

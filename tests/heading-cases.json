@@ -18,6 +18,9 @@
     {"md": "<div>\n---\n\n# X", "headings": [[1, "X"]]},
     {"md": "[ref]: http://x.com\n---\n\n# X", "headings": [[1, "X"]]},
     {"md": "Intro\n    not code\n===\n", "headings": [[1, "Intro not code"]]},
-    {"md": "# A\n    code after heading\n\n# B", "headings": [[1, "A"], [1, "B"]]}
+    {"md": "# A\n    code after heading\n\n# B", "headings": [[1, "A"], [1, "B"]]},
+    {"md": "# Top\n\n- > ```\n  > code\n  > ```\n\n## Later heading", "headings": [[1, "Top"], [2, "Later heading"]]},
+    {"md": "- ```\n  unclosed code\n\n# Heading after", "headings": [[1, "Heading after"]]},
+    {"md": "1. ```js\n   code()\n   ```\n\n# After a numbered fence", "headings": [[1, "After a numbered fence"]]}
   ]
 }
