@@ -3,7 +3,7 @@
 
    tests/browser_checks.js runs inside the page, so it can only send synthetic events and cannot Tab.
    These checks press real keys through Playwright: skip links, the hidden panel, the phone drawer,
-   the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, outline focus,
+   the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, the CSV chart plot and its Sort by value button, outline focus,
    the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
    and visible focus rings in light, dark and forced-colors modes. docs/settings-spec.md has the rules.
 
@@ -521,7 +521,7 @@ try {
       await keyFocus(page, sortSel);
       const vals = () => page.evaluate(() => [...document.querySelectorAll("#csvChart table.sr-only tbody tr td:nth-child(2)")].map(t => +t.textContent.replace(/,/g, "")));
       const orig = await vals(); await page.keyboard.press("Space"); await page.waitForTimeout(200);
-      const sorted = await vals(), st = await page.evaluate(() => ({ pressed: document.querySelector("#csvChart .csv-controls button").getAttribute("aria-pressed"), focus: document.activeElement.textContent }));
+      const sorted = await vals(), st = await page.evaluate(() => ({ pressed: document.querySelector("#csvChart .csv-controls button")?.getAttribute("aria-pressed"), focus: document.activeElement.textContent }));
       await page.keyboard.press("Enter"); await page.waitForTimeout(200); const restored = await vals();
       check("Space on Sort by value orders the bars largest first, Enter restores file order, and focus stays on the button", sorted.length > 1 && sorted.every((v, i) => i === 0 || sorted[i - 1] >= v) && st.pressed === "true" && st.focus === "Sort by value" && JSON.stringify(restored) === JSON.stringify(orig), JSON.stringify({ orig, sorted, st, restored }));
     } else res.skip.push("CSV chart points: no market sizing file in the sample");

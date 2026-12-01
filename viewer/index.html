@@ -1451,6 +1451,9 @@ function csvSeries(plan, x, y, agg, withTotal, opts) {
       if (r.length > 1) { if (lo === hi) { lo.note = "same value across " + span; lo.tip = `${r.length} equal points`; } else { lo.note = "lowest of " + span; lo.tip = "lowest of " + r.length; hi.note = "highest of " + span; hi.tip = "highest of " + r.length; } }
       out.push(...(lo === hi ? [lo] : lo.at < hi.at ? [lo, hi] : [hi, lo]));
     }
+    const first = pts[0], last = pts[pts.length - 1]; // the ends are real data points, so the axis and the summary start and stop where the data does
+    if (out[0] !== first) out.unshift(first);
+    if (out[out.length - 1] !== last) out.push(last);
     pts = out;
   }
   return { kind, pts, rows: end, skipX, skipY, other, reduced, dropped, usedTotal };

@@ -811,14 +811,16 @@ window.rpChecks = async function rpChecks() {
 
         // A reduced view says what each point stands for
         if (has) {
-          const day = i => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10), long = csvPlan(["d", "n"], Array.from({ length: 3000 }, (_, i) => [day(i), String((i * 37) % 101)]));
+          const day = i => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10), long = csvPlan(["d", "n"], Array.from({ length: 3000 }, (_, i) => [day(i), String((i * 37 + 50) % 101)]));
           const box = document.createElement("div"); box.style.width = "700px"; document.body.append(box); const draw = csvChart(box, long); draw();
           const n = box.querySelectorAll("table.sr-only tbody tr").length, foot = box.querySelector(".csv-chart-foot").textContent, noted = [...box.querySelectorAll("table.sr-only tbody tr td:first-child")].filter(t => /(lowest|highest) of \d+ points, \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\)$/.test(t.textContent)).length;
           const vals = [...box.querySelectorAll("table.sr-only tbody tr td:nth-child(2)")].map(t => +t.textContent);
-          check("a long line is drawn from fewer points than the chart is wide, and says so", n > 2 && n <= 700 && new RegExp(`Showing a reduced view: the lowest and highest of each run of points, ${n} of 3,000\\.`).test(foot) && noted === n && Math.max(...vals) === 100 && Math.min(...vals) === 0, `${n} points; ${foot}`);
-          const plot = box.querySelector(".csv-plot"); plot.focus(); plot.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); await wait(160);
+          check("a long line is drawn from fewer points than the chart is wide, and says so", n > 2 && n <= 700 && new RegExp(`Showing a reduced view: the lowest and highest of each run of points, ${n} of 3,000\\.`).test(foot) && n - noted <= 2 && Math.max(...vals) === 100 && Math.min(...vals) === 0, `${n} points; ${foot}`);
+          const rowsT = [...box.querySelectorAll("table.sr-only tbody tr td:first-child")].map(t => t.textContent), sum = box.querySelector("svg").getAttribute("aria-label");
+          check("a reduced line still starts and ends on the first and last data points", rowsT[0].startsWith(day(0)) && rowsT[rowsT.length - 1].startsWith(day(2999)) && sum.endsWith(`from ${day(0)} to ${day(2999)}`) && +vals[0] === 50, `${rowsT[0]} | ${rowsT[rowsT.length - 1]} | ${sum}`);
+          const plot = box.querySelector(".csv-plot"); plot.focus(); for (const k of ["Home", "ArrowRight"]) plot.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); await wait(160);
           const said = q("#srStatus").textContent, tip = box.querySelector(".cc-tip text").textContent;
-          check("the keyboard and hover readouts of a reduced point say which run it stands for", /: \d+ \((lowest|highest) of \d+ points, \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\), 1 of \d+$/.test(said) && /: \d+ · (lowest|highest) of \d+$/.test(tip), said + " | " + tip);
+          check("the keyboard and hover readouts of a reduced point say which run it stands for", /: \d+ \((lowest|highest) of \d+ points, \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\), 2 of \d+$/.test(said) && /: \d+ · (lowest|highest) of \d+$/.test(tip), said + " | " + tip);
           const small = csvPlan(["d", "n"], Array.from({ length: 40 }, (_, i) => [day(i), String(i)])); box.replaceChildren(); csvChart(box, small)();
           check("a short line is drawn whole, with no reduced-view note", box.querySelectorAll("table.sr-only tbody tr").length === 40 && !/reduced view/.test(box.querySelector(".csv-chart-foot").textContent));
           box.remove();
