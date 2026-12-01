@@ -1033,6 +1033,17 @@ class PassageScanTests(unittest.TestCase):
             with self.subTest(unit=unit):
                 self.assertLess(seconds(unit), max(1.0, 8 * plain))
 
+        # An HTML block that never closes was once searched again in full for each quoted fence line in it.
+        def block_seconds(opener, line):
+            text = opener + "\n" + "\n".join([line] * 30000) + "\n"
+            start = time.perf_counter()
+            module.file_passages(module.scan_markdown(text))
+            return time.perf_counter() - start
+        plain = block_seconds("Text", "plain line")
+        for opener in ("<!--", "<?"):
+            with self.subTest(opener=opener):
+                self.assertLess(block_seconds(opener, "> ```"), max(1.0, 8 * plain))
+
 
 class SearchTests(BuildTests):
     def shards(self, out, data):

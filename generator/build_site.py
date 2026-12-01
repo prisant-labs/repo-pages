@@ -564,19 +564,32 @@ HTML_ENDS = ((re.compile(r" {0,3}<(script|pre|style|textarea)(?=[\s>]|$)", re.I)
              (re.compile(r" {0,3}<![A-Za-z]"), re.compile(">")), (re.compile(r" {0,3}<!\[CDATA\["), re.compile(r"\]\]>")))
 
 
-def html_open(block: list[str]) -> bool:
-    """Whether the paragraph so far is a raw HTML block that is still open, in which marked reads no fence."""
+def html_open(block: list[str], memo: list) -> bool:
+    """Whether the paragraph so far is a raw HTML block that is still open, in which marked reads no fence.
+
+    `memo` holds the block's first line, the lines already read, the answer and the end pattern, so each line of a
+    long block is searched once and a block that never closes costs linear time. No end marker spans lines.
+    """
     if not block:
         return False
-    first = unwrap(block[0])
-    for start, end in HTML_ENDS:
+    if memo and memo[0] is block[0] and memo[1] <= len(block):
+        is_open, end = memo[2], memo[3]
+        if is_open and end is not None:
+            is_open = not any(end.search(line) for line in block[memo[1]:])
+        memo[1:3] = [len(block), is_open]
+        return is_open
+    first, end, is_open = unwrap(block[0]), None, None
+    for start, ending in HTML_ENDS:
         m = start.match(first)
         if m:
-            rest = "\n".join([first] + block[1:])  # the opening line can hold the end, as in `<!-->`
-            if end is None:
-                end = re.compile(r"</" + m.group(1) + r">", re.I)
-            return not end.search(rest)
-    return bool(HTML_BLOCK.match(first)) and not LINK_DEF.match(first)
+            # The opening line can hold the end, as in `<!-->`.
+            end = ending or re.compile(r"</" + m.group(1) + r">", re.I)
+            is_open = not any(end.search(line) for line in [first] + block[1:])
+            break
+    if is_open is None:
+        is_open = bool(HTML_BLOCK.match(first)) and not LINK_DEF.match(first)
+    memo[:] = [block[0], len(block), is_open, end]
+    return is_open
 
 
 class FenceReader:
@@ -597,6 +610,7 @@ class FenceReader:
         self.was_lazy = False  # the last line was such a lazy line
         self.prev_text = ""  # the last line's text inside its containers
         self.after_open = False  # the last line opened the fence
+        self.html_memo = []  # what html_open learned about the current paragraph
 
     def inside(self, x: str) -> str | None:
         """The text of the tab-expanded line x past the open fence's containers, or None when x ends them.
@@ -665,7 +679,7 @@ class FenceReader:
             self.fence = ""  # the line ends the quote or list item that held the fence; it may open another
         if not may_open or x[:1] not in " >-*+0123456789" or FENCE.match(line):
             return False, False, False
-        if html_open(block) and (x[:1] == ">" or not QUOTE.match(block[0])):
+        if html_open(block, self.html_memo) and (x[:1] == ">" or not QUOTE.match(block[0])):
             return False, False, False  # marked reads the lines of an HTML block as HTML, with no fence in them
         stack, rest = fence_containers(x, item_col)
         f = FENCE_AT.fullmatch(rest) if stack else None
