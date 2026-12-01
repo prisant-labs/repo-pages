@@ -22,7 +22,7 @@ None of these are commitments. Each idea says what it would give a reader and wh
 
 | Idea | What the reader gets | What it takes |
 |---|---|---|
-| **Full-text search** (built: headings) | Search inside Markdown, CSV and code, with snippets and filters. The built site searches names, paths, descriptions, tags and Markdown headings, and opens a heading result at that heading. Passages, CSV rows and code lines are not searched yet | A generated index or Pagefind |
+| **Full-text search** (built: Markdown headings and text) | Search inside Markdown, CSV and code, with snippets and filters. The built site searches names, paths, descriptions, tags, and the headings, paragraphs, list items and table rows of Markdown files, with snippets, and opens a result at its heading or passage. CSV rows and code lines are not searched yet | A generated index or Pagefind |
 | **Command palette** (built) | Press `/` or Cmd+K from any page to jump to a file | A search box over the file list, which the viewer already has |
 | **Tag pages** | One page per front-matter tag, listing every file that carries it | Group by tag in the generator |
 | **Backlinks** (built as Referenced by) | Any file shows which documents link to it, with the sentence and section | The generator's `scan_markdown` pass writes `_viewer/refs.json`. Still to do: reference-style links, a list at the bottom of Markdown pages, and links from HTML files |

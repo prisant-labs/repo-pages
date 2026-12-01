@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -747,7 +748,7 @@ class RefsTests(BuildTests):
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         data, refs = self.refs()
         self.assertIsNone(refs)
-        self.assertNotIn("outputs", data)
+        self.assertNotIn("refs", data.get("outputs", {}))
 
     def test_links_follow_renames(self):
         self.write("docs/old.md", "x")
@@ -939,6 +940,125 @@ class DemoEmbedTests(unittest.TestCase):
             self.assertNotIn(bad, got.lower())
 
 
+class PassageScanTests(unittest.TestCase):
+    """The search scan against what marked 18.2.1 shows. Each expected result was checked by rendering the input with
+    the vendored marked, and each test failed on the scan it guards against."""
+
+    def scan(self, text):
+        scan = module.scan_markdown(text)
+        return [h["text"] for h in scan["headings"]], [x["dest"] for x in scan["links"]], scan["mermaid"], [
+            row[3] for row in module.file_passages(scan)]
+
+    def test_a_fence_in_a_quote_in_a_list_item_keeps_the_headings_links_and_diagrams_after_it(self):
+        # The closing line "  > ```" once failed to close this fence, which then hid the rest of the file.
+        heads, links, mermaid, passages = self.scan(
+            "# Top\n\n- > ```\n  > quoteinlistcode\n  > ```\n\n## Later heading\n\nSee [the guide](guide.md) here.\n\n"
+            "```mermaid\ngraph TD\n```\n")
+        self.assertEqual((heads, links, mermaid), (["Top", "Later heading"], ["guide.md"], True))
+        self.assertEqual(passages, ["See the guide here."])
+
+    def test_an_unclosed_fence_on_a_list_marker_line_ends_with_the_item(self):
+        heads, _, _, passages = self.scan("- ```\n  markerlinecode\n\n# Heading after\n\nText after.\n")
+        self.assertEqual(heads, ["Heading after"])
+        self.assertEqual(passages, ["Text after."])
+
+    def test_fenced_code_is_never_indexed_however_it_is_quoted(self):
+        for text in (
+            "> ```\n> - ```\n> stillcodeword\n> ```\n\nAfter.\n",  # a list marker inside the code closes nothing
+            "> > > > > > > ```\n> > > > > > > deepquotecode\n> > > > > > > ```\n\nAfter.\n",  # seven quote levels
+            "> - ```\n>   listinquotecode\n>   ```\n\nAfter.\n",
+            "- > ```\n  > quoteinlistcode\n  > ```\n\nAfter.\n",
+            "1. ```js\n   orderedcode()\n   ```\n2. two\n   - ~~~~\n     nestedtildecode\n     ~~~~\n\nAfter.\n",
+            "> ```\n> unclosedcodeword\n\nAfter.\n",
+            "- ```\n  first line\nlazycodeword\n  ```\n\nAfter.\n",  # marked adds an unindented line to the item's code
+            "> - ```\n>   code one\n> lazycodeword\n\nAfter.\n",
+            "<!-->\n> ```\n> quotedcodeword\n> ```\n\nAfter.\n",  # `<!-->` ends its HTML block on its own line
+        ):
+            with self.subTest(text=text):
+                passages = self.scan(text)[3]
+                self.assertEqual(passages[-1:], ["After."])
+                self.assertNotRegex(" ".join(passages), r"code(word)?\b|\(\)")
+
+    def test_headings_inside_quoted_code_are_kept_for_links_but_left_out_of_search(self):
+        scan = module.scan_markdown("> ```bash\n> # install\n> ```\n\n# Install\n")
+        self.assertEqual([(h["text"], h.get("code", False)) for h in scan["headings"]], [("install", True), ("Install", False)])
+
+    def test_an_element_name_that_only_starts_like_pre_hides_nothing(self):
+        _, _, _, passages = self.scan("<pre-wrap>\nCustom kiloword\n</pre-wrap>\n\nAfter limaword.\n\nAnd mikeword.\n")
+        self.assertEqual(passages, ["Custom kiloword", "After limaword.", "And mikeword."])
+
+    def test_comments_as_marked_reads_them(self):
+        cases = {
+            "<!-->\n\nVisible alphaword.\n": ["Visible alphaword."],  # an empty comment hides nothing after it
+            "<!--->\n\nVisible charlieword.\n": ["Visible charlieword."],
+            "- <!-- hidden in item\n\n  still item foxtrotword\n\nAfter golfword.\n": ["After golfword."],
+            "> <!-- quoted\n> hotelword\n\nAfter indiaword.\n": ["After indiaword."],
+            "Real \\\\<!-- comment --> julietword.\n": ["Real \\ julietword."],  # the backslash is itself escaped
+            "Write \\<!-- literally --> kiloword.\n": ["Write <!-- literally --> kiloword."],
+        }
+        for text, passages in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(self.scan(text)[3], passages)
+
+    def test_tags_are_removed_only_where_marked_reads_a_tag(self):
+        long = "x" * 5000
+        cases = {
+            # marked reads a quoted attribute value to its closing quote, > included, however long it is.
+            'A <span title="x > y">visiblespan</span> here.': "A visiblespan here.",
+            f'A <a href="https://example.invalid/{long}">long link</a> here.': "A long link here.",
+            # The quote closes at "{{< ref ", and #x" is no attribute, so marked shows the opening tag as text.
+            'Read <a href="{{< ref "#x" >}}">the guide</a> now.': 'Read <a href="{{< ref "#x" >}}">the guide now.',
+            "A <span title='it's'>dontword</span> here.": "A <span title='it's'>dontword here.",
+            'Text {{<glossary_tooltip text="node" >}} <br/>more': 'Text {{<glossary_tooltip text="node" >}} more',
+        }
+        for text, shown in cases.items():
+            with self.subTest(text=text[:60]):
+                self.assertEqual(module.plain_text(text, shown=True), shown)
+        # In a raw HTML block marked hands the tags to the browser, which ends a tag at the first > outside a value,
+        # so the same link shows }}"> before its label, and the block's words match the page.
+        table = ('<table>\n  <tr>\n    <td><code>spec</code><br/><em><a href="{{< ref "#Spec" >}}">Spec</a></em></td>\n'
+                 '    <td>spec defines x &amp; y.</td>\n  </tr>\n</table>\n')
+        self.assertEqual([row[3] for row in module.file_passages(module.scan_markdown(table))], ['spec }}">Spec spec defines x & y.'])
+
+    def test_unclosed_openers_cost_linear_time(self):
+        # Each unclosed opener once scanned to the end of its block, so a file of them took seconds.
+        def seconds(unit):
+            para = "\n".join([(unit * 1200)[:9000]] * 2)
+            text = "\n\n".join([para] * 14)
+            start = time.perf_counter()
+            module.file_passages(module.scan_markdown(text))
+            return time.perf_counter() - start
+        plain = seconds("a b c d ")
+        for unit in ("a <!-- ", "a <pre>x", "\\\\<!-- "):
+            with self.subTest(unit=unit):
+                self.assertLess(seconds(unit), max(1.0, 8 * plain))
+
+        # An HTML block that never closes was once searched again in full for each quoted fence line in it.
+        def block_seconds(opener, line):
+            text = opener + "\n" + "\n".join([line] * 30000) + "\n"
+            start = time.perf_counter()
+            module.file_passages(module.scan_markdown(text))
+            return time.perf_counter() - start
+        plain = block_seconds("Text", "plain line")
+        for opener in ("<!--", "<?"):
+            with self.subTest(opener=opener):
+                self.assertLess(block_seconds(opener, "> ```"), max(1.0, 8 * plain))
+
+    def test_long_quotes_cost_linear_time(self):
+        # The setext check once rebuilt every quoted line of the block for each new line, so 8,000 quoted
+        # lines took about 15 seconds, as prose or inside a quoted fence.
+        cases = {
+            "quoted paragraph": "\n".join("> word%d" % i for i in range(8000)),
+            "quoted fence": "> ```\n" + "\n".join("> code%d" % i for i in range(8000)) + "\n> ```",
+            "nested quoted fence": "> > ```\n" + "\n".join("> > c%d" % i for i in range(8000)) + "\n> > ```",
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                start = time.perf_counter()
+                module.file_passages(module.scan_markdown(text + "\n"))
+                self.assertLess(time.perf_counter() - start, 2, name)
+
+
 class SearchTests(BuildTests):
     def shards(self, out, data):
         return {p: json.loads((out / p).read_text(encoding="utf-8")) for p in data.get("outputs", {}).get("search", [])}
@@ -960,22 +1080,220 @@ class SearchTests(BuildTests):
             ["h", 12, 1, "Setup steps", 2],
             ["h", 14, 2, "Two", 2],
             ["h", 19, 4, "Last", 3],  # the empty heading is not indexed, but it keeps its ordinal
+            ["p", 6, 0, "Text."],  # passages follow the headings; the fenced line and the underlined "Two" are not passages
         ]]])
         self.assertFalse(any(k == "refs" for k in data["outputs"]))
 
-    def test_non_markdown_and_headingless_files_add_nothing(self):
+    def test_non_markdown_files_and_markdown_without_text_add_nothing(self):
         self.write("notes.txt", "# not markdown\n")
-        self.write("plain.md", "Just text, no headings.\n")
         self.write("data.csv", "# a,b\n1,2\n")
+        self.write("code.md", "```\nonly code\n```\n\n    indented code\n\n<!-- a comment -->\n\n[ref]: https://example.invalid\n")
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         data, out = self.build()
         self.assertNotIn("outputs", data)
         self.assertFalse((out / "_viewer/search").exists())
 
+    def test_a_file_without_headings_is_searchable_by_its_text(self):
+        self.write("plain.md", "Just text, no headings.\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        self.assertEqual(self.rows(out, data), [("plain.md", ["p", 1, -1, "Just text, no headings."])])
+
+    def test_passages_are_paragraphs_list_items_and_table_rows_and_never_code(self):
+        self.write("guide.md", "\n".join([
+            "---", "description: Front matter is not a passage", "---",
+            "Intro with a [link](other.md), ![an image](pic.png) and <b>bold</b> HTML &amp; an entity.",  # 4
+            "",
+            "# Title",  # 6
+            "",
+            "- First item, `code <kept>` and *emphasis*",  # 8
+            "  continued on the next line",
+            "- Second item",  # 10
+            "",
+            "> Quoted text<br>after a break",  # 12
+            "",
+            "| Name | Value |",  # 14
+            "|------|-------|",
+            "| Manager initials | One box |",  # 16
+            "",
+            "```mermaid",
+            "graph TD",
+            "  Diagram --> Secret",
+            "```",
+            "",
+            "```python",
+            "print('code secret')",
+            "```",
+            "",
+            "    indented code secret",
+            "",
+            "Underlined heading",  # 29
+            "------------------",
+            "",
+            "<!-- a comment that runs",
+            "",
+            "over two blocks -->Visible after the comment.",  # 34
+            "",
+            "[def]: https://example.invalid/defined",
+            "",
+            "Text with {{<glossary_tooltip text=\"node\" term_id=\"node\">}} shortcode.",  # 38
+            "",
+        ]))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        passages = [row for _, row in self.rows(out, data) if row[0] != "h"]
+        self.assertEqual(passages, [
+            ["p", 4, -1, "Intro with a link, and bold HTML & an entity."],
+            ["p", 8, 0, "First item, code <kept> and emphasis continued on the next line"],
+            ["p", 10, 0, "Second item"],
+            ["p", 12, 0, "Quoted text after a break"],
+            ["r", 14, 0, "Name | Value"],
+            ["r", 16, 0, "Manager initials | One box"],
+            ["p", 34, 1, "Visible after the comment."],
+            ["p", 38, 1, 'Text with {{<glossary_tooltip text="node" term_id="node">}} shortcode.'],
+        ])
+        raw = "".join((out / p).read_text(encoding="utf-8") for p in data["outputs"]["search"])
+        for secret in ("Diagram", "code secret", "Front matter", "example.invalid", "pic.png", "a comment"):
+            self.assertNotIn(secret, raw)
+
+    def test_fenced_code_inside_a_block_quote_or_list_item_is_never_indexed(self):
+        self.write("quoted.md", "\n".join([
+            "Before the quote.",
+            "",
+            "> ```mermaid",
+            "> graph TD",
+            ">   Alpha --> Quotediagramword",
+            "> ```",
+            "",
+            "> Quoted prose stays.",
+            ">",
+            "> ```bash",
+            "> # Not a heading",
+            "> quotedcodeword --flag",
+            "> ```",
+            "",
+            "- Item prose stays",
+            "  ```python",
+            "  listcodeword = 1",
+            "  ```",
+            "",
+            "> ```",
+            "> unclosedquoteword",
+            "",
+            "After the quote ends.",
+            "",
+        ]))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        rows = [row for _, row in self.rows(out, data)]
+        self.assertEqual([r[3] for r in rows if r[0] == "p"],
+                         ["Before the quote.", "Quoted prose stays.", "Item prose stays", "After the quote ends."])
+        self.assertEqual([r for r in rows if r[0] == "h"], [])  # "# Not a heading" is code, not a heading
+        raw = "".join((out / p).read_text(encoding="utf-8") for p in data["outputs"]["search"])
+        for secret in ("Quotediagramword", "quotedcodeword", "listcodeword", "unclosedquoteword", "graph TD"):
+            self.assertNotIn(secret, raw)
+
+    def test_an_html_comment_opener_that_is_text_does_not_drop_the_rest_of_the_file(self):
+        for name, body in {
+            "codespan.md": "Start a comment with `<!--` in HTML.\n\nLater paragraph alphaword.\n\n- Item bravoword\n",
+            "escaped.md": "Write \\<!-- literally.\n\nLater paragraph charlieword.\n",
+            "middle.md": "Text then <!-- never closed\n\nLater paragraph deltaword.\n",
+            "closed.md": "Keep <!-- hidden --> this echoword.\n\nLater paragraph foxtrotword.\n",
+            "block.md": "<!--\nhiddenword\n\nstill hiddenword\n-->\n\nVisible golfword.\n",
+        }.items():
+            self.write(name, body)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        text = " ".join(row[3] for _, row in self.rows(out, data))
+        for word in ("alphaword", "bravoword", "charlieword", "deltaword", "echoword", "foxtrotword", "golfword"):
+            self.assertIn(word, text)
+        self.assertNotIn("hiddenword", text)
+        self.assertNotIn("hidden -->", text)
+
+    def test_script_style_and_pre_text_is_not_indexed(self):
+        self.write("raw.md", "\n".join([
+            "Before words.", "",
+            "<script>", "window.pw = 10;", "", "pwnscripttext", "</script>", "",
+            "<style>", "body{display:none}", "", "pwnstyletext", "</style>", "",
+            "<pre>", "SecretPreCode", "", "more pre code", "</pre>", "",
+            "Inline <script>evil()</script> removed.", "",
+            "After words.", "",
+        ]))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        passages = [row[3] for _, row in self.rows(out, data) if row[0] != "h"]
+        self.assertEqual(passages, ["Before words.", "Inline removed.", "After words."])
+
+    def test_a_passage_of_astral_characters_stays_within_the_viewers_length_limit(self):
+        text = "\U00020000\U00020001 " * 170 + "kiloword\n\n| " + "\U00020000 " * 400 + "|\n"
+        (self.repo / "astral.md").write_bytes(text.encode("utf-8"))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        rows = [row for _, row in self.rows(out, data)]
+        self.assertGreater(len(rows), 2)
+        self.assertTrue(all(len(r[3].encode("utf-16-le")) // 2 <= 600 for r in rows))
+
+    def test_a_long_paragraph_is_split_and_a_long_row_is_cut(self):
+        sentence = "This sentence is about forty characters. "
+        self.write("long.md", sentence * 30 + "\n\n| " + "cell " * 200 + "|\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        rows = [row for _, row in self.rows(out, data)]
+        paragraph = [r for r in rows if r[0] == "p"]
+        self.assertGreater(len(paragraph), 2)
+        self.assertTrue(all(len(r[3]) <= module.SEARCH_PASSAGE_CHARS for r in rows))
+        self.assertTrue(all(r[3].endswith("characters.") for r in paragraph[:-1]))  # cut at a sentence end
+        self.assertEqual(" ".join(r[3] for r in paragraph), (sentence * 30).strip())
+        self.assertEqual([r[0] for r in rows if r[0] == "r"], ["r"])
+
+    def test_a_passage_in_more_than_five_files_is_left_out_as_boilerplate(self):
+        for i in range(6):
+            self.write(f"many/{i}.md", f"# Page {i}\n\nUnique text {i}.\n\nCopyright the authors. All rights reserved.\n")
+        for i in range(5):
+            self.write(f"few/{i}.md", f"Shared note for five files.\n\nOwn {i}.\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        data = module.build(self.repo, out, stats=stats)
+        texts = [row[3] for _, row in self.rows(out, data)]
+        self.assertNotIn("Copyright the authors. All rights reserved.", texts)
+        self.assertEqual(texts.count("Shared note for five files."), 5)
+        self.assertIn("Unique text 3.", texts)
+        self.assertEqual((stats["search"]["repeated"], stats["search"]["repeated_rows"]), (1, 6))
+        self.assertIn("1 passage found in more than 5 files each", module.summary(data, search=stats["search"]))
+
+    def test_a_size_cap_leaves_out_passages_before_headings(self):
+        self.write("a.md", "# One\n\nFirst paragraph of text.\n\n## Two\n\nSecond paragraph of text.\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        with mock.patch.object(module, "SEARCH_FILE_BYTES", 80):
+            data = module.build(self.repo, out, stats=stats)
+        self.assertEqual([r[3] for _, r in self.rows(out, data)], ["One", "Two", "First paragraph of text."])
+        self.assertEqual(stats["search"]["skipped"], [("a.md", "file limit")])
+        self.assertIn("a.md: later text left out", module.summary(data, search=stats["search"]))
+
+    def test_the_sample_answers_the_body_text_queries(self):
+        # The demo's acceptance queries: each holds every word in one passage of the file named.
+        root = Path(SCRIPT).parent.parent / "examples/initech"
+        files = ["handbook/policies/tps-reports.md", "memos/from-bill-lumbergh/new-cover-sheets.md",
+                 "projects/y2k-remediation/notes/runbook.md", "projects/rounding-incident/postmortem.md"]
+        scans = {f: {**module.scan_markdown((root / f).read_text(encoding="utf-8")), "nul": False} for f in files}
+        docs, _ = module.collect_search(scans, files)
+        passages = {path: [r for r in rows if r[0] != "h"] for path, rows in docs}
+
+        def holds(path, words, kind=None):
+            return any(all(w in r[3].lower() for w in words) and (kind is None or r[0] == kind) for r in passages[path])
+
+        self.assertTrue(holds("handbook/policies/tps-reports.md", ["manager", "initials"], "p"))
+        self.assertTrue(holds("memos/from-bill-lumbergh/new-cover-sheets.md", ["manager", "initials"], "r"))
+        self.assertTrue(holds("projects/y2k-remediation/notes/runbook.md", ["fractions", "of", "a", "cent", "missing"], "r"))
+        self.assertTrue(holds("projects/rounding-incident/postmortem.md", ["fractions", "of", "a", "cent"], "p"))
+
     def test_excluded_hidden_symlinked_and_unpublished_files_contribute_nothing(self):
         self.write("README.md", "# Public Title\n")
-        self.write("skip/secret.md", "# Excluded Secret\n\n[back](../README.md)\n")  # exclude: skip/** in the test config
-        self.write(".notes/hidden.md", "# Dotfolder Secret\n")
+        self.write("skip/secret.md", "# Excluded Secret\n\nBody text of the Secret.\n\n[back](../README.md)\n")  # exclude: skip/** in the test config
+        self.write(".notes/hidden.md", "# Dotfolder Secret\n\nDotfolder body Secret.\n")
         self.write(".dot.md", "# Dotfile Secret\n")
         self.write(".github/notes.md", "# Workflow Secret\n")
         self.write("docs/ok.md", "# Visible Heading\n")
@@ -1212,8 +1530,10 @@ class SearchTests(BuildTests):
         search = {"files": 2, "headings": 9, "chars": 80, "shards": 1, "bytes": 2048,
                   "skipped": [("a<b>.md", "file limit")]}
         text = module.summary(data, search=search)
-        self.assertIn("Search index: 9 headings from 2 Markdown files, 1 shard, 2.0 KB under _viewer/search/", text)
-        self.assertIn("a&lt;b&gt;.md: later headings left out", text)
+        self.assertIn("Search index: 9 headings and 0 passages from 2 Markdown files, 1 shard, 2.0 KB under _viewer/search/", text)
+        self.assertIn("a&lt;b&gt;.md: later text left out", text)
+        self.assertIn("and no code", text)
+        self.assertIn("9 headings and 40 passages", module.summary(data, search={**search, "passages": 40}))
         self.assertNotIn("Search index", module.summary(data))
         many = {**search, "skipped": [(f"f{i}.md", "site limit") for i in range(25)]}
         self.assertIn("... and 5 more", module.summary(data, search=many))

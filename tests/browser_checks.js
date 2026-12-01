@@ -266,13 +266,33 @@ window.rpChecks = async function rpChecks() {
         const div = document.createElement("div");
         div.innerHTML = DOMPurify.sanitize(marked.parse(stripFrontMatter(await fetchText(f)), { gfm: true }));
         const seen = [...div.querySelectorAll("h1, h2, h3, h4, h5, h6")];
-        for (const [, , ordinal, text, level] of list) {
+        for (const [kind, , ordinal, text, level] of list) {
+          if (kind !== "h") continue;
           rows++;
           const h = seen[ordinal];
           if (!h || Number(h.tagName[1]) !== level || squash(h.textContent) !== text) wrong.push(`${path} #${ordinal} "${text}" vs ${h ? h.tagName + ' "' + squash(h.textContent) + '"' : "nothing"}`);
         }
       }
       check("search headings match rendered headings", rows > 0 && !wrong.length, wrong.slice(0, 3).join("; ") || `${rows} headings`);
+      // Every passage must land on a rendered block that holds its first words, under its own heading when it has one.
+      if (typeof findPassage !== "function") check("search passages land on the rendered block they came from", false, "this viewer has no passage landing");
+      else {
+        const missed = [];
+        let passages = 0;
+        for (const doc of shards.map(parseShard).filter(Boolean).flat()) {
+          if (!doc.ps.length) continue;
+          const { node } = await renderMd(await fetchText(doc.f), doc.f.dir);
+          for (const p of doc.ps) {
+            passages++;
+            const h = doc.byOrd.get(p.ord), head = h ? findHeading(node, slugify(squash(h.text)) || "section", h.occ) : null;
+            const key = passageKey(p), el = findPassage(node, head, key, "");
+            let under = null;
+            if (el) for (const x of node.querySelectorAll("h1, h2, h3, h4, h5, h6")) { if (x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) under = x; else break; }
+            if (!el || !blockWords(el).includes(" " + tokenLine(key).trim()) || (head && under !== head)) missed.push(`${doc.f.path}:${p.line} "${p.text.slice(0, 40)}"`);
+          }
+        }
+        check("search passages land on the rendered block they came from", passages > 0 && !missed.length, missed.slice(0, 3).join("; ") || `${passages} passages`);
+      }
     }
 
     // Referenced by. The generator's links must match the links marked renders, file for file.
@@ -1107,7 +1127,7 @@ window.rpChecks = async function rpChecks() {
         await attempt("when only some shards load, the note says so and the loaded headings stay searchable", async () => {
           reset([realOutputs[0], "_viewer/search/missing-shard.json"]);
           await loadSearch(true);
-          const ok = SEARCH.state === "partial" && searchHeadings("required fields", "all", "all").length > 0 && /Part of the heading index/.test(searchNote("x"));
+          const ok = SEARCH.state === "partial" && searchHeadings("required fields", "all", "all").length > 0 && /Part of the text index/.test(searchNote("x"));
           return ok || SEARCH.state;
         });
 
@@ -1281,6 +1301,181 @@ window.rpChecks = async function rpChecks() {
             }
           } finally { PREFS.theme = savedPrefs.theme; applyTheme(); mdDocTheme = savedDoc[2]; applyDocTheme(); }
           return !weak.length || weak.join("; ");
+        });
+        await attempt("the snippet and the more-matches note on the selected Find row read at 4.5:1 in both themes", () => {
+          const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
+          const lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+          const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q2) => q2 - p); return (x + 0.05) / (y + 0.05); };
+          const behind = el => {
+            const layers = [];
+            for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length === 4 && c[3] === 0) continue; layers.push(c.length === 3 ? [...c, 1] : c); if (layers[layers.length - 1][3] === 1) break; }
+            return layers.reverse().reduce((under, c) => [0, 1, 2].map(i => c[i] * c[3] + under[i] * (1 - c[3])), [255, 255, 255]);
+          };
+          const weak = [], saved = PREFS.theme;
+          try {
+            for (const ui of ["light", "dark"]) {
+              PREFS.theme = ui; applyTheme();
+              openPalette("manager initials");
+              const snip = q("#paletteList .palette-item.sel .snip");
+              if (!snip) { weak.push("no snippet in " + ui); closeAll(); continue; }
+              const more = document.createElement("span"); more.className = "snip-more"; more.textContent = "and 2 more matches in this file"; snip.append(more);
+              for (const [label, el] of [["snippet", snip], ["more note", more]]) {
+                const r = ratio(parse(getComputedStyle(el).color).slice(0, 3), behind(el));
+                if (r < 4.5) weak.push(`${label} in ${ui} ${r.toFixed(2)}`);
+              }
+              closeAll();
+            }
+          } finally { PREFS.theme = saved; applyTheme(); }
+          return !weak.length || weak.join("; ");
+        });
+        await attempt("a passage lands under its own heading even when a shorter block elsewhere starts with the same words", async () => {
+          const body = "# Alpha\n\nShared start words one two three four five and then.\n\n# Beta\n\nShared start words one two three four five and then a long tail of other text.\n";
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Alpha", 1], ["p", 3, 0, "Shared start words one two three four five and then."], ["h", 5, 1, "Beta", 1], ["p", 7, 1, "Shared start words one two three four five and then a long tail of other text."]]]] });
+          try {
+            const hit = searchPassages("long tail", "all", "all")[0];
+            return await withDoc(body, async () => {
+              location.hash = "#/"; await wait(100);
+              if (!hit || !await visit(resultHref(hit), () => q(".md-body .hit"))) return "no marked passage";
+              const t = q(".md-body .hit");
+              return (t.tagName === "P" && /^Shared start words one two three four five and then a/.test(t.textContent)) || t.tagName + ": " + t.textContent.slice(0, 60);
+            });
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("a passage whose first words are not in the file lands on the smallest block that holds the marked words", async () => {
+          const body = "# Title\n\n| Name | Kind |\n|---|---|\n| robin | songbird |\n| penguin | seabird |\n";
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Title", 1], ["r", 6, 0, "Phantom words that the page never shows penguin | seabird"]]]] });
+          try {
+            const hit = searchPassages("penguin", "all", "all")[0];
+            return await withDoc(body, async () => {
+              location.hash = "#/"; await wait(100);
+              if (!hit || !await visit(resultHref(hit), () => q(".md-body .hit"))) return "no marked passage";
+              const t = q(".md-body .hit");
+              return (t.tagName === "TR" && /penguin/.test(t.textContent)) || t.tagName + ": " + t.textContent.slice(0, 60);
+            });
+          } finally { SEARCH.docs = saved; }
+        });
+        // Search, slice 2: Markdown passages. Each check below fails on a viewer that searches headings only.
+        const cover = "memos/from-bill-lumbergh/new-cover-sheets.md", runbook = "projects/y2k-remediation/notes/runbook.md", postmortem = "projects/rounding-incident/postmortem.md";
+        const content = qText => typeof searchContent === "function" ? searchContent(qText, "all", "all") : [];
+        await attempt("manager initials finds the policy's list item and the memo's table row, with the words marked", () => {
+          const hits = content("manager initials"), at = path => hits.find(r => r.f.path === path && r.p);
+          const item = at(tps), row = at(cover);
+          const marked = r => r && /<mark>Manager<\/mark> <mark>initials<\/mark>/i.test(contentLine(r));
+          return (item && row && item.p.kind === "p" && row.p.kind === "r" && marked(item) && marked(row)) || JSON.stringify(hits.map(r => [r.f.path, r.p ? r.p.kind : "h"]));
+        });
+        await attempt("fractions of a cent finds the runbook row first and the postmortem's prose too", () => {
+          const all = content("Fractions of a cent missing"), part = content("fractions of a cent");
+          return (all.length && all[0].f.path === runbook && all[0].p && all[0].p.kind === "r" && part.some(r => r.f.path === postmortem && r.p) && part.some(r => r.f.path === runbook))
+            || JSON.stringify({ all: all.map(r => r.f.path), part: part.map(r => r.f.path) });
+        });
+        await attempt("heading and name queries still rank their file first or second", () => {
+          const top2 = qText => paletteRows(qText).rows.slice(0, 2).map(r => r.f.path);
+          const fields = top2("Required fields"), name = top2("tps-reports");
+          return (fields.includes(tps) && name.includes(tps)) || JSON.stringify({ fields, name });
+        });
+        await attempt("name matches come before passages in Find, and a heading outranks a passage that matches as well", () => {
+          // "cover" is in file names, headings and passages, so every kind of row is there to be ordered.
+          const rows = paletteRows("cover").rows, firstC = rows.findIndex(r => r.h || r.p), lastFile = rows.map(r => !r.h && !r.p).lastIndexOf(true);
+          const order = content("cover").some(r => r.p) && firstC > 0 && lastFile >= 0 && lastFile < firstC;
+          const saved = SEARCH.docs, other = FILES.find(f => f.ext === "md" && f.path !== tps);
+          SEARCH.docs = [...parseShard({ v: 1, docs: [[tps, [["p", 3, -1, "Quokka wombat facts for the team."]]], [other.path, [["h", 9, 0, "Quokka wombat", 6]]]] })];
+          const mixed = content("quokka wombat"); SEARCH.docs = saved;
+          return (order && mixed.length === 2 && !!mixed[0].h && !!mixed[1].p) || JSON.stringify({ rows: rows.map(r => r.h ? "h" : r.p ? "p" : "f"), mixed: mixed.map(r => r.h ? "h" : "p") });
+        });
+        await attempt("several matching passages in one file collapse to one result that says how many more match", () => {
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["p", 3, -1, "Zebra one."], ["p", 5, -1, "Zebra two and zebra crossing."], ["r", 7, -1, "Zebra | three"]]]] });
+          try {
+            const hits = content("zebra"), page = document.createElement("div"); page.innerHTML = renderSearchPage("zebra");
+            return (hits.length === 1 && hits[0].more === 2 && /and 2 more matches in this file/.test(page.textContent) && /3 passages in 1 file/.test(page.textContent)) || JSON.stringify({ n: hits.length, more: hits[0] && hits[0].more, text: page.textContent.slice(0, 200) });
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("a file whose heading matches folds its passages into the heading's result", () => {
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Narwhal care", 2], ["p", 3, 0, "Narwhal care is easy."], ["p", 5, 0, "More narwhal care."]]]] });
+          try { const hits = content("narwhal care"); return (hits.length === 1 && hits[0].h && hits[0].more === 2 && /and 2 more matches/.test(headingLine(hits[0]))) || JSON.stringify(hits.map(r => [r.h ? "h" : "p", r.more])); }
+          finally { SEARCH.docs = saved; }
+        });
+        await attempt("a passage result opens the file at the passage, scrolled into view, with the row tinted and the words marked", async () => {
+          const hit = content("manager initials").find(r => r.f.path === cover && r.p), href = hit ? resultHref(hit) : "";
+          if (!/[?&]ps=/.test(href)) return "no passage link: " + href;
+          location.hash = "#/"; await wait(100);
+          if (!await visit(href, () => q(".md-body .hit"))) return "no marked passage";
+          await wait(150);
+          const t = q(".md-body .hit"), r = t.getBoundingClientRect(), words = [...t.querySelectorAll("mark.hit-mark")].map(m => m.textContent.toLowerCase());
+          return (t.tagName === "TR" && /Manager initials/.test(t.textContent) && words.join(" ") === "manager initials" && r.top >= 0 && r.bottom <= innerHeight) || JSON.stringify({ tag: t.tagName, text: t.textContent.slice(0, 60), words, top: r.top });
+        });
+        await attempt("a list item passage lands on its item in the policy", async () => {
+          const hit = content("manager initials").find(r => r.f.path === tps && r.p);
+          location.hash = "#/"; await wait(100);
+          if (!hit || !await visit(resultHref(hit), () => q(".md-body .hit"))) return "no marked passage";
+          const t = q(".md-body .hit");
+          return (t.tagName === "LI" && /Manager initials \(all managers\)/.test(t.textContent)) || t.tagName + ": " + t.textContent.slice(0, 60);
+        });
+        await attempt("a passage above the first heading has a link with an empty anchor, and lands", async () => {
+          const body = "Opening words about staplers.\n\n# Title\n\n" + padding + "Closing words about staplers.\n";
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 3, 0, "Title", 1], ["p", 1, -1, "Opening words about staplers."], ["p", 85, 0, "Closing words about staplers."]]]] });
+          try {
+            const hits = searchPassages("staplers", "all", "all"), first = resultHref({ ...hits[0], p: SEARCH.docs[0].ps[0] }), last = resultHref({ ...hits[0], p: SEARCH.docs[0].ps[1] });
+            return await withDoc(body, async () => {
+              const land = async href => { location.hash = "#/"; await wait(100); await visit(href, () => q(".md-body .hit")); await wait(120); const t = q(".md-body .hit"); return t ? t.textContent.trim() : "none"; };
+              const a = await land(first), b = await land(last);
+              return (/#\?hl=staplers&ps=opening%20words%20about%20staplers$/.test(first) && /#h-title\?n=0&hl=staplers&ps=closing/.test(last) && a === "Opening words about staplers." && b === "Closing words about staplers.") || JSON.stringify({ first, last, a, b });
+            });
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("a passage that runs on into a table lands on the row that holds the words", async () => {
+          // A table written without leading pipes reads as one paragraph to the generator, but marked renders a paragraph and a table.
+          const body = "# Title\n\nCaption words for the birds\nName | Kind\n---|---\nrobin | songbird\npenguin | seabird\n\n" + padding;
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Title", 1], ["p", 3, 0, "Caption words for the birds Name | Kind ---|--- robin | songbird penguin | seabird"]]]] });
+          try {
+            const hit = searchPassages("penguin", "all", "all")[0];
+            return await withDoc(body, async () => {
+              location.hash = "#/"; await wait(100);
+              if (!hit || !await visit(resultHref(hit), () => q(".md-body .hit"))) return "no marked passage";
+              const t = q(".md-body .hit");
+              return (t.tagName === "TR" && /penguin/.test(t.textContent) && !!t.querySelector("mark.hit-mark")) || t.tagName + ": " + t.textContent.slice(0, 60);
+            });
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("routes read a passage's first words, with or without an anchor", () => {
+          const at = h => { location.hash = h; return parseRoute(); };
+          const one = at("#/p/" + tps + "#?hl=a&ps=b%20c"), two = at("#/p/" + tps + "#h-x?n=1&hl=a&ps=d"), three = at("#/p/" + tps + "#h-y");
+          return (one.anchor === "" && one.hl === "a" && one.ps === "b c" && two.anchor === "h-x" && two.occ === 1 && two.ps === "d" && three.ps === "") || JSON.stringify([one, two, three]);
+        });
+        await attempt("a passage with markup renders as text and runs nothing", async () => {
+          window.__pwned = 0;
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["p", 1, -1, "<img src=x onerror=window.__pwned=1> Pwnable passage"], ["r", 2, -1, "<script>window.__pwned=2</script> | Pwnable row"]]]] });
+          try {
+            openPalette("pwnable"); await wait(200);
+            const list = q("#paletteList"), shown = list.textContent.includes("<img src=x"), imgs = list.querySelectorAll("img, script").length;
+            closeAll();
+            const host = document.createElement("div"); host.innerHTML = renderSearchPage("pwnable");
+            return (shown && !imgs && !host.querySelector("img, script") && host.textContent.includes("<img src=x") && !window.__pwned) || JSON.stringify({ shown, imgs, pwned: window.__pwned });
+          } finally { SEARCH.docs = saved; await wait(100); }
+        });
+        await attempt("a passage row that is malformed is dropped, and a heading row is read as before", () => {
+          const long = "x".repeat(601);
+          const docs = parseShard({ v: 1, docs: [[tps, [["p", 1, -1, "Good passage"], ["r", 2, 0, "Good row"], ["p", 1, -2, "Bad ordinal"], ["p", -1, 0, "Bad line"], ["p", 1, 0, ""], ["p", 1, 0, 7], ["q", 1, 0, "Bad kind"], ["p", 1, 0, long], ["p", 1, 0, "Extra", 2], ["p", 1, 0.5, "Half"], ["h", 1, 0, "Heading", 2]]]] });
+          return (docs.length === 1 && docs[0].ps.map(p => p.text).join() === "Good passage,Good row" && docs[0].rows.map(r => r.text).join() === "Heading") || JSON.stringify(docs.map(d => [d.ps.map(p => p.text), d.rows.map(r => r.text)]));
+        });
+        await attempt("a query against 10 MB of passages answers fast", () => {
+          // 20,000 passages of about 500 characters. A smoke test with a generous bound, not a benchmark.
+          const words = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa".split(" ");
+          const f = BY_PATH[tps], saved = SEARCH.docs; let chars = 0;
+          SEARCH.docs = Array.from({ length: 2000 }, (_, d) => ({ f, rows: [], byOrd: new Map(), ps: Array.from({ length: 10 }, (_, n) => {
+            const text = Array.from({ length: 80 }, (_, k) => words[(d * 7 + n * 13 + k * k) % words.length] + (k % 9 ? "" : d)).join(" ").slice(0, 500);
+            chars += text.length; return { kind: "p", line: n, ord: -1, text, words: tokenLine(text) };
+          }) }));
+          const two = SEARCH.docs[0].ps[0].text.split(" ").slice(1, 3).join(" ");
+          const t0 = performance.now(); const hits = searchPassages(two, "all", "all"); searchPassages("zulu", "all", "all"); const ms = performance.now() - t0;
+          SEARCH.docs = saved;
+          return (chars > 9.5e6 && hits.length > 0 && ms < 400) || JSON.stringify({ chars, ms: ms.toFixed(0) });
         });
       } else skip("search headings: this site has no search shards or no sample file");
       window.fetch = realFetch;

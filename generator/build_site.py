@@ -30,8 +30,8 @@ Copies every published tracked file into the output folder at its own path,
 adds the viewer, and writes site-data.json with each file's size, last change
 and first add (from one `git log` pass), Markdown front matter, and a map of
 renamed paths. It also writes _viewer/refs.json, which lists for each file the
-Markdown documents that link to it, and _viewer/search/, the headings of the
-published Markdown files, unless the config sets "search" to false. The viewer comes from --viewer, or from
+Markdown documents that link to it, and _viewer/search/, the headings and text
+passages of the published Markdown files, unless the config sets "search" to false. The viewer comes from --viewer, or from
 .github/site/ without it.
 
 Uses only the Python standard library. Needs the full git history: in
@@ -417,27 +417,62 @@ def img_alt(m: re.Match) -> str:
     return f" {html.unescape(alt.group(1) or alt.group(2) or '')} " if alt else ""
 
 
-def plain_text(s: str, nested: bool = True) -> str:
-    """Markdown syntax removed, for headings and excerpts. Link labels and image alt text are kept."""
+def plain_text(s: str, nested: bool = True, shown: bool = False) -> str:
+    """Markdown syntax removed, for headings and excerpts. Link labels and image alt text are kept.
+
+    With shown set, the result is closer to the text a reader sees, which search passages need so
+    that a landing can find them on the page. Images are dropped, since a rendered image shows no
+    text. Only what marked reads as an inline tag is removed (see SHOWN_TAG), outside a code
+    span. A line break or block tag becomes a space, and an autolink
+    keeps its address.
+    """
     out, i = [], 0
     for link in inline_links(s, False):
         if link["start"] < i:
             continue
         out.append(s[i:link["start"]])
-        out.append(plain_text(link["label"], False) if nested else link["label"])
+        if not (shown and link["image"]):
+            out.append(plain_text(link["label"], False, shown) if nested else link["label"])
         i = link["end"]
     out.append(s[i:])
     text = "".join(out)
+    if shown:
+        spans = code_spans(text)
+        if spans:  # a < or > in a code span is text, so it is hidden from the tag patterns below
+            chars = list(text)
+            for a, b in spans:
+                for k in range(a, b):
+                    chars[k] = {"<": "\ue000", ">": "\ue001"}.get(chars[k], chars[k])
+            text = "".join(chars)
+        text = re.sub(r"<([a-z][a-z0-9+.-]{1,31}:[^\s<>]{1,2000})>", r"\1", text, flags=re.I)
+        text = SHOWN_BREAK.sub(" ", text)
+        text = SHOWN_TAG.sub("", text)
+        text = text.replace("\ue000", "<").replace("\ue001", ">")
     text = re.sub(r"<img\b[^>]{0,500}>", img_alt, text, flags=re.I)
-    text = re.sub(r"<[^>\n]{0,500}>", "", text)
+    text = re.sub(r"<[^>\n]{0,500}>", "", text) if not shown else text
     text = re.sub(r"(?<!\w)[*_~]+|[*_~]+(?!\w)", "", text)
     text = text.replace("`", "")
     text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", text)
     return " ".join(text.split())
 
 
+# What marked 18 reads as an inline HTML tag, from its own rule: a closing tag is a name of letters, digits and
+# hyphens; an opening tag adds attributes, each a name with an optional value that is quoted or has no space,
+# quote, =, <, > or backtick. Anything else after `<` is text, so {{<glossary_tooltip ...>}} stays, and so does
+# <a href="{{< ref "#x" >}}">, since the quote closes at {{< ref and #x" is no attribute. A quoted value may
+# hold > and run over lines, and has no length limit, since a diagram editor link can run to thousands of characters.
+# Each try reads at most to the next quote of its kind, and every opening quote is one, so the scan stays linear.
+TAG_ATTRS = r"""(?:\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*?\s*/?>"""
+SHOWN_TAG = re.compile(r"</[a-zA-Z][a-zA-Z0-9-]*\s*>|<[a-zA-Z][a-zA-Z0-9-]*" + TAG_ATTRS)
+BREAK_NAMES = ("br|p|div|li|td|th|tr|dt|dd|caption|table|thead|tbody|tfoot|ul|ol|dl|h[1-6]|blockquote"
+               "|details|summary|img|hr|pre|section|figure|figcaption")
+SHOWN_BREAK = re.compile(r"</(?:" + BREAK_NAMES + r")\s*>|<(?:" + BREAK_NAMES + r")(?![a-zA-Z0-9-])" + TAG_ATTRS, re.I)
 QUOTE = re.compile(r"^ {0,3}>[ ]?")
 CONTAINER = re.compile(r"^(?: {0,3}>[ ]?|\s*(?:[-*+]|\d{1,9}[.)])[ \t]+)")
+MARKER_AT = re.compile(r" {0,3}>[ ]?|\s*(?:[-*+]|\d{1,9}[.)])[ \t]+")  # matched at a position, so no ^
+QUOTE_AT = re.compile(r" {0,3}>[ ]?")
+ITEM_AT = re.compile(r"( {0,3})([-*+]|\d{1,9}[.)])( +)")
+FENCE_AT = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 
 
 def unwrap(line: str) -> str:
@@ -448,6 +483,222 @@ def unwrap(line: str) -> str:
             break
         line = line[m.end():]
     return line
+
+
+def strip_markers(line: str) -> str:
+    """The line without all the block quote and list markers that open it, at any depth, in one pass."""
+    pos = 0
+    while True:
+        m = MARKER_AT.match(line, pos)
+        if not m or m.end() == pos:
+            return line[pos:]
+        pos = m.end()
+
+
+def fence_containers(x: str, item_col: int) -> tuple[list[tuple[str, int]], str]:
+    """The block quote and list markers that open the tab-expanded line x, and the text after them.
+
+    Each container is ("q", 0) for a quote marker or ("l", width) for a list item whose content
+    starts width columns after the position where its marker was looked for. After five or more
+    spaces the content is indented code, so it starts one space after the marker. A line indented
+    to item_col, the content column of the list item above it, sits in that item, so the item is
+    the first container.
+    """
+    stack: list[tuple[str, int]] = []
+    pos = 0
+    lead = len(x) - len(x.lstrip(" "))
+    if item_col and lead >= item_col:
+        stack.append(("l", item_col))
+        pos = item_col
+    while True:
+        m = QUOTE_AT.match(x, pos)
+        if m:
+            stack.append(("q", 0))
+            pos = m.end()
+            continue
+        m = ITEM_AT.match(x, pos)
+        if not m:
+            return stack, x[pos:]
+        if len(m.group(3)) > 4:
+            stack.append(("l", m.start(3) + 1 - pos))
+            return stack, x[m.start(3) + 1:]
+        stack.append(("l", m.end() - pos))
+        pos = m.end()
+
+
+def content_col(x: str) -> int:
+    """The content column of the list item that opens the tab-expanded line x, as marked counts it."""
+    m = re.match(r"( *)([-*+]|\d{1,9}[.)])( *)", x)
+    if not m:
+        return 0
+    spaces = len(m.group(3))
+    return m.end(2) + (1 if spaces > 4 or m.end() == len(x) or spaces == 0 else spaces)
+
+
+def closes_fence(stripped: str, fence: str) -> bool:
+    """Whether a stripped line closes the fence: a run of its character at least as long, and nothing else."""
+    return stripped.startswith(fence[0] * len(fence)) and not stripped.strip(fence[0])
+
+
+# A line that marked will not take as lazy text of a quoted paragraph: a blank line or one that starts a block.
+LAZY_STOP = re.compile(
+    r" {0,3}(?:#{1,6}(?:[ \t]|$)|>|`{3,}(?!.*`)|~~~|(?:[*+-]|\d{1,9}[.)])(?:[ \t]|$)"
+    r"|(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$"
+    r"|<(?:!--|\?|![A-Za-z]|(?:script|pre|style|textarea)(?:[\s>]|$)"
+    r"|/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div"
+    r"|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link"
+    r"|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot"
+    r"|th|thead|title|tr|track|ul)(?:[ \t]|/?>|$)))|[ \t]*$", re.I)
+# What ends a list item's lazy text, as marked tests the next line: a fence, a heading, HTML, a quote, a list marker or
+# a thematic break, after at most `n` spaces.
+LIST_BREAK = re.compile(
+    r" {0,%d}(?:`{3}|~{3}|#{1,6}(?:[ \t]|$)|>|(?:[*+-]|\d{1,9}[.)])(?:[ \t]|$)|<(?:[A-Za-z/!?])"
+    r"|(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$)")
+LIST_BREAKS = [re.compile(LIST_BREAK.pattern % k) for k in range(4)]
+# The line before a lazy line must be plain text: not indented code, a fence, a heading, HTML or a thematic break.
+LAZY_AFTER = re.compile(r" {4}| {0,3}(?:`{3}|~{3}|#{1,6}(?:[ \t]|$)|<[A-Za-z/!?]"
+                        r"|(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$)")
+# How each kind of raw HTML block ends, as marked reads them; a tag block ends at a blank line, so at the block's end.
+HTML_ENDS = ((re.compile(r" {0,3}<(script|pre|style|textarea)(?=[\s>]|$)", re.I), None),
+             (re.compile(r" {0,3}<!--"), re.compile(r"-->")), (re.compile(r" {0,3}<\?"), re.compile(r"\?>")),
+             (re.compile(r" {0,3}<![A-Za-z]"), re.compile(">")), (re.compile(r" {0,3}<!\[CDATA\["), re.compile(r"\]\]>")))
+
+
+def html_open(block: list[str], memo: list) -> bool:
+    """Whether the paragraph so far is a raw HTML block that is still open, in which marked reads no fence.
+
+    `memo` holds the block's first line, the lines already read, the answer and the end pattern, so each line of a
+    long block is searched once and a block that never closes costs linear time. No end marker spans lines.
+    """
+    if not block:
+        return False
+    if memo and memo[0] is block[0] and memo[1] <= len(block):
+        is_open, end = memo[2], memo[3]
+        if is_open and end is not None:
+            is_open = not any(end.search(line) for line in block[memo[1]:])
+        memo[1:3] = [len(block), is_open]
+        return is_open
+    first, end, is_open = unwrap(block[0]), None, None
+    for start, ending in HTML_ENDS:
+        m = start.match(first)
+        if m:
+            # The opening line can hold the end, as in `<!-->`.
+            end = ending or re.compile(r"</" + m.group(1) + r">", re.I)
+            is_open = not any(end.search(line) for line in [first] + block[1:])
+            break
+    if is_open is None:
+        is_open = bool(HTML_BLOCK.match(first)) and not LINK_DEF.match(first)
+    memo[:] = [block[0], len(block), is_open, end]
+    return is_open
+
+
+class FenceReader:
+    """Fenced code that opens after block quote or list markers, such as `> ```` or `- ````.
+
+    marked reads such a fence as code until its closing line or until the quote or list item that
+    holds it ends, whichever comes first. The scan's own fence test sees only a fence that opens
+    its line, so this reader runs beside it. It only marks lines as code: the scan still reads
+    each line for headings and links exactly as before, and search leaves the marked lines out.
+    """
+
+    def __init__(self) -> None:
+        self.fence = ""
+        self.stack: list[tuple[str, int]] = []
+        self.next_item: list[int] = []  # for each container, the index of the first list at or after it
+        self.next_quote: list[int] = []  # and of the first quote
+        self.lazy_ok = False  # the last line had text, so a quote may take the next line lazily
+        self.was_lazy = False  # the last line was such a lazy line
+        self.prev_text = ""  # the last line's text inside its containers
+        self.after_open = False  # the last line opened the fence
+        self.html_memo = []  # what html_open learned about the current paragraph
+
+    def inside(self, x: str) -> str | None:
+        """The text of the tab-expanded line x past the open fence's containers, or None when x ends them.
+
+        A quote line needs its `>`. marked reads a line without one as lazy text of the quote when
+        the line before it had text and this one starts no block, and hands it to a list held in the
+        quote, so a missing quote marker then skips to the next list in the stack. Fenced code
+        directly in a quote has no lazy lines. After a lazy line, marked reads the next line with a
+        quote marker afresh, so such a line ends the fence. A list item needs its content indent. A
+        blank line stays inside it, unless a quote is left in the stack, since a blank line ends a quote.
+        """
+        stack, n = self.stack, len(self.stack)
+        pos = i = 0
+        end = len(x.rstrip())  # past this, the line is blank
+        lazy = False
+        while i < n:
+            kind, width = stack[i]
+            if kind == "q":
+                m = QUOTE_AT.match(x, pos)
+                if m:
+                    if self.was_lazy:
+                        return None
+                    pos = m.end()
+                    i += 1
+                    continue
+                i = self.next_item[i]
+                if i >= n or not self.lazy_ok or LAZY_STOP.match(x, pos):
+                    return None
+                lazy = True
+                continue
+            if pos >= end:
+                return "" if not self.was_lazy and self.next_quote[i] >= n else None
+            if x[pos:pos + width].strip(" ") or end - pos < width:
+                # A line indented less than the item's content ends the item, unless the fence is right in the item,
+                # the line before was plain code and this one starts no block: marked then adds it to the item
+                # lazily, and so to its code.
+                if i != n - 1 or self.after_open or not self.prev_text or LAZY_AFTER.match(self.prev_text) \
+                        or LIST_BREAKS[min(3, width - 1)].match(x, pos):
+                    return None
+                self.was_lazy = lazy
+                return x[pos:]
+            pos += width
+            i += 1
+        self.was_lazy = lazy
+        return x[pos:]
+
+    def read(self, line: str, block: list[str], item_col: int, may_open: bool) -> tuple[bool, bool, bool]:
+        """(code, closing, diagram) for the next line of the file.
+
+        code: the line is part of a fence that opened after markers, its opening and closing lines
+        included. closing: the line closes such a fence. diagram: the line opens such a fence whose
+        info string starts with mermaid. block is the paragraph the scan holds open, and item_col the
+        content column of the list item above, as marked counts it. A new fence opens only when
+        may_open is set, which the scan clears while it is inside a fence of its own.
+        """
+        x = line.expandtabs(4)
+        if self.fence:
+            rest = self.inside(x)
+            if rest is not None:
+                closing = bool(FENCE_AT.fullmatch(rest)) and closes_fence(rest.strip(), self.fence)
+                if closing:
+                    self.fence = ""
+                self.lazy_ok = bool(rest.strip())
+                self.prev_text, self.after_open = rest, False
+                return True, closing, False
+            self.fence = ""  # the line ends the quote or list item that held the fence; it may open another
+        if not may_open or x[:1] not in " >-*+0123456789" or FENCE.match(line):
+            return False, False, False
+        if html_open(block, self.html_memo) and (x[:1] == ">" or not QUOTE.match(block[0])):
+            return False, False, False  # marked reads the lines of an HTML block as HTML, with no fence in them
+        stack, rest = fence_containers(x, item_col)
+        f = FENCE_AT.fullmatch(rest) if stack else None
+        if not f or (f.group(1)[0] == "`" and "`" in f.group(2)):
+            return False, False, False
+        item = ITEM_AT.match(x)
+        if block and item and item.group(2)[0].isdigit() and int(item.group(2)[:-1]) != 1 and not (
+                LIST_ITEM.match(block[0]) or QUOTE.match(block[0])):
+            return False, False, False  # a numbered item other than 1 cannot interrupt a paragraph, so it is text
+        self.stack = stack
+        n = len(self.stack)
+        self.next_item, self.next_quote = [n] * (n + 1), [n] * (n + 1)
+        for k in range(n - 1, -1, -1):
+            self.next_item[k] = k if self.stack[k][0] == "l" else self.next_item[k + 1]
+            self.next_quote[k] = k if self.stack[k][0] == "q" else self.next_quote[k + 1]
+        self.fence, self.lazy_ok, self.was_lazy = f.group(1), True, False
+        self.prev_text, self.after_open = rest, True
+        words = f.group(2).split()
+        return True, False, bool(words) and words[0].lower() == "mermaid"
 
 
 def mermaid_fence(line: str, list_col: int) -> bool:
@@ -492,6 +743,8 @@ def setext_title(block: list[str], line: str, list_col: int) -> tuple[int, str] 
         return (1 if u.group(2)[0] == "=" else 2), " ".join(rest)
     if QUOTE.match(first):
         u = SETEXT.match(line[QUOTE.match(line).end():]) if QUOTE.match(line) else None
+        if not u:
+            return None  # before the per-line work below, which made long quotes quadratic
         lines = [b[QUOTE.match(b).end():] if QUOTE.match(b) else None for b in block]
         if not u or None in lines or LIST_ITEM.match(lines[0]) or HTML_BLOCK.match(lines[0]) or QUOTE.match(lines[0]):
             return None
@@ -506,11 +759,16 @@ def scan_markdown(text: str) -> dict:
     """Headings and inline links of a Markdown file.
 
     headings: [{"level", "text", "line"}], in order: ATX (`# Title`) and setext (a title
-    underlined with `===` or `---`). A heading's ordinal is its index in this list.
+    underlined with `===` or `---`). A heading's ordinal is its index in this list. A heading
+    that marked shows as fenced code, inside a fence that opens after quote or list markers,
+    also has "code": True, so search leaves it out.
     links: [{"dest", "image", "heading", "block", "start", "line"}], where heading is the
     index of the nearest heading above the link (-1 for none), block is the raw text of
     the paragraph, list item, table row or heading that holds it, start is the link's
     offset in block, and line is the file line it sits on.
+    blocks: [{"kind", "raw", "line", "heading"}], each paragraph or list item ("p") and table
+    row ("r") outside code, in order, for search passages, where heading is the nearest heading
+    above that is not code. Headings, fenced and indented code, and so diagrams, are never blocks.
     """
     if text.startswith("﻿"):
         text = text[1:]  # the browser drops a byte order mark when it decodes the file
@@ -518,42 +776,100 @@ def scan_markdown(text: str) -> dict:
     offset = text[:fm.end()].count("\n") if fm else 0
     lines = text[fm.end():].splitlines() if fm else text.splitlines()
     list_col = 0  # the content column of the latest list item, so a line indented past it is code
+    # The same column as marked counts it, which differs when five or more spaces follow the marker. Only the
+    # fence reader uses it, so headings and links keep the column they have always had.
+    item_col = 0
     headings: list[dict] = []
     links: list[dict] = []
+    blocks: list[dict] = []
     block: list[str] = []
+    block_code: list[bool] = []  # for each line in block, whether the fence reader marked it as code
+    block_ns: list[int] = []
     block_line = 0
+    section = -1  # the latest heading that is not code
     fence: str | None = None
     mermaid = False
+    reader = FenceReader()
+    # The fence state the scan has always kept, which decides headings, links and the diagram flag, opens at a
+    # line such as the "   ```" under "1. ```js" and then hides the text after it. true_fence is the same state
+    # except that a line closing a fence that the reader follows opens nothing. Where the two differ, a line the
+    # scan skips is read as well, for search and for any heading or link in it, and a line it reads is marked as
+    # code. Neither changes what the scan finds on the lines it reads, so it finds at least what it always found.
+    true_fence: str | None = None
+    saved_cols = (0, 0)  # list_col and item_col when the scan's fence opened, which reading inside it must not change
 
-    def flush() -> None:
+    def flush(kind: str | None = "p") -> None:
         if block:
             raw = "\n".join(block)[:SCAN_BLOCK_CHARS]
+            if kind:
+                # Each run of lines outside fenced code is a block of its own, as marked shows it.
+                run: list[str] = []
+                size = 0
+                for text, code, k in zip(block, block_code, block_ns):
+                    if size >= SCAN_BLOCK_CHARS:
+                        break
+                    size += len(text) + 1
+                    if not code:
+                        if not run:
+                            first = k
+                        run.append(text)
+                    elif run:
+                        blocks.append({"kind": kind, "raw": "\n".join(run)[:SCAN_BLOCK_CHARS], "line": first, "heading": section})
+                        run = []
+                if run:
+                    blocks.append({"kind": kind, "raw": "\n".join(run)[:SCAN_BLOCK_CHARS], "line": first, "heading": section})
             found = sorted(inline_links(raw) + html_links(raw), key=lambda x: x["start"])
             breaks = [i for i, c in enumerate(raw) if c == "\n"] if found else []
             links.extend({"dest": x["dest"], "image": x["image"], "heading": len(headings) - 1, "block": raw,
                           "start": x["start"], "line": block_line + bisect.bisect_left(breaks, x["start"])}
                          for x in found)
             block.clear()
+            block_code.clear()
+            block_ns.clear()
 
-    def add(text: str, n: int) -> None:
+    def add(text: str, n: int, code: bool) -> None:
         nonlocal block_line
         if not block:
             block_line = n
         block.append(text)
+        block_code.append(code)
+        block_ns.append(n)
+
+    def heading(level: int, text: str, n: int, code: bool) -> None:
+        nonlocal section
+        headings.append({"level": level, "text": plain_text(text), "line": n, **({"code": True} if code else {})})
+        if not code:
+            section = len(headings) - 1
 
     for n, line in enumerate(lines, start=offset + 1):
         line = line[:SCAN_LINE_CHARS]
-        if fence:
-            stripped = line.strip()
-            if stripped.startswith(fence[0] * len(fence)) and not stripped.strip(fence[0]):
-                fence = None
-            continue
-        mermaid = mermaid or mermaid_fence(line, list_col)
+        code, closing, diagram = reader.read(line, block, item_col, not true_fence)
+        mermaid = mermaid or diagram
         f = FENCE.match(line)
-        if f and not (f.group(1)[0] == "`" and "`" in f.group(2)):
-            flush()
-            fence = f.group(1)
-            continue
+        opens = bool(f) and not (f.group(1)[0] == "`" and "`" in f.group(2))
+        in_true = bool(true_fence)
+        if true_fence:
+            if closes_fence(line.strip(), true_fence):
+                true_fence = None
+        elif opens and not closing:
+            true_fence, in_true = f.group(1), True
+        if fence:
+            if closes_fence(line.strip(), fence):
+                fence = None
+                flush()
+                list_col, item_col = saved_cols
+                continue
+            if in_true or closing:
+                continue
+            # Read again below: the scan skips this line, but it is not code.
+        else:
+            mermaid = mermaid or mermaid_fence(line, list_col)
+            if opens:
+                flush()
+                fence = f.group(1)
+                saved_cols = (list_col, item_col)
+                continue
+            code = code or in_true
         if not line.strip():
             flush()
             continue
@@ -561,24 +877,24 @@ def scan_markdown(text: str) -> dict:
         indent = len(expanded) - len(expanded.lstrip(" "))
         item = LIST_ITEM.match(line)
         if not block and not item and indent < list_col:
-            list_col = 0  # a new block outside the list item ends it
+            list_col = item_col = 0  # a new block outside the list item ends it
         if not block and indent >= list_col + 4:
             continue  # indented code: no heading and no link, as marked reads it
         if item:
-            list_col = len(line[:item.end()].expandtabs(4))
+            list_col, item_col = len(line[:item.end()].expandtabs(4)), content_col(expanded)
         inner = unwrap(line)
         h = ATX.match(inner)
         if h:
             flush()
-            headings.append({"level": len(h.group(1)), "text": plain_text(h.group(2) or ""), "line": n})
-            add(h.group(2) or "", n)
-            flush()
+            heading(len(h.group(1)), h.group(2) or "", n, code)
+            add(h.group(2) or "", n, code)
+            flush(None)
             continue
         title = setext_title(block, line, list_col)
         if title is not None:
             # An underline turns the paragraph above it into a heading, as marked reads it.
-            headings.append({"level": title[0], "text": plain_text(title[1][:SCAN_BLOCK_CHARS]), "line": block_line})
-            flush()
+            heading(title[0], title[1][:SCAN_BLOCK_CHARS], block_line, code or any(block_code))
+            flush(None)
             continue
         if THEMATIC.match(line):
             flush()
@@ -586,14 +902,14 @@ def scan_markdown(text: str) -> dict:
         if TABLE_ROW.match(line):
             flush()
             if not TABLE_RULE.match(line):
-                add(line, n)
-                flush()
+                add(line, n, code)
+                flush("r")
             continue
         if item:
             flush()
-        add(line, n)
+        add(line, n, code)
     flush()
-    return {"headings": headings, "links": links, "mermaid": mermaid}
+    return {"headings": headings, "links": links, "blocks": blocks, "mermaid": mermaid}
 
 
 def excerpt(block: str, start: int) -> str:
@@ -796,19 +1112,298 @@ def serialized(value) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
 
 
-def collect_headings(scans: dict[str, dict], files: list[str]) -> tuple[list[list], dict]:
-    """The headings of each published Markdown file, as search rows, in path order.
+SEARCH_PASSAGE_CHARS = 500  # a longer paragraph is split into passages of about this size, and a longer table row is cut
+SEARCH_REPEAT_FILES = 5  # a passage whose text is in more files than this is boilerplate and is left out everywhere
+# Text inside these elements is not read as prose: script and style are removed by the sanitizer, and the viewer
+# never lands inside a pre. The name must end at a space, a slash, a > or the line's end, so <pre-wrap> is not one.
+RAW_OPEN = re.compile(r"<(script|style|pre|textarea)(?=[\s/>]|$)", re.I)
+RAW_CLOSE = {name: re.compile(r"</" + name + r"\s*>", re.I) for name in ("script", "style", "pre", "textarea")}
+# What starts an HTML block that marked reads to its end, over blank lines: a comment or one of the elements above,
+# at the start of a line once its quote and list markers are gone. marked wants a space or > after the name here.
+BLOCK_OPEN = re.compile(r" {0,3}<(?:(!--)|(script|style|pre|textarea)(?=[\s>]|$))", re.I)
 
-    A row is ["h", line, ordinal, text, level]. The ordinal is the heading's position among
-    all headings in the file, so it stays valid when an empty heading is not indexed. The
-    rows come from the published file list only, so an excluded, hidden or unpublished file
-    never contributes a row. Budgets count the bytes a row takes in a shard, so a file of
-    short headings costs as much as it weighs. A cap hit leaves rows out and is reported, and
-    never fails the build.
+
+def escaped(s: str, i: int) -> bool:
+    """Whether the character at i follows an odd run of backslashes, which makes it text."""
+    k = i
+    while k > 0 and s[k - 1] == "\\":
+        k -= 1
+    return (i - k) % 2 == 1
+
+
+def comment_end(s: str, start: int) -> int:
+    """The end of the HTML comment that opens at start, or -1 when it is not closed.
+
+    As marked reads it, `<!-->` and `<!--->` are whole comments, and any other closes at the next `-->`.
+    """
+    if s.startswith(">", start + 4):
+        return start + 5
+    if s.startswith("->", start + 4):
+        return start + 6
+    end = s.find("-->", start + 4)
+    return end + 3 if end >= 0 else -1
+
+
+def strip_comments(raw: str) -> str:
+    """raw without its closed HTML comments. One in a code span or after a backslash is text, so it stays.
+
+    One forward pass: once a comment has no closing `-->`, no later one has either, so the scan stops.
+    """
+    at = raw.find("<!--")
+    if at < 0:
+        return raw
+    spans = code_spans(raw)
+    out, done = [], 0
+    while at >= 0:
+        if in_spans(spans, at) or escaped(raw, at):
+            at = raw.find("<!--", at + 1)
+            continue
+        end = comment_end(raw, at)
+        if end < 0:
+            break
+        out.append(raw[done:at])
+        out.append(" ")
+        done = end
+        at = raw.find("<!--", end)
+    out.append(raw[done:])
+    return "".join(out)
+
+
+def strip_raw_elements(raw: str) -> str:
+    """raw without its closed script, style, pre and textarea elements, except one in a code span.
+
+    One forward pass: an element whose closing tag is missing marks its name as unclosed, so no
+    later element of that name is searched for again, and a missing > ends the scan.
+    """
+    if "<" not in raw:
+        return raw
+    spans = code_spans(raw)
+    out, done, pos = [], 0, 0
+    unclosed: set[str] = set()
+    while True:
+        m = RAW_OPEN.search(raw, pos)
+        if not m:
+            break
+        name = m.group(1).lower()
+        pos = m.end()
+        if name in unclosed or in_spans(spans, m.start()):
+            continue
+        gt = raw.find(">", pos)
+        if gt < 0:
+            break
+        close = RAW_CLOSE[name].search(raw, gt + 1)
+        if not close:
+            unclosed.add(name)
+            continue
+        out.append(raw[done:m.start()])
+        out.append(" ")
+        done = pos = close.end()
+    out.append(raw[done:])
+    return "".join(out)
+
+
+def block_opener(raw: str) -> tuple[int, re.Pattern, int] | None:
+    """Where the first line of raw that opens an HTML block starts, the pattern that ends the block,
+    and the indent a later block needs to stay inside the list item that holds it.
+
+    The line may open after quote or list markers, as in `- <!-- note`. marked ends such a block
+    with the quote or list item that holds it: a quote ends at a blank line, so the block does
+    too (indent -1), and a list item ends at a block indented less than its content (indent > 0).
+    A block that opens a line with no markers runs on to its end (indent 0).
+    """
+    if "<" not in raw:
+        return None
+    at = 0
+    for line in raw.split("\n"):
+        if "<" in line:
+            inner = strip_markers(line)
+            m = BLOCK_OPEN.match(inner)
+            if m:
+                ending = re.compile("-->") if m.group(1) else RAW_CLOSE[m.group(2).lower()]
+                markers = line[:len(line) - len(inner)]
+                indent = -1 if ">" in markers else len(markers.expandtabs(4))
+                return at, ending, indent
+        at += len(line) + 1
+    return None
+
+
+CELL_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+BREAK_TAG = re.compile(r"(?:" + BREAK_NAMES + r")$", re.I)
+
+
+def browser_tags(s: str) -> str:
+    """s without its tags, read as a browser reads the tags of a raw HTML block, where marked hands them over unread.
+
+    A browser ends a tag at the first > outside a quoted attribute value, and a quote opens a value only after =.
+    So <a href="{{< ref "#x" >}}"> ends at the > after "#x", and the text after it, }}">, is shown. A block-level
+    tag becomes a space. A tag with no closing > is left as text. One pass, so the cost is linear.
+    """
+    out, done, i, n = [], 0, s.find("<"), len(s)
+    while 0 <= i < n - 1:
+        j = i + 1
+        if s[j] == "/":
+            j += 1
+        if j >= n or not s[j].isascii() or not s[j].isalpha():
+            i = s.find("<", i + 1)
+            continue
+        start = j
+        while j < n and s[j] not in " \t\n\r\f/>":
+            j += 1
+        name = s[start:j]
+        while j < n and s[j] != ">":
+            if s[j] in " \t\n\r\f/":
+                j += 1
+                continue
+            j += 1  # the first character of an attribute name may be anything, = included
+            while j < n and s[j] not in " \t\n\r\f/>=":
+                j += 1
+            k = j
+            while k < n and s[k] in " \t\n\r\f":
+                k += 1
+            if k < n and s[k] == "=":
+                k += 1
+                while k < n and s[k] in " \t\n\r\f":
+                    k += 1
+                if k < n and s[k] in "\"'":
+                    close = s.find(s[k], k + 1)
+                    j = close + 1 if close >= 0 else n
+                else:
+                    while k < n and s[k] not in " \t\n\r\f>":
+                        k += 1
+                    j = k
+        if j >= n:
+            break  # no closing >, so the rest stays as text
+        out.append(s[done:i])
+        out.append(" " if BREAK_TAG.match(name) else "")
+        done = j + 1
+        i = s.find("<", done)
+    out.append(s[done:])
+    return "".join(out)
+
+
+def passage_text(block: dict) -> str:
+    """The text a reader sees in one paragraph, list item or table row, as one line.
+
+    Table cells are joined with " | ". List and block quote markers, tags, images and link
+    destinations are dropped, and character references are decoded, so the words match the
+    rendered page. The caller has already removed HTML comments and raw elements. Tags are
+    read as marked reads them in Markdown text, and as a browser reads them in a raw HTML block.
+    """
+    raw = block["raw"]
+    if block["kind"] == "r":
+        cells = CELL_SPLIT.split(raw.strip().strip("|"))
+        text = " | ".join(c for c in (plain_text(cell, shown=True) for cell in cells) if c)
+    else:
+        lines = [strip_markers(line) for line in raw.split("\n")]
+        if HTML_BLOCK.match(lines[0]) and not LINK_DEF.match(lines[0]):
+            # A raw HTML block: marked passes it to the browser unread, so its tags are the browser's to read.
+            lines = [browser_tags("\n".join(lines))]
+        text = plain_text("\n".join(lines), shown=True)
+    return " ".join(html.unescape(text).split())
+
+
+def split_passage(text: str, limit: int = SEARCH_PASSAGE_CHARS) -> list[str]:
+    """Text cut into pieces of at most limit characters, at a sentence end when one falls in
+    the second half of the piece, else at a space, else at the limit."""
+    out = []
+    while len(text) > limit:
+        window = text[:limit + 1]
+        cut = max(window.rfind(". ", limit // 2), window.rfind("? ", limit // 2), window.rfind("! ", limit // 2))
+        cut = cut + 1 if cut > 0 else window.rfind(" ", limit // 2)
+        if cut <= 0:
+            cut = limit
+        out.append(text[:cut].strip())
+        text = text[cut:].strip()
+    if text:
+        out.append(text)
+    return out
+
+
+LINK_DEF = re.compile(r"^ {0,3}\[[^\]]+\]:\s*\S")
+
+
+def file_passages(scan: dict) -> list[list]:
+    """The passage rows of one scanned file: ["p" or "r", line, heading ordinal or -1, text].
+
+    A block of link definitions shows nothing, so it is skipped, and so is the text of an HTML
+    comment or of a script, style, pre or textarea element that opens a line and runs over
+    several blocks.
+    """
+    rows = []
+    skip_to = None  # the pattern that ends an HTML block still open from an earlier block
+    skip_indent = 0  # a block indented less than this has left the list item that held it
+    for block in scan["blocks"]:
+        raw = block["raw"]
+        if skip_to:
+            first = raw.split("\n", 1)[0].expandtabs(4)
+            if skip_indent and len(first) - len(first.lstrip(" ")) < skip_indent:
+                skip_to = None
+            else:
+                end = skip_to.search(raw)
+                if not end:
+                    continue
+                raw, skip_to = raw[end.end():], None
+        raw = strip_raw_elements(strip_comments(raw))
+        # An unclosed "<!--" in the middle of a line is text the reader sees. One that opens a line, even after
+        # quote or list markers, starts an HTML block that hides the rest of the paragraph and runs on to its end.
+        opener = block_opener(raw)
+        if opener:
+            at, ending, indent = opener
+            raw = raw[:at]
+            if indent >= 0:
+                skip_to, skip_indent = ending, indent
+        if all(LINK_DEF.match(line) for line in raw.split("\n") if line.strip()):
+            continue
+        text = passage_text(dict(block, raw=raw))
+        if not WORDY.search(text):
+            continue  # nothing a query could match, such as a lone shortcode or a row of dashes
+        # The viewer counts UTF-16 units, two for a character outside the basic plane, so such text gets half the length.
+        limit = SEARCH_PASSAGE_CHARS // 2 if ASTRAL.search(text) else SEARCH_PASSAGE_CHARS
+        pieces = [text[:limit]] if block["kind"] == "r" else split_passage(text, limit)
+        rows.extend([block["kind"], block["line"], block["heading"], piece] for piece in pieces)
+    return rows
+
+
+WORDY = re.compile(r"[^\W_]")
+ASTRAL = re.compile("[\U00010000-\U0010ffff]")
+
+
+def repeat_key(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def collect_search(scans: dict[str, dict], files: list[str]) -> tuple[list[list], dict]:
+    """The headings and passages of each published Markdown file, as search rows, in path order.
+
+    A heading row is ["h", line, ordinal, text, level]. The ordinal is the heading's position
+    among all headings in the file, so it stays valid when an empty heading is not indexed.
+    A passage row is ["p", line, ordinal, text] for a paragraph or list item and ["r", ...] for
+    a table row, where ordinal names the nearest heading above it, or is -1 when none is.
+    A file's headings come first, so a size cap leaves out passages before any heading.
+
+    The rows come from the published file list only, so an excluded, hidden or unpublished file
+    never contributes a row. Fenced and indented code, diagrams included, is never indexed, nor is a heading inside it. A
+    passage whose text is in more than SEARCH_REPEAT_FILES files, such as a license footer, is
+    left out of every file. Budgets count the bytes a row takes in a shard, so a file of short
+    rows costs as much as it weighs. A cap hit leaves rows out and is reported, and never fails
+    the build.
     """
     docs: list[list] = []
     skipped: list[tuple[str, str]] = []
-    total = headings = 0
+    total = headings = passages = 0
+    found: dict[str, list[list]] = {}
+    seen_in: dict[str, set[str]] = {}
+    for path in files:
+        scan = scans.get(path)
+        if scan is None or scan["nul"]:
+            continue
+        found[path] = file_passages(scan)
+        for row in found[path]:
+            seen_in.setdefault(repeat_key(row[3]), set()).add(path)
+    repeated = {key for key, where in seen_in.items() if len(where) > SEARCH_REPEAT_FILES}
+    dropped = 0
     for path in files:
         scan = scans.get(path)
         if scan is None:
@@ -820,25 +1415,42 @@ def collect_headings(scans: dict[str, dict], files: list[str]) -> tuple[list[lis
         if budget <= 0:
             skipped.append((path, "site limit"))
             continue
-        rows, used = [], 0
+        rows, used, nh, np_ = [], 0, 0, 0
+        why = ""
         for ordinal, h in enumerate(scan["headings"]):
             text = h["text"][:SEARCH_HEADING_CHARS]
-            if not text:
+            if not text or h.get("code"):
                 continue
             row = ["h", h["line"], ordinal, text, h["level"]]
-            if len(rows) >= SEARCH_FILE_HEADINGS:
-                skipped.append((path, "heading limit"))
+            if nh >= SEARCH_FILE_HEADINGS:
+                why = "heading limit"
                 break
             if used + serialized(row) > budget:
-                skipped.append((path, "file limit" if budget == SEARCH_FILE_BYTES else "site limit"))
+                why = "file limit" if budget == SEARCH_FILE_BYTES else "site limit"
                 break
             rows.append(row)
             used += serialized(row)
+            nh += 1
+        if not why:
+            for row in found[path]:
+                if repeat_key(row[3]) in repeated:
+                    dropped += 1
+                    continue
+                if used + serialized(row) > budget:
+                    why = "file limit" if budget == SEARCH_FILE_BYTES else "site limit"
+                    break
+                rows.append(row)
+                used += serialized(row)
+                np_ += 1
+        if why:
+            skipped.append((path, why))
         if rows:
             total += used + serialized(path) + 4
-            headings += len(rows)
+            headings += nh
+            passages += np_
             docs.append([path, rows])
-    return docs, {"files": len(docs), "headings": headings, "skipped": skipped, "shards": 0, "bytes": 0}
+    return docs, {"files": len(docs), "headings": headings, "passages": passages, "repeated": len(repeated),
+                  "repeated_rows": dropped, "skipped": skipped, "shards": 0, "bytes": 0}
 
 
 def search_shards(docs: list[list]) -> tuple[list[tuple[str, str]], list[list]]:
@@ -1058,11 +1670,13 @@ def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None
         broken.extend(found_broken)
     shards: list[tuple[str, str]] = []
     if cfg.get("search", True):
-        docs, search = collect_headings(scans, files)
+        docs, search = collect_search(scans, files)
         shards, kept = search_shards(docs)
         if len(kept) < len(docs):  # more shards than the viewer reads: report the files that did not fit
             search["skipped"] += [(d[0], "shard limit") for d in docs[len(kept):]]
-            search["files"], search["headings"] = len(kept), sum(len(d[1]) for d in kept)
+            search["files"] = len(kept)
+            search["headings"] = sum(1 for d in kept for r in d[1] if r[0] == "h")
+            search["passages"] = sum(1 for d in kept for r in d[1] if r[0] != "h")
         search["shards"], search["bytes"] = len(shards), sum(len(t.encode("utf-8")) for _, t in shards)
     else:
         search = {"off": True}
@@ -1145,8 +1759,8 @@ def broken_report(broken: list[dict], limit: int = BROKEN_LIMIT) -> list[str]:
 
 
 SEARCH_WHY = {
-    "file limit": f"later headings left out, over {SEARCH_FILE_BYTES // 1024} KB of index in one file",
-    "heading limit": f"later headings left out, over {SEARCH_FILE_HEADINGS} headings in one file",
+    "file limit": f"later text left out, over {SEARCH_FILE_BYTES // 1024} KB of index in one file",
+    "heading limit": f"later headings and all passages left out, over {SEARCH_FILE_HEADINGS} headings in one file",
     "site limit": f"left out, the site is over {SEARCH_SITE_BYTES // 1048576} MB of index",
     "shard limit": f"left out, the index is over {SEARCH_MAX_SHARDS} shards",
     "not text": "left out, the file holds a NUL byte",
@@ -1156,7 +1770,8 @@ SEARCH_WHY = {
 def search_line(search: dict) -> str:
     kb = search["bytes"] / 1024
     shards = f"{search['shards']} shard{'s' if search['shards'] != 1 else ''}"
-    return (f"Search index: {search['headings']} headings from {search['files']} Markdown files, "
+    return (f"Search index: {search['headings']} headings and {search.get('passages', 0)} passages "
+            f"from {search['files']} Markdown files, "
             f"{shards}, {kb:.1f} KB under {SEARCH_DIR}/")
 
 
@@ -1175,7 +1790,12 @@ def search_report(search: dict | None) -> list[str]:
         return ["", SEARCH_OFF_LINE]
     if not search or not search["shards"]:
         return []
-    lines = ["", f"{search_line(search)}. It repeats only the heading text of published Markdown files."]
+    lines = ["", f"{search_line(search)}. It repeats the headings, paragraphs, list items and table rows "
+                 "of published Markdown files, and no code."]
+    if search.get("repeated"):
+        n = search["repeated"]
+        lines += ["", f"{n} passage{'s' if n != 1 else ''} found in more than {SEARCH_REPEAT_FILES} files each, "
+                  "such as a footer, left out as boilerplate."]
     if search["skipped"]:
         n = len(search["skipped"])
         lines += ["", f"#### {n} file{'s' if n != 1 else ''} not fully searchable", "",
@@ -1254,6 +1874,8 @@ def main(argv: list[str] | None = None) -> int:
         print(SEARCH_OFF_LINE, file=sys.stderr)
     elif search and search["shards"]:
         print(search_line(search) + ".", file=sys.stderr)
+        if search.get("repeated"):
+            print(f"Search index: {search['repeated']} repeated passages left out as boilerplate.", file=sys.stderr)
         skipped = search["skipped"]
         if skipped:
             print(f"Search index: {len(skipped)} file{'s' if len(skipped) != 1 else ''} not fully searchable.", file=sys.stderr)

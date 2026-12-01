@@ -601,6 +601,9 @@
   .palette-note:empty { display: none; }
   .head-hash { color: var(--text-muted); font-family: var(--mono); }
   .md-body .hit { background: var(--hover-accent); box-shadow: 0 0 0 0.3rem var(--hover-accent); border-radius: 4px; scroll-margin-top: 0.7rem; }
+  .md-body tr.hit { box-shadow: none; } .md-body tr.hit > * { background: var(--hover-accent); } /* a row's cells carry the tint, which every engine paints */
+  .snip-more { color: var(--text-muted); white-space: nowrap; }
+  .palette-item.sel .snip, .palette-item.sel .snip-more { color: var(--text); } /* the muted gray is under 4.5:1 on the selected row's tint */
   .search-page .search-box { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }
   .search-page .search-box input { flex: 1; padding: 0.55rem 0.8rem; font-size: 0.9rem; border: 1px solid var(--nav-border); border-radius: 8px; background: var(--input-bg); color: var(--text); outline: none; }
   .search-page .search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--hover-accent); }
@@ -826,8 +829,10 @@ const enc = t => encodeURIComponent(String(t).replace(/[\ud800-\udbff](?![\udc00
 const clip = (t, n) => Array.from(t).slice(0, n).join(""); // by code point, so a pair is never cut
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k); // an own key only, so __proto__ and constructor are never found by accident
 const onSite = p => typeof p === "string" && own(BY_PATH, p);
-const landQuery = land => { const q = land ? [Number.isInteger(land.n) && land.n >= 0 ? "n=" + land.n : "", land.hl ? "hl=" + enc(land.hl) : ""].filter(Boolean).join("&") : ""; return q ? "?" + q : ""; };
-const pageHref = (p, anchor, land) => "#/p/" + routePart(p) + (anchor ? "#" + enc(anchor) + landQuery(land) : ""), folderHref = p => "#/f/" + routePart(p), mapHref = p => "#/map" + (p ? "/" + routePart(p) : "");
+// ps: the first words of a search passage, which the landing finds among the rendered blocks. A passage with no heading
+// above it has an empty anchor: #/p/file#?hl=words&ps=first%20words.
+const landQuery = land => { const q = land ? [Number.isInteger(land.n) && land.n >= 0 ? "n=" + land.n : "", land.hl ? "hl=" + enc(land.hl) : "", land.ps ? "ps=" + enc(land.ps) : ""].filter(Boolean).join("&") : ""; return q ? "?" + q : ""; };
+const pageHref = (p, anchor, land) => "#/p/" + routePart(p) + (anchor ? "#" + enc(anchor) + landQuery(land) : land && land.ps ? "#" + landQuery(land) : ""), folderHref = p => "#/f/" + routePart(p), mapHref = p => "#/map" + (p ? "/" + routePart(p) : "");
 const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;
 const FOLDER_SVG = `<svg viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>`;
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>`;
@@ -2445,24 +2450,34 @@ $("#settingsReset").onclick = () => {
 };
 
 /* ───────────── Search index: _viewer/search/*.json, loaded on first use ───────────── */
-// A shard is { v: 1, docs: [[path, [[kind, line, ordinal, text, level], ...]], ...] }. Slice 1 holds Markdown headings only (kind "h").
+// A shard is { v: 1, docs: [[path, rows], ...] }. A heading row is ["h", line, ordinal, text, level]. A passage row is
+// ["p", line, ordinal, text] for a paragraph or list item, or ["r", ...] for a table row, where ordinal names the heading
+// above it, or is -1 for none. A viewer from before passages reads only "h" rows, so passage rows cost it nothing.
 // Every row is checked and a path that is not on this site is dropped, so a malformed shard can only show fewer results.
 // state: idle, loading, ready, partial (some shards failed), failed (all did) or none (the build listed no shards).
-const SEARCH = { state: "idle", docs: [] }, MAX_SEARCH_ROWS = 100000;
+const SEARCH = { state: "idle", docs: [] }, MAX_SEARCH_ROWS = 300000;
 let searchLoad = null;
+// Text as its words, lowercased and accent-free, between spaces: " fractions of a cent ". A word is found by indexOf of " word".
+const tokenLine = t => " " + (norm(t).match(TOKEN) || []).join(" ") + " ";
 function parseShard(d) {
   if (!d || d.v !== 1 || !Array.isArray(d.docs)) return null;
   const docs = [], uint = v => Number.isSafeInteger(v) && v >= 0;
   for (const e of d.docs) {
     if (!Array.isArray(e) || !onSite(e[0]) || !Array.isArray(e[1])) continue;
-    const rows = [], seen = new Map();
+    const rows = [], ps = [], seen = new Map(), byOrd = new Map();
     for (const r of e[1]) {
-      if (!Array.isArray(r) || r[0] !== "h" || !uint(r[1]) || !uint(r[2]) || typeof r[3] !== "string" || !r[3] || r[3].length > 400 || !Number.isInteger(r[4]) || r[4] < 1 || r[4] > 6) continue;
+      if (!Array.isArray(r) || typeof r[3] !== "string" || !r[3] || !uint(r[1])) continue;
+      if ((r[0] === "p" || r[0] === "r") && r.length === 4 && Number.isSafeInteger(r[2]) && r[2] >= -1 && r[3].length <= 600) {
+        ps.push({ kind: r[0], line: r[1], ord: r[2], text: r[3], words: tokenLine(r[3]) });
+        continue;
+      }
+      if (r[0] !== "h" || !uint(r[2]) || r[3].length > 400 || !Number.isInteger(r[4]) || r[4] < 1 || r[4] > 6) continue;
       const n = norm(r[3]), slug = slugify(squash(r[3])) || "section", occ = seen.get(slug) || 0;
       seen.set(slug, occ + 1); // the heading's place among headings with the same text, which a landing counts the same way
-      rows.push({ ord: r[2], occ, text: r[3], level: r[4], norm: n, tokens: n.match(TOKEN) || [] });
+      const h = { ord: r[2], occ, text: r[3], level: r[4], norm: n, tokens: n.match(TOKEN) || [] };
+      rows.push(h); if (!byOrd.has(h.ord)) byOrd.set(h.ord, h);
     }
-    if (rows.length) docs.push({ f: BY_PATH[e[0]], rows });
+    if (rows.length || ps.length) docs.push({ f: BY_PATH[e[0]], rows, ps, byOrd });
   }
   return docs;
 }
@@ -2492,8 +2507,9 @@ function loadSearch(retry) {
             if (searchLoad !== mine) return;
             for (const doc of docs) {
               if (paths.has(doc.f.path)) continue; // a path in two shards is indexed once
-              if (rows + doc.rows.length > MAX_SEARCH_ROWS) { cut = true; continue; } // rows past the cap read as a shard that did not load
-              paths.add(doc.f.path); rows += doc.rows.length; SEARCH.docs.push(doc);
+              const n = doc.rows.length + doc.ps.length;
+              if (rows + n > MAX_SEARCH_ROWS) { cut = true; continue; } // rows past the cap read as a shard that did not load
+              paths.add(doc.f.path); rows += n; SEARCH.docs.push(doc);
             }
             onSearchChange();
           })
@@ -2508,8 +2524,8 @@ function loadSearch(retry) {
 // The line under the results that says what is being searched, or "" when everything is.
 function searchNote(q) {
   if (!q) return "";
-  if (SEARCH.state === "loading" || SEARCH.state === "idle") return "Loading headings...";
-  if (SEARCH.state === "partial") return "Part of the heading index did not load, so some headings are missing.";
+  if (SEARCH.state === "loading" || SEARCH.state === "idle") return "Loading the text index...";
+  if (SEARCH.state === "partial") return "Part of the text index did not load, so some matches are missing.";
   if (SEARCH.state === "failed" || SEARCH.state === "none") return "Searching names only.";
   return "";
 }
@@ -2533,11 +2549,81 @@ function searchHeadings(q, group, folder) {
   }
   return out.sort((a, b) => b.score - a.score || b.f.last.date.localeCompare(a.f.last.date) || a.h.ord - b.h.ord);
 }
-// A result opens its file, or, for a heading, the file at that heading with the words marked.
-const resultHref = r => r.h ? pageHref(r.f.path, "h-" + (slugify(squash(r.h.text)) || "section"), { n: r.h.occ, hl: clip(r.q, 120) }) : pageHref(r.f.path);
-const headingLine = r => `<span class="sr-only">Heading: </span><span class="head-hash" aria-hidden="true">#</span> ${markHtml(r.h.text, r.terms)}`;
+// The passages of Markdown files that hold every word, at most one result per file: its best passage, with how many more
+// passages in the file match. A whole word scores 3 and a word's start 2, as for headings, and the words side by side add 4.
+// Headings add 1 to 6 by level and a passage at most 0.5, so a heading outranks a passage that matches as strongly.
+function searchPassages(q, group, folder) {
+  const terms = queryTerms(q), phrase = " " + terms.join(" "), out = [];
+  if (!terms.length) return out;
+  const whole = terms.map(t => " " + t + " "), start = terms.map(t => " " + t);
+  for (const { f, ps } of SEARCH.docs) {
+    if (!ps || !ps.length || (group !== "all" && f.group !== group) || (folder !== "all" && !f.path.startsWith(folder + "/"))) continue;
+    let best = null, n = 0;
+    for (const p of ps) {
+      const w = p.words;
+      if (w.indexOf(start[0]) < 0) continue; // most passages miss the first word, so this one test rejects them
+      let score = 0;
+      for (let i = 0; i < terms.length; i++) {
+        if (w.indexOf(whole[i]) >= 0) score += 3;
+        else if (w.indexOf(start[i]) >= 0) score += 2;
+        else { score = 0; break; }
+      }
+      if (!score) continue;
+      score += (terms.length > 1 && w.indexOf(phrase) >= 0 ? 4 : 0) + (w.indexOf(start[0]) < 80 ? 0.5 : 0);
+      n++;
+      if (!best || score > best.score) best = { f, p, q, terms, score };
+    }
+    if (best) { best.more = n - 1; best.matches = n; out.push(best); }
+  }
+  return out.sort((a, b) => b.score - a.score || b.f.last.date.localeCompare(a.f.last.date) || a.p.line - b.p.line);
+}
+// Headings and passages in one list, best first. A file whose heading matches at least as well as its best passage shows
+// the heading alone, and the heading says how many passages in the file match too.
+function searchContent(q, group, folder) {
+  const heads = searchHeadings(q, group, folder), passages = searchPassages(q, group, folder), top = new Map();
+  for (const h of heads) if (!top.has(h.f.path)) top.set(h.f.path, h);
+  const out = heads.slice();
+  for (const p of passages) {
+    const h = top.get(p.f.path);
+    if (h && h.score >= p.score) { h.more = p.matches; continue; }
+    out.push(p);
+  }
+  const sorted = out.sort((a, b) => b.score - a.score || b.f.last.date.localeCompare(a.f.last.date) || (a.h ? a.h.ord : 1e9) - (b.h ? b.h.ord : 1e9));
+  sorted.heads = heads.length; sorted.passages = passages.reduce((n, p) => n + p.matches, 0);
+  sorted.files = new Set(sorted.map(r => r.f.path)).size;
+  return sorted;
+}
+// The first words of a passage, at most eight and 100 characters, which the landing looks for among the rendered blocks.
+function passageKey(p) {
+  const out = [];
+  for (const w of p.words.trim().split(" ").slice(0, 8)) { if (out.length && out.join(" ").length + w.length >= 100) break; out.push(w); }
+  return clip(out.join(" "), 100);
+}
+// A result opens its file, or the file at a heading or passage with the words marked. A passage names the heading above
+// it when the index has that heading, so the landing looks in its section first.
+function resultHref(r) {
+  const hl = clip(r.q || "", 120);
+  if (r.h) return pageHref(r.f.path, "h-" + (slugify(squash(r.h.text)) || "section"), { n: r.h.occ, hl });
+  if (r.p) {
+    const doc = SEARCH.docs.find(d => d.f === r.f), h = doc && doc.byOrd ? doc.byOrd.get(r.p.ord) : null;
+    return pageHref(r.f.path, h ? "h-" + (slugify(squash(h.text)) || "section") : "", { n: h ? h.occ : null, hl, ps: passageKey(r.p) });
+  }
+  return pageHref(r.f.path);
+}
+const moreLine = r => r.more ? ` <span class="snip-more">and ${r.more} more match${r.more === 1 ? "" : "es"} in this file</span>` : "";
+const headingLine = r => `<span class="sr-only">Heading: </span><span class="head-hash" aria-hidden="true">#</span> ${markHtml(r.h.text, r.terms)}${moreLine(r)}`;
+// About 160 characters of the passage around its first matched word. markHtml escapes every piece, so stored text stays text.
+function passageSnip(text, terms) {
+  const at = (markRanges(text, terms)[0] || [0])[0];
+  let a = Math.max(0, at - 60), b = Math.min(text.length, a + 160);
+  if (a) { const sp = text.indexOf(" ", a); if (sp >= 0 && sp < at) a = sp + 1; }
+  if (b < text.length) { const sp = text.lastIndexOf(" ", b); if (sp > at) b = sp; }
+  return (a ? "… " : "") + markHtml(text.slice(a, b), terms) + (b < text.length ? " …" : "");
+}
+const passageLine = r => `<span class="sr-only">${r.p.kind === "r" ? "Table row" : "Text"}: </span>${passageSnip(r.p.text, r.terms)}${moreLine(r)}`;
+const contentLine = r => r.h ? headingLine(r) : passageLine(r);
 
-/* ───────────── Search (names, folders, descriptions, tags and headings) ───────────── */
+/* ───────────── Search (names, folders, descriptions, tags, headings and Markdown text) ───────────── */
 function searchFiles(q, group, folder) {
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
@@ -2556,10 +2642,11 @@ function searchFiles(q, group, folder) {
 }
 // The results and their count, drawn again in place when the index finishes loading.
 function searchResultsHtml(q) {
-  const res = searchFiles(q, state.searchGroup, state.searchFolder), heads = searchHeadings(q, state.searchGroup, state.searchFolder);
+  const res = searchFiles(q, state.searchGroup, state.searchFolder), heads = searchContent(q, state.searchGroup, state.searchFolder);
   const note = searchNote(q), s = n => n === 1 ? "" : "s";
-  const count = q ? `${res.length} file${s(res.length)} match <b>${esc(q)}</b>${heads.length ? `, and ${heads.length} heading${s(heads.length)} in ${new Set(heads.map(r => r.f.path)).size} file${s(new Set(heads.map(r => r.f.path)).size)}` : ""}${note ? ` <span class="search-note">${esc(note)}</span>` : ""}`
-    : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags, then headings inside Markdown files.";
+  const inside = [heads.heads ? `${heads.heads} heading${s(heads.heads)}` : "", heads.passages ? `${heads.passages} passage${s(heads.passages)}` : ""].filter(Boolean).join(" and ");
+  const count = q ? `${res.length} file${s(res.length)} match <b>${esc(q)}</b>${inside ? `, and ${inside} in ${heads.files} file${s(heads.files)}` : ""}${note ? ` <span class="search-note">${esc(note)}</span>` : ""}`
+    : "Type to find files. Matches in file names rank first, then folders, then front matter descriptions and tags, then headings, then the text of Markdown files.";
   const list = `${res.slice(0, 200).map(r => `<a class="result" href="${esc(resultHref(r))}" data-file="${esc(r.f.path)}">
       <div class="result-title">${tbadge(r.f)}${esc(r.f.name)}</div>
       <div class="result-path">${esc(r.f.path)}</div>
@@ -2568,7 +2655,7 @@ function searchResultsHtml(q) {
     </a>`).join("")}
     ${heads.slice(0, 200).map(r => `<a class="result" href="${esc(resultHref(r))}" data-file="${esc(r.f.path)}">
       <div class="result-title">${tbadge(r.f)}${esc(r.f.name)}</div>
-      <div class="result-snip">${headingLine(r)}</div>
+      <div class="result-snip">${contentLine(r)}</div>
       <div class="result-path">${esc(r.f.path)}</div>
     </a>`).join("")}`;
   return { count, list };
@@ -2592,7 +2679,7 @@ function renderSearchPage(q) {
   const groups = ["all", "md", "html", "data", "code", "media"], folders = ["all", ...new Set(FILES.filter(f => f.dir).map(f => f.path.split("/")[0]))];
   const facet = (val, cur, label, attr) => `<button class="facet ${val === cur ? "active" : ""}" ${attr}="${esc(val)}" aria-pressed="${val === cur}">${esc(label)}</button>`;
   return `<div class="page search-page"><h1 class="sr-only">Find files</h1>
-    <div class="search-box"><input id="searchPageInput" value="${esc(q)}" placeholder="Find files by name, folder, description, tag or heading" aria-label="Find files"></div>
+    <div class="search-box"><input id="searchPageInput" value="${esc(q)}" placeholder="Find files by name, folder, description, tag, heading or text" aria-label="Find files"></div>
     <div class="facets"><span class="facet-label">Type</span>${groups.map(g => facet(g, state.searchGroup, g === "all" ? "All" : GROUP_LABEL[g], "data-sg")).join("")}</div>
     <div class="facets"><span class="facet-label">Folder</span>${folders.map(g => facet(g, state.searchFolder, g === "all" ? "Anywhere" : g, "data-sf")).join("")}</div>
     <div class="result-count" id="searchCount">${first.count}</div>
@@ -2603,7 +2690,7 @@ function renderSearchPage(q) {
 /* ───────────── Palette ───────────── */
 // palOpener: what had focus before the palette opened. Esc and a backdrop click give focus back to it.
 let palSel = 0, palRes = [], palOpener = null, palWant = null, palFound = null, palTimer = 0;
-const palKey = r => r.h ? "h:" + r.f.path + ":" + r.h.ord : "f:" + r.f.path; // a result's identity, so the highlight stays on it while results arrive
+const palKey = r => r.h ? "h:" + r.f.path + ":" + r.h.ord : r.p ? "p:" + r.f.path + ":" + r.p.line + ":" + r.p.words.length : "f:" + r.f.path; // a result's identity, so the highlight stays on it while results arrive
 // Find is modal: opening it closes Settings, a popover, a menu, the floating panel and the drawer first, so Esc
 // later closes only Find. Focus returns to whatever those hand it to, such as the gear. The rest of the page is inert.
 let palInert = [];
@@ -2638,11 +2725,11 @@ function onSearchChange() {
 }
 // A result opens its file and, as Enter on a tree row does, moves focus to the content.
 const pickPalette = i => { closePalette("content"); go(resultHref(palRes[i])); };
-// Files first, but when headings match they keep at least three of the ten rows.
+// Files first, but when headings or passages match they keep at least three of the ten rows.
 function paletteRows(q) {
-  const files = searchFiles(q, "all", "all"), heads = searchHeadings(q, "all", "all");
+  const files = searchFiles(q, "all", "all"), heads = searchContent(q, "all", "all");
   const nh = Math.min(heads.length, Math.max(3, 10 - files.length)), nf = Math.min(files.length, 10 - nh);
-  return { rows: [...files.slice(0, nf), ...heads.slice(0, nh)], files: files.length, heads: heads.length };
+  return { rows: [...files.slice(0, nf), ...heads.slice(0, nh)], files: files.length, heads: heads.heads, passages: heads.passages };
 }
 // The count goes to the status region once typing pauses, so a screen reader does not read every keystroke.
 function announcePalette(found) {
@@ -2663,12 +2750,13 @@ function matchPalette() {
 function drawPalette() { clearTimeout(palTimer); palTimer = 0; matchPalette(); paintPalette(); }
 function paintPalette() {
   const q = $("#paletteInput").value.trim(), found = palFound;
-  $("#paletteList").setAttribute("aria-label", !palRes.length ? "No matching files" : q ? "Matching files and headings" : "Recently updated");
-  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head" role="presentation" aria-hidden="true">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" id="palOpt${i}" role="option" aria-selected="${i === palSel}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.h ? `<div class="snip">${headingLine(r)}</div>` : r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note" role="presentation" aria-hidden="true">No matches.</div>`);
+  $("#paletteList").setAttribute("aria-label", !palRes.length ? "No matching files" : q ? "Matching files, headings and text" : "Recently updated");
+  $("#paletteList").innerHTML = (q ? "" : `<div class="group-head" role="presentation" aria-hidden="true">Recently updated</div>`) + (palRes.length ? palRes.map((r, i) => `<div class="palette-item ${i === palSel ? "sel" : ""}" id="palOpt${i}" role="option" aria-selected="${i === palSel}" data-i="${i}">${tbadge(r.f)}<div style="min-width:0"><div class="recent-name">${esc(r.f.name)} <span class="recent-path">${esc(r.f.dir)}</span></div>${r.h || r.p ? `<div class="snip">${contentLine(r)}</div>` : r.snip ? `<div class="snip">${r.snip}</div>` : ""}</div></div>`).join("") : `<div class="empty-note" role="presentation" aria-hidden="true">No matches.</div>`);
   const note = searchNote(q); $("#paletteNote").textContent = note;
   if (found) {
     const s = n => n === 1 ? "" : "s";
-    announcePalette(`${found.files} file${s(found.files)}${found.heads ? ` and ${found.heads} heading${s(found.heads)}` : ""} found${note && SEARCH.state !== "loading" ? ". " + note : ""}`);
+    const inside = [found.heads ? `${found.heads} heading${s(found.heads)}` : "", found.passages ? `${found.passages} passage${s(found.passages)}` : ""].filter(Boolean).join(" and ");
+    announcePalette(`${found.files} file${s(found.files)}${inside ? " and " + inside : ""} found${note && SEARCH.state !== "loading" ? ". " + note : ""}`);
   }
   $("#paletteAll").innerHTML = q ? `<a href="#/search?q=${enc(q)}" id="palAllLink">See all results</a>` : "";
   const al = $("#palAllLink"); if (al) al.onclick = () => closePalette(); // the search page takes focus
@@ -2686,13 +2774,14 @@ function parseRoute() {
   const h = location.hash || "#/";
   if (h.startsWith("#/p/")) {
     const rest = h.slice(4), at = rest.indexOf("#"), raw = at < 0 ? rest : rest.slice(0, at);
-    // After the anchor, ?n=<which same-text heading> and &hl=<words> are read only when they start with n= or hl=, so an anchor with a ? in it still works.
-    const tail = at < 0 ? "" : rest.slice(at + 1), qAt = tail.search(/\?(?:n|hl)=/), query = new URLSearchParams(qAt < 0 ? "" : tail.slice(qAt + 1));
+    // After the anchor, ?n=<which same-text heading>, &hl=<words> and &ps=<a passage's first words> are read only when they start
+    // with n=, hl= or ps=, so an anchor with a ? in it still works.
+    const tail = at < 0 ? "" : rest.slice(at + 1), qAt = tail.search(/\?(?:n|hl|ps)=/), query = new URLSearchParams(qAt < 0 ? "" : tail.slice(qAt + 1));
     const anchor = at < 0 ? null : decodePart(qAt < 0 ? tail : tail.slice(0, qAt));
-    const occ = /^\d{1,6}$/.test(query.get("n") || "") ? Number(query.get("n")) : null, hl = clip(query.get("hl") || "", 120);
+    const occ = /^\d{1,6}$/.test(query.get("n") || "") ? Number(query.get("n")) : null, hl = clip(query.get("hl") || "", 120), ps = clip(query.get("ps") || "", 120);
     const known = p => onSite(p) ? p : own(RENAMES, p) && onSite(RENAMES[p]) ? RENAMES[p] : null;
     const path = known(decodePart(raw)) || known(raw);
-    if (path) return { kind: "p", path, anchor, occ, hl };
+    if (path) return { kind: "p", path, anchor, occ, hl, ps };
     return { kind: "missing", path: decodePart(raw) };
   }
   if (h.startsWith("#/f/")) { const raw = h.slice(4).replace(/\/$/, ""), dec = decodePart(raw); return { kind: "f", path: DIRS.has(dec) || !DIRS.has(raw) ? dec : raw }; }
@@ -2732,12 +2821,51 @@ function markHit(h, hl) {
     frag.append(node.data.slice(at)); node.replaceWith(frag);
   }
 }
+// The rendered block a search passage came from: a paragraph, list item, table row or definition, or, for a passage that
+// spans several of them, such as an HTML table, the smallest table, list, quote or box that holds it. Never a heading or code.
+// A block holds the passage when its words contain the passage's first words. The section under the passage's heading is
+// tried first, then the whole file, and the smallest block wins, so a paragraph inside a list item beats the item. When no
+// block holds all the first words, fewer are tried, down to three, which finds where a passage starts that runs into the
+// next block. Failing that, the first block in the section that holds every highlighted word is used.
+const PASSAGE_BLOCKS = "p, li, tr, dt, dd, caption, table, ul, ol, dl, blockquote, details, div";
+const BREAKS = /^(BR|P|DIV|LI|TD|TH|TR|DT|DD|CAPTION|TABLE|UL|OL|DL|BLOCKQUOTE|DETAILS|SUMMARY|PRE|H[1-6])$/;
+// The words of a block as the generator reads them: a line break, cell or inner block separates words, an inline tag does not.
+function blockWords(el) {
+  let s = "";
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) s += n.nodeType === 3 ? n.data : BREAKS.test(n.tagName) ? " " : "";
+  return tokenLine(s);
+}
+function findPassage(root, head, ps, hl) {
+  const keys = tokenLine(ps).trim().split(" ").filter(Boolean), terms = queryTerms(hl || ""), all = [];
+  let under = null;
+  for (const el of root.querySelectorAll("h1, h2, h3, h4, h5, h6, " + PASSAGE_BLOCKS)) {
+    if (/^H[1-6]$/.test(el.tagName)) { under = el; continue; }
+    if (!el.closest("pre") && !el.querySelector("h1, h2, h3, h4, h5, h6")) all.push({ el, under, words: null });
+  }
+  const words = b => b.words || (b.words = blockWords(b.el));
+  const section = head ? all.filter(b => b.under === head) : all.filter(b => !b.under);
+  const pick = (list, key) => { let best = null; for (const b of list) if (words(b).includes(key) && (!best || words(b).length < words(best).length)) best = b; return best; };
+  const has = b => terms.length && terms.every(t => words(b).includes(" " + t));
+  for (let n = keys.length; n >= Math.min(3, keys.length) && n > 0; n = n > 6 ? 6 : n - 1) {
+    const key = " " + keys.slice(0, n).join(" "), found = pick(section, key) || pick(all, key); // the last word may be cut, so it matches as a start
+    if (!found) continue;
+    if (!terms.length || has(found)) return found.el;
+    // A passage that runs on past its first block, such as rows of an HTML table, may hold the words a little further on.
+    const at = all.indexOf(found), next = all.slice(at + 1, at + 13).filter(b => b.under === found.under && has(b));
+    return (next.length ? next.reduce((a, b) => words(b).length < words(a).length ? b : a) : found).el;
+  }
+  const holds = section.filter(has), near = (holds.length ? holds : all.filter(has)).reduce((a, b) => !a || words(b).length < words(a).length ? b : a, null);
+  return near ? near.el : null; // the smallest block, so a row wins over the table that holds it
+}
 // occ: which same-text heading, from a search result or Referenced by. hl: the words to mark in that heading.
-function scrollToAnchor(id, focus, occ, hl) {
+// ps: a search passage's first words, so the landing goes to that passage instead, looking under the heading first.
+function scrollToAnchor(id, focus, occ, hl, ps) {
   clearHit();
   const body = document.querySelector(".md-body"), byOcc = Number.isInteger(occ);
-  const t = (byOcc && body && /^h-/.test(id || "") ? findHeading(body, id.slice(2), occ) : null) || (id && document.getElementById(id));
-  if (!t) { if (byOcc && body) toast("That heading is no longer in this file"); return; }
+  const head = (byOcc && body && /^h-/.test(id || "") ? findHeading(body, id.slice(2), occ) : null) || (id && document.getElementById(id));
+  const t = (ps && body ? findPassage(body, head, ps, hl) : null) || head;
+  if (!t) { if ((byOcc || ps) && body) toast(ps ? "That passage is no longer in this file" : "That heading is no longer in this file"); return; }
   for (let d = t.closest("details"); d; d = d.parentElement && d.parentElement.closest("details")) d.open = true; // a hidden heading opens its sections
   if (hl) markHit(t, hl); // before the scroll, so the tint's scroll margin counts
   t.scrollIntoView({ block: "start" });
@@ -2767,7 +2895,7 @@ async function renderRoute(force) {
   closeMenu();
   if (prev && routeKey(prev) !== routeKey(r)) announce("Opened " + routeName(r));
   // Only the anchor changed: scroll, do not re-render.
-  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && (r.anchor !== prev.anchor || r.occ !== prev.occ || r.hl !== prev.hl)) { state.route = r; scrollToAnchor(r.anchor, true, r.occ, r.hl); return; }
+  if (!force && prev && r.kind === "p" && prev.kind === "p" && prev.path === r.path && (r.anchor !== prev.anchor || r.occ !== prev.occ || r.hl !== prev.hl || r.ps !== prev.ps)) { state.route = r; scrollToAnchor(r.anchor, true, r.occ, r.hl, r.ps); return; }
   state.route = r;
   const token = ++routeToken;
   body.onscroll = null;
@@ -2792,7 +2920,7 @@ async function renderRoute(force) {
     await renderFile(f, body, token);
     // The latest route lands, not the one this render started with: a second heading chosen while the file loaded wins.
     const now = state.route;
-    if (token === routeToken && now.kind === "p" && now.path === r.path && now.anchor) scrollToAnchor(now.anchor, false, now.occ, now.hl);
+    if (token === routeToken && now.kind === "p" && now.path === r.path && (now.anchor || now.ps)) scrollToAnchor(now.anchor, false, now.occ, now.hl, now.ps);
     if (state.view === "history") renderSidebar();
   } else if (r.kind === "f") {
     body.innerHTML = renderFolder(r.path); document.title = r.path + " · " + CONFIG.title;
