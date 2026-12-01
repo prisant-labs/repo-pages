@@ -1575,7 +1575,7 @@ window.rpChecks = async function rpChecks() {
           return (img.naturalWidth > 0 && !asImage.length && inline.length > 0) || JSON.stringify({ asImage, inline: inline.length });
         });
         await attempt("a Markdown element with the library's id cannot stand in for it", async () => {
-          // The demo takes its inert copy once, at boot; an ordinary site never reads the library from the page.
+          // The library comes only from its fixed URL, never from an element in the page. An earlier demo read one by this id.
           dropMermaidFrame(); mermaidText = null;
           const before = (await offOrigin()).length;
           const box = await fixture('<pre id="rp-mermaid-lib" hidden>var mermaid = { initialize() {}, render: async () => ({ svg: "<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 9 9\'><title>FAKE</title></svg>" }) }; setTimeout(() => { location.href = "https://rp-beacon.invalid/poison"; }, 50);</pre>\n\n```mermaid\nflowchart TD\n  P --> Q\n```\n');
@@ -1678,10 +1678,18 @@ window.rpChecks = async function rpChecks() {
             return (b.dataset.status === "failed" && /could not be loaded/.test(b.querySelector(".mermaid-note").textContent) && b.querySelector("details").open && b.querySelector("pre code").textContent.includes("A --> B")) || b.dataset.status;
           } finally { mermaidText = null; dropMermaidFrame(); }
         });
-        await attempt("the demo carries Mermaid's license with its library, as text the page does not run", () => {
-          // The sample has a diagram, so the demo must carry the library, with its license first. The viewer took it at boot.
-          if (typeof MERMAID_INLINE !== "string") return "the demo holds no Mermaid library";
-          return (MERMAID_INLINE.trimStart().startsWith("/*!\n") && MERMAID_INLINE.indexOf("Copyright (c) 2014 - 2022 Knut Sveidqvist") > -1 && MERMAID_INLINE.indexOf("Knut Sveidqvist") < 2000 && typeof window.mermaid === "undefined" && !document.querySelector("script#rp-mermaid-lib")) || "no license comment at the start, the element is still there, or the library ran in the page";
+        await attempt("the library is a file beside the page, with its license, fetched only once a page has a diagram", async () => {
+          // The page holds no copy of the 2.85 MB library. It is fetched from its fixed URL, as on an ordinary site, and its
+          // license is served beside it. The runner records each response for it, and what the first page, with no diagram, had asked.
+          const url = new URL(MERMAID_SRC, location.href).href;
+          const lic = await fetch(new URL("_viewer/vendor/LICENSE-mermaid", location.href)).then(r => r.ok ? r.text() : "", () => "");
+          const inPage = typeof MERMAID_INLINE !== "undefined" || !!document.querySelector('script[type="text/plain"]');
+          let got, boot = window.rpMermaidAtBoot;
+          if (typeof window.rpMermaidResponses === "function") got = (await window.rpMermaidResponses()).filter(r => r.url === url).map(r => r.status);
+          else got = performance.getEntriesByType("resource").filter(e => e.name === url).map(() => 200);
+          const quietAtBoot = !boot || boot.diagrams > 0 || boot.requests === 0;
+          return (!inPage && got.includes(200) && quietAtBoot && /Copyright \(c\) 2014 - 2022 Knut Sveidqvist/.test(lic) && typeof window.mermaid === "undefined")
+            || JSON.stringify({ inPage, got, boot, license: lic.length, mermaid: typeof window.mermaid });
         });
       } else skip("diagrams: this site has no org chart sample");
       boxes.forEach(b => b.remove()); hosts.forEach(h => h.remove());

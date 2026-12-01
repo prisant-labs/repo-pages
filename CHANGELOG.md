@@ -2,6 +2,17 @@
 
 All notable changes to repo-pages are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The action's inputs and the keys in `.github/repo-pages.json` are the public contract.
 
+## [Unreleased]
+
+### Changed
+
+- **The demo loads Mermaid only for a page with a diagram.** The demo page no longer carries the 2.85 MB Mermaid library inside it. The demo build publishes the library and `LICENSE-mermaid` at `_viewer/vendor/` beside the page, the same fixed URL an ordinary site serves them from, and the viewer fetches the library on the first page that has a diagram. The demo page drops from 3,269 KB to 478 KB. The demo opened straight from disk cannot fetch the library, so its diagram shows its source with a note there; serve the folder to see it drawn. Published sites are unchanged.
+- **The viewer no longer reads a library from the page.** The demo's boot-time swap that took an inert copy of Mermaid from a `<script type="text/plain">` element is gone, along with `MERMAID_INLINE`. The library now comes only from its URL, on the demo as on every site, so no element in the page can stand in for it.
+
+### Added
+
+- **A check that the demo fetches Mermaid lazily.** The browser runner records every request and response for the library. A check fails unless the page holds no copy of it, the first page, which has no diagram, asked for none, a later page got it from the site with a 200, and its license is served beside it. The demo workflow also fails if the build did not write the library and its license beside the page.
+
 ## [1.4.0] - 2026-11-30
 
 This release adds keyboard and screen-reader support, heading search, CSV charts, a repository map and Mermaid diagrams. It adds one optional config key, `search`, and changes no action input or existing key, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.4.0` tag points to.

@@ -62,10 +62,22 @@ try {
   const own = [new URL(base).origin];
   await page.route(u => !/^(data|blob|about):/.test(u.href) && !own.includes(u.origin) && !(beacon && u.hostname === BEACON_HOST), r => { offOrigin.push(r.request().url()); r.abort(); });
   await page.exposeFunction("rpOffOrigin", () => offOrigin.slice());
+  // Every response for the Mermaid library, recorded here rather than from resource timing, whose buffer can fill in a
+  // run this long. The demo publishes the library beside the page, so a missing file would leave the diagram checks
+  // with nothing drawn; the in-page check requires a 200 from this site, and none before the first diagram.
+  // Requests are counted as they leave, so a request at boot counts even when its response comes late.
+  const mermaidResponses = [], isMermaid = u => /\/_viewer\/vendor\/mermaid-[^/]+\.js$/.test(new URL(u).pathname);
+  let mermaidRequests = 0;
+  page.on("request", r => { if (isMermaid(r.url())) mermaidRequests++; });
+  page.on("response", r => { if (isMermaid(r.url())) mermaidResponses.push({ url: r.url(), status: r.status() }); });
+  await page.exposeFunction("rpMermaidResponses", () => mermaidResponses.slice());
   await page.addInitScript(([e, b]) => { window.rpEngine = e; window.rpBeacon = b; }, [engine, !!beacon]); // a check that expects Chromium's frame isolation reads rpEngine
   await page.goto(base + route);
   await page.waitForSelector("#settingsBtn");
   await page.waitForFunction(name => document.title.includes(name), docName, { timeout: 15000 });
+  // When the first page has no diagram, by now it must not have asked for the library.
+  await page.waitForTimeout(500);
+  await page.evaluate(n => { window.rpMermaidAtBoot = { requests: n, diagrams: document.querySelectorAll(".mermaid-block").length }; }, mermaidRequests);
   // Markdown snippets with the headings marked must render, shared with the generator's tests.
   const cases = JSON.parse(await readFile(join(HERE, "heading-cases.json"), "utf-8")).cases;
   await page.evaluate(c => { window.__headingCases = c; }, cases);

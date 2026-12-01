@@ -977,13 +977,11 @@ let mermaidText = null, mermaidFrame = null, mermaidQueue = Promise.resolve(), m
 let mermaidBusy = false;
 const MERMAID_BUSY_NOTE = "The diagram renderer is still busy with a slow diagram from earlier, so this shows the source. Open the page again later to draw it.";
 const mermaidWaiting = new Map();
-// The demo build swaps this line for one that takes its inert copy of the library once, at boot. An ordinary site never
-// reads the library from the page, because a published Markdown file can hold an element with any id.
-const MERMAID_INLINE = null;
-// The library's text: the demo's inert copy, or the vendored file fetched from this site.
+// The library's text: the vendored file, fetched from this site's fixed URL. The demo publishes it there too. The page
+// never reads the library from an element, because a published Markdown file can hold an element with any id.
 function mermaidSource() {
   if (!mermaidText) {
-    mermaidText = typeof MERMAID_INLINE === "string" ? Promise.resolve(MERMAID_INLINE) : fetch(MERMAID_SRC).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
+    mermaidText = fetch(MERMAID_SRC).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); });
     mermaidText.catch(() => { mermaidText = null; });
   }
   return mermaidText;
