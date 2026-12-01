@@ -603,6 +603,7 @@
   .md-body .hit { background: var(--hover-accent); box-shadow: 0 0 0 0.3rem var(--hover-accent); border-radius: 4px; scroll-margin-top: 0.7rem; }
   .md-body tr.hit { box-shadow: none; } .md-body tr.hit > * { background: var(--hover-accent); } /* a row's cells carry the tint, which every engine paints */
   .snip-more { color: var(--text-muted); white-space: nowrap; }
+  .palette-item.sel .snip, .palette-item.sel .snip-more { color: var(--text); } /* the muted gray is under 4.5:1 on the selected row's tint */
   .search-page .search-box { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; }
   .search-page .search-box input { flex: 1; padding: 0.55rem 0.8rem; font-size: 0.9rem; border: 1px solid var(--nav-border); border-radius: 8px; background: var(--input-bg); color: var(--text); outline: none; }
   .search-page .search-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--hover-accent); }
@@ -2854,8 +2855,8 @@ function findPassage(root, head, ps, hl) {
     const at = all.indexOf(found), next = all.slice(at + 1, at + 13).filter(b => b.under === found.under && has(b));
     return (next.length ? next.reduce((a, b) => words(b).length < words(a).length ? b : a) : found).el;
   }
-  const near = section.find(has) || all.find(has);
-  return near ? near.el : null;
+  const holds = section.filter(has), near = (holds.length ? holds : all.filter(has)).reduce((a, b) => !a || words(b).length < words(a).length ? b : a, null);
+  return near ? near.el : null; // the smallest block, so a row wins over the table that holds it
 }
 // occ: which same-text heading, from a search result or Referenced by. hl: the words to mark in that heading.
 // ps: a search passage's first words, so the landing goes to that passage instead, looking under the heading first.

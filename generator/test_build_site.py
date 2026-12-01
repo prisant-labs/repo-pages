@@ -1036,6 +1036,83 @@ class SearchTests(BuildTests):
         for secret in ("Diagram", "code secret", "Front matter", "example.invalid", "pic.png", "a comment"):
             self.assertNotIn(secret, raw)
 
+    def test_fenced_code_inside_a_block_quote_or_list_item_is_never_indexed(self):
+        self.write("quoted.md", "\n".join([
+            "Before the quote.",
+            "",
+            "> ```mermaid",
+            "> graph TD",
+            ">   Alpha --> Quotediagramword",
+            "> ```",
+            "",
+            "> Quoted prose stays.",
+            ">",
+            "> ```bash",
+            "> # Not a heading",
+            "> quotedcodeword --flag",
+            "> ```",
+            "",
+            "- Item prose stays",
+            "  ```python",
+            "  listcodeword = 1",
+            "  ```",
+            "",
+            "> ```",
+            "> unclosedquoteword",
+            "",
+            "After the quote ends.",
+            "",
+        ]))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        rows = [row for _, row in self.rows(out, data)]
+        self.assertEqual([r[3] for r in rows if r[0] == "p"],
+                         ["Before the quote.", "Quoted prose stays.", "Item prose stays", "After the quote ends."])
+        self.assertEqual([r for r in rows if r[0] == "h"], [])  # "# Not a heading" is code, not a heading
+        raw = "".join((out / p).read_text(encoding="utf-8") for p in data["outputs"]["search"])
+        for secret in ("Quotediagramword", "quotedcodeword", "listcodeword", "unclosedquoteword", "graph TD"):
+            self.assertNotIn(secret, raw)
+
+    def test_an_html_comment_opener_that_is_text_does_not_drop_the_rest_of_the_file(self):
+        for name, body in {
+            "codespan.md": "Start a comment with `<!--` in HTML.\n\nLater paragraph alphaword.\n\n- Item bravoword\n",
+            "escaped.md": "Write \\<!-- literally.\n\nLater paragraph charlieword.\n",
+            "middle.md": "Text then <!-- never closed\n\nLater paragraph deltaword.\n",
+            "closed.md": "Keep <!-- hidden --> this echoword.\n\nLater paragraph foxtrotword.\n",
+            "block.md": "<!--\nhiddenword\n\nstill hiddenword\n-->\n\nVisible golfword.\n",
+        }.items():
+            self.write(name, body)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        text = " ".join(row[3] for _, row in self.rows(out, data))
+        for word in ("alphaword", "bravoword", "charlieword", "deltaword", "echoword", "foxtrotword", "golfword"):
+            self.assertIn(word, text)
+        self.assertNotIn("hiddenword", text)
+        self.assertNotIn("hidden -->", text)
+
+    def test_script_style_and_pre_text_is_not_indexed(self):
+        self.write("raw.md", "\n".join([
+            "Before words.", "",
+            "<script>", "window.pw = 10;", "", "pwnscripttext", "</script>", "",
+            "<style>", "body{display:none}", "", "pwnstyletext", "</style>", "",
+            "<pre>", "SecretPreCode", "", "more pre code", "</pre>", "",
+            "Inline <script>evil()</script> removed.", "",
+            "After words.", "",
+        ]))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        passages = [row[3] for _, row in self.rows(out, data) if row[0] != "h"]
+        self.assertEqual(passages, ["Before words.", "Inline removed.", "After words."])
+
+    def test_a_passage_of_astral_characters_stays_within_the_viewers_length_limit(self):
+        text = "\U00020000\U00020001 " * 170 + "kiloword\n\n| " + "\U00020000 " * 400 + "|\n"
+        (self.repo / "astral.md").write_bytes(text.encode("utf-8"))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        rows = [row for _, row in self.rows(out, data)]
+        self.assertGreater(len(rows), 2)
+        self.assertTrue(all(len(r[3].encode("utf-16-le")) // 2 <= 600 for r in rows))
+
     def test_a_long_paragraph_is_split_and_a_long_row_is_cut(self):
         sentence = "This sentence is about forty characters. "
         self.write("long.md", sentence * 30 + "\n\n| " + "cell " * 200 + "|\n")

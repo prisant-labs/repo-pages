@@ -457,7 +457,8 @@ def plain_text(s: str, nested: bool = True, shown: bool = False) -> str:
 
 
 # What marked reads as an HTML tag: a name of letters, digits and hyphens. {{<glossary_tooltip ...>}} is text.
-SHOWN_TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>\n]{0,500})?/?>")
+# A quoted attribute value may hold < and >, as in <a href="{{< ref "#x" >}}">, so a tag reads past them.
+SHOWN_TAG = re.compile(r"""</?[A-Za-z][A-Za-z0-9-]*(?:\s(?:[^<>"'\n]|"[^"\n]*"|'[^'\n]*'){0,500})?/?>""")
 SHOWN_BREAK = re.compile(r"</?(?:br|p|div|li|td|th|tr|dt|dd|caption|table|thead|tbody|tfoot|ul|ol|dl|h[1-6]|blockquote"
                          r"|details|summary|img|hr|pre|section|figure|figcaption)(?:\s[^<>\n]{0,500})?/?>", re.I)
 QUOTE = re.compile(r"^ {0,3}>[ ]?")
@@ -551,6 +552,7 @@ def scan_markdown(text: str) -> dict:
     block: list[str] = []
     block_line = 0
     fence: str | None = None
+    fence_quoted = False
     mermaid = False
 
     def flush(kind: str | None = "p") -> None:
@@ -574,15 +576,20 @@ def scan_markdown(text: str) -> dict:
     for n, line in enumerate(lines, start=offset + 1):
         line = line[:SCAN_LINE_CHARS]
         if fence:
-            stripped = line.strip()
-            if stripped.startswith(fence[0] * len(fence)) and not stripped.strip(fence[0]):
-                fence = None
-            continue
+            if fence_quoted and not QUOTE.match(line):
+                fence = None  # a block quote ends its fenced code, closed or not; read the line again below
+            else:
+                stripped = unwrap(line).strip() if fence_quoted else line.strip()
+                if stripped.startswith(fence[0] * len(fence)) and not stripped.strip(fence[0]):
+                    fence = None
+                continue
         mermaid = mermaid or mermaid_fence(line, list_col)
-        f = FENCE.match(line)
+        # A fence after a block quote or list marker is code too, so look for it past the markers.
+        f = FENCE.match(line) or FENCE.match(unwrap(line))
         if f and not (f.group(1)[0] == "`" and "`" in f.group(2)):
             flush()
             fence = f.group(1)
+            fence_quoted = bool(QUOTE.match(line))
             continue
         if not line.strip():
             flush()
@@ -829,7 +836,27 @@ def serialized(value) -> int:
 SEARCH_PASSAGE_CHARS = 500  # a longer paragraph is split into passages of about this size, and a longer table row is cut
 SEARCH_REPEAT_FILES = 5  # a passage whose text is in more files than this is boilerplate and is left out everywhere
 HTML_COMMENT = re.compile(r"<!--[\s\S]*?-->")
+COMMENT_LINE_START = re.compile(r"^ {0,3}<!--", re.M)
+# Text inside these elements is not read as prose: script and style are removed by the sanitizer, and the viewer
+# never lands inside a pre. An element that opens a line runs on, over blank lines, to its closing tag.
+RAW_ELEMENT = re.compile(r"<(script|style|pre|textarea)\b[^>]*>[\s\S]*?</\1\s*>", re.I)
+RAW_LINE_START = re.compile(r"^ {0,3}<(script|style|pre|textarea)\b", re.M | re.I)
+
+
+def strip_comments(raw: str) -> str:
+    """raw without its closed HTML comments. One in a code span or after a backslash is text, so it stays."""
+    spans = code_spans(raw) if "<!--" in raw else []
+    return HTML_COMMENT.sub(
+        lambda m: m.group(0) if in_spans(spans, m.start()) or raw[m.start() - 1:m.start()] == "\\" else " ", raw)
+
+
 CELL_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def strip_raw_elements(raw: str) -> str:
+    """raw without its closed script, style, pre and textarea elements, except one in a code span."""
+    spans = code_spans(raw) if "<" in raw else []
+    return RAW_ELEMENT.sub(lambda m: m.group(0) if in_spans(spans, m.start()) else " ", raw)
 
 
 def passage_text(block: dict) -> str:
@@ -839,7 +866,7 @@ def passage_text(block: dict) -> str:
     images and link destinations are dropped, and character references are decoded, so the
     words match the rendered page.
     """
-    raw = HTML_COMMENT.sub(" ", block["raw"])
+    raw = strip_comments(block["raw"])
     if block["kind"] == "r":
         cells = CELL_SPLIT.split(raw.strip().strip("|"))
         text = " | ".join(c for c in (plain_text(cell, shown=True) for cell in cells) if c)
@@ -876,28 +903,37 @@ def file_passages(scan: dict) -> list[list]:
     comment that runs over several blocks.
     """
     rows = []
-    in_comment = False
+    skip_to = None  # the pattern that ends an HTML block still open from an earlier block
     for block in scan["blocks"]:
         raw = block["raw"]
-        if in_comment:
-            end = raw.find("-->")
-            if end < 0:
+        if skip_to:
+            end = skip_to.search(raw)
+            if not end:
                 continue
-            raw, in_comment = raw[end + 3:], False
-        raw = HTML_COMMENT.sub(" ", raw)
-        if "<!--" in raw:
-            raw, in_comment = raw[:raw.find("<!--")], True
+            raw, skip_to = raw[end.end():], None
+        raw = strip_raw_elements(strip_comments(raw))
+        # Only an element or comment that opens a line starts an HTML block that runs on to its end. An
+        # unclosed "<!--" anywhere else, or in a code span, is text that the reader sees.
+        spans = code_spans(raw) if "<" in raw else []
+        for opener, ending in ((COMMENT_LINE_START.search(raw), re.compile(r"-->")), (RAW_LINE_START.search(raw), None)):
+            if opener and not in_spans(spans, opener.end() - 1):
+                skip_to = ending or re.compile(r"</" + opener.group(1) + r"\s*>", re.I)
+                raw = raw[:opener.start()]
+                break
         if all(LINK_DEF.match(line) for line in raw.split("\n") if line.strip()):
             continue
         text = passage_text(dict(block, raw=raw))
         if not WORDY.search(text):
             continue  # nothing a query could match, such as a lone shortcode or a row of dashes
-        pieces = [text[:SEARCH_PASSAGE_CHARS]] if block["kind"] == "r" else split_passage(text)
+        # The viewer counts UTF-16 units, two for a character outside the basic plane, so such text gets half the length.
+        limit = SEARCH_PASSAGE_CHARS // 2 if ASTRAL.search(text) else SEARCH_PASSAGE_CHARS
+        pieces = [text[:limit]] if block["kind"] == "r" else split_passage(text, limit)
         rows.extend([block["kind"], block["line"], block["heading"], piece] for piece in pieces)
     return rows
 
 
 WORDY = re.compile(r"[^\W_]")
+ASTRAL = re.compile("[\U00010000-\U0010ffff]")
 
 
 def repeat_key(text: str) -> str:

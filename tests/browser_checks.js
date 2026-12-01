@@ -1302,6 +1302,60 @@ window.rpChecks = async function rpChecks() {
           } finally { PREFS.theme = savedPrefs.theme; applyTheme(); mdDocTheme = savedDoc[2]; applyDocTheme(); }
           return !weak.length || weak.join("; ");
         });
+        await attempt("the snippet and the more-matches note on the selected Find row read at 4.5:1 in both themes", () => {
+          const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
+          const lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+          const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q2) => q2 - p); return (x + 0.05) / (y + 0.05); };
+          const behind = el => {
+            const layers = [];
+            for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length === 4 && c[3] === 0) continue; layers.push(c.length === 3 ? [...c, 1] : c); if (layers[layers.length - 1][3] === 1) break; }
+            return layers.reverse().reduce((under, c) => [0, 1, 2].map(i => c[i] * c[3] + under[i] * (1 - c[3])), [255, 255, 255]);
+          };
+          const weak = [], saved = PREFS.theme;
+          try {
+            for (const ui of ["light", "dark"]) {
+              PREFS.theme = ui; applyTheme();
+              openPalette("manager initials");
+              const snip = q("#paletteList .palette-item.sel .snip");
+              if (!snip) { weak.push("no snippet in " + ui); closeAll(); continue; }
+              const more = document.createElement("span"); more.className = "snip-more"; more.textContent = "and 2 more matches in this file"; snip.append(more);
+              for (const [label, el] of [["snippet", snip], ["more note", more]]) {
+                const r = ratio(parse(getComputedStyle(el).color).slice(0, 3), behind(el));
+                if (r < 4.5) weak.push(`${label} in ${ui} ${r.toFixed(2)}`);
+              }
+              closeAll();
+            }
+          } finally { PREFS.theme = saved; applyTheme(); }
+          return !weak.length || weak.join("; ");
+        });
+        await attempt("a passage lands under its own heading even when a shorter block elsewhere starts with the same words", async () => {
+          const body = "# Alpha\n\nShared start words one two three four five and then.\n\n# Beta\n\nShared start words one two three four five and then a long tail of other text.\n";
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Alpha", 1], ["p", 3, 0, "Shared start words one two three four five and then."], ["h", 5, 1, "Beta", 1], ["p", 7, 1, "Shared start words one two three four five and then a long tail of other text."]]]] });
+          try {
+            const hit = searchPassages("long tail", "all", "all")[0];
+            return await withDoc(body, async () => {
+              location.hash = "#/"; await wait(100);
+              if (!hit || !await visit(resultHref(hit), () => q(".md-body .hit"))) return "no marked passage";
+              const t = q(".md-body .hit");
+              return (t.tagName === "P" && /^Shared start words one two three four five and then a/.test(t.textContent)) || t.tagName + ": " + t.textContent.slice(0, 60);
+            });
+          } finally { SEARCH.docs = saved; }
+        });
+        await attempt("a passage whose first words are not in the file lands on the smallest block that holds the marked words", async () => {
+          const body = "# Title\n\n| Name | Kind |\n|---|---|\n| robin | songbird |\n| penguin | seabird |\n";
+          const saved = SEARCH.docs;
+          SEARCH.docs = parseShard({ v: 1, docs: [[tps, [["h", 1, 0, "Title", 1], ["r", 6, 0, "Phantom words that the page never shows penguin | seabird"]]]] });
+          try {
+            const hit = searchPassages("penguin", "all", "all")[0];
+            return await withDoc(body, async () => {
+              location.hash = "#/"; await wait(100);
+              if (!hit || !await visit(resultHref(hit), () => q(".md-body .hit"))) return "no marked passage";
+              const t = q(".md-body .hit");
+              return (t.tagName === "TR" && /penguin/.test(t.textContent)) || t.tagName + ": " + t.textContent.slice(0, 60);
+            });
+          } finally { SEARCH.docs = saved; }
+        });
         // Search, slice 2: Markdown passages. Each check below fails on a viewer that searches headings only.
         const cover = "memos/from-bill-lumbergh/new-cover-sheets.md", runbook = "projects/y2k-remediation/notes/runbook.md", postmortem = "projects/rounding-incident/postmortem.md";
         const content = qText => typeof searchContent === "function" ? searchContent(qText, "all", "all") : [];
