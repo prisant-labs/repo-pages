@@ -675,7 +675,7 @@ try {
       await fresh.waitForTimeout(800);
       const said = await fresh.evaluate(() => document.getElementById("srStatus").textContent);
       const at = await fresh.evaluate(() => palRes.findIndex(r => r.h));
-      check("the heading index loads when Find opens, not at boot, and Find announces the count", idle === "idle" && at >= 0 && /\d+ files? and \d+ headings? found/.test(said), JSON.stringify({ idle, at, said }));
+      check("the heading index loads when Find opens, not at boot, and Find announces the count", idle === "idle" && at >= 0 && /\d+ files? and \d+ headings?( and \d+ passages?)? found/.test(said), JSON.stringify({ idle, at, said }));
       for (let i = 0; i < at; i++) await fresh.keyboard.press("ArrowDown");
       const sel = await fresh.evaluate(() => { const o = document.getElementById("paletteInput").getAttribute("aria-activedescendant"); return o && document.getElementById(o).textContent; });
       await fresh.keyboard.press("Enter"); await fresh.waitForTimeout(400);

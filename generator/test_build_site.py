@@ -747,7 +747,7 @@ class RefsTests(BuildTests):
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         data, refs = self.refs()
         self.assertIsNone(refs)
-        self.assertNotIn("outputs", data)
+        self.assertNotIn("refs", data.get("outputs", {}))
 
     def test_links_follow_renames(self):
         self.write("docs/old.md", "x")
@@ -960,22 +960,143 @@ class SearchTests(BuildTests):
             ["h", 12, 1, "Setup steps", 2],
             ["h", 14, 2, "Two", 2],
             ["h", 19, 4, "Last", 3],  # the empty heading is not indexed, but it keeps its ordinal
+            ["p", 6, 0, "Text."],  # passages follow the headings; the fenced line and the underlined "Two" are not passages
         ]]])
         self.assertFalse(any(k == "refs" for k in data["outputs"]))
 
-    def test_non_markdown_and_headingless_files_add_nothing(self):
+    def test_non_markdown_files_and_markdown_without_text_add_nothing(self):
         self.write("notes.txt", "# not markdown\n")
-        self.write("plain.md", "Just text, no headings.\n")
         self.write("data.csv", "# a,b\n1,2\n")
+        self.write("code.md", "```\nonly code\n```\n\n    indented code\n\n<!-- a comment -->\n\n[ref]: https://example.invalid\n")
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         data, out = self.build()
         self.assertNotIn("outputs", data)
         self.assertFalse((out / "_viewer/search").exists())
 
+    def test_a_file_without_headings_is_searchable_by_its_text(self):
+        self.write("plain.md", "Just text, no headings.\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        self.assertEqual(self.rows(out, data), [("plain.md", ["p", 1, -1, "Just text, no headings."])])
+
+    def test_passages_are_paragraphs_list_items_and_table_rows_and_never_code(self):
+        self.write("guide.md", "\n".join([
+            "---", "description: Front matter is not a passage", "---",
+            "Intro with a [link](other.md), ![an image](pic.png) and <b>bold</b> HTML &amp; an entity.",  # 4
+            "",
+            "# Title",  # 6
+            "",
+            "- First item, `code <kept>` and *emphasis*",  # 8
+            "  continued on the next line",
+            "- Second item",  # 10
+            "",
+            "> Quoted text<br>after a break",  # 12
+            "",
+            "| Name | Value |",  # 14
+            "|------|-------|",
+            "| Manager initials | One box |",  # 16
+            "",
+            "```mermaid",
+            "graph TD",
+            "  Diagram --> Secret",
+            "```",
+            "",
+            "```python",
+            "print('code secret')",
+            "```",
+            "",
+            "    indented code secret",
+            "",
+            "Underlined heading",  # 29
+            "------------------",
+            "",
+            "<!-- a comment that runs",
+            "",
+            "over two blocks -->Visible after the comment.",  # 34
+            "",
+            "[def]: https://example.invalid/defined",
+            "",
+            "Text with {{<glossary_tooltip text=\"node\" term_id=\"node\">}} shortcode.",  # 38
+            "",
+        ]))
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        passages = [row for _, row in self.rows(out, data) if row[0] != "h"]
+        self.assertEqual(passages, [
+            ["p", 4, -1, "Intro with a link, and bold HTML & an entity."],
+            ["p", 8, 0, "First item, code <kept> and emphasis continued on the next line"],
+            ["p", 10, 0, "Second item"],
+            ["p", 12, 0, "Quoted text after a break"],
+            ["r", 14, 0, "Name | Value"],
+            ["r", 16, 0, "Manager initials | One box"],
+            ["p", 34, 1, "Visible after the comment."],
+            ["p", 38, 1, 'Text with {{<glossary_tooltip text="node" term_id="node">}} shortcode.'],
+        ])
+        raw = "".join((out / p).read_text(encoding="utf-8") for p in data["outputs"]["search"])
+        for secret in ("Diagram", "code secret", "Front matter", "example.invalid", "pic.png", "a comment"):
+            self.assertNotIn(secret, raw)
+
+    def test_a_long_paragraph_is_split_and_a_long_row_is_cut(self):
+        sentence = "This sentence is about forty characters. "
+        self.write("long.md", sentence * 30 + "\n\n| " + "cell " * 200 + "|\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        data, out = self.build()
+        rows = [row for _, row in self.rows(out, data)]
+        paragraph = [r for r in rows if r[0] == "p"]
+        self.assertGreater(len(paragraph), 2)
+        self.assertTrue(all(len(r[3]) <= module.SEARCH_PASSAGE_CHARS for r in rows))
+        self.assertTrue(all(r[3].endswith("characters.") for r in paragraph[:-1]))  # cut at a sentence end
+        self.assertEqual(" ".join(r[3] for r in paragraph), (sentence * 30).strip())
+        self.assertEqual([r[0] for r in rows if r[0] == "r"], ["r"])
+
+    def test_a_passage_in_more_than_five_files_is_left_out_as_boilerplate(self):
+        for i in range(6):
+            self.write(f"many/{i}.md", f"# Page {i}\n\nUnique text {i}.\n\nCopyright the authors. All rights reserved.\n")
+        for i in range(5):
+            self.write(f"few/{i}.md", f"Shared note for five files.\n\nOwn {i}.\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        data = module.build(self.repo, out, stats=stats)
+        texts = [row[3] for _, row in self.rows(out, data)]
+        self.assertNotIn("Copyright the authors. All rights reserved.", texts)
+        self.assertEqual(texts.count("Shared note for five files."), 5)
+        self.assertIn("Unique text 3.", texts)
+        self.assertEqual((stats["search"]["repeated"], stats["search"]["repeated_rows"]), (1, 6))
+        self.assertIn("1 passage found in more than 5 files each", module.summary(data, search=stats["search"]))
+
+    def test_a_size_cap_leaves_out_passages_before_headings(self):
+        self.write("a.md", "# One\n\nFirst paragraph of text.\n\n## Two\n\nSecond paragraph of text.\n")
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        out = Path(self.tmp.name) / "site"
+        stats: dict = {}
+        with mock.patch.object(module, "SEARCH_FILE_BYTES", 80):
+            data = module.build(self.repo, out, stats=stats)
+        self.assertEqual([r[3] for _, r in self.rows(out, data)], ["One", "Two", "First paragraph of text."])
+        self.assertEqual(stats["search"]["skipped"], [("a.md", "file limit")])
+        self.assertIn("a.md: later text left out", module.summary(data, search=stats["search"]))
+
+    def test_the_sample_answers_the_body_text_queries(self):
+        # The demo's acceptance queries: each holds every word in one passage of the file named.
+        root = Path(SCRIPT).parent.parent / "examples/initech"
+        files = ["handbook/policies/tps-reports.md", "memos/from-bill-lumbergh/new-cover-sheets.md",
+                 "projects/y2k-remediation/notes/runbook.md", "projects/rounding-incident/postmortem.md"]
+        scans = {f: {**module.scan_markdown((root / f).read_text(encoding="utf-8")), "nul": False} for f in files}
+        docs, _ = module.collect_search(scans, files)
+        passages = {path: [r for r in rows if r[0] != "h"] for path, rows in docs}
+
+        def holds(path, words, kind=None):
+            return any(all(w in r[3].lower() for w in words) and (kind is None or r[0] == kind) for r in passages[path])
+
+        self.assertTrue(holds("handbook/policies/tps-reports.md", ["manager", "initials"], "p"))
+        self.assertTrue(holds("memos/from-bill-lumbergh/new-cover-sheets.md", ["manager", "initials"], "r"))
+        self.assertTrue(holds("projects/y2k-remediation/notes/runbook.md", ["fractions", "of", "a", "cent", "missing"], "r"))
+        self.assertTrue(holds("projects/rounding-incident/postmortem.md", ["fractions", "of", "a", "cent"], "p"))
+
     def test_excluded_hidden_symlinked_and_unpublished_files_contribute_nothing(self):
         self.write("README.md", "# Public Title\n")
-        self.write("skip/secret.md", "# Excluded Secret\n\n[back](../README.md)\n")  # exclude: skip/** in the test config
-        self.write(".notes/hidden.md", "# Dotfolder Secret\n")
+        self.write("skip/secret.md", "# Excluded Secret\n\nBody text of the Secret.\n\n[back](../README.md)\n")  # exclude: skip/** in the test config
+        self.write(".notes/hidden.md", "# Dotfolder Secret\n\nDotfolder body Secret.\n")
         self.write(".dot.md", "# Dotfile Secret\n")
         self.write(".github/notes.md", "# Workflow Secret\n")
         self.write("docs/ok.md", "# Visible Heading\n")
@@ -1212,8 +1333,10 @@ class SearchTests(BuildTests):
         search = {"files": 2, "headings": 9, "chars": 80, "shards": 1, "bytes": 2048,
                   "skipped": [("a<b>.md", "file limit")]}
         text = module.summary(data, search=search)
-        self.assertIn("Search index: 9 headings from 2 Markdown files, 1 shard, 2.0 KB under _viewer/search/", text)
-        self.assertIn("a&lt;b&gt;.md: later headings left out", text)
+        self.assertIn("Search index: 9 headings and 0 passages from 2 Markdown files, 1 shard, 2.0 KB under _viewer/search/", text)
+        self.assertIn("a&lt;b&gt;.md: later text left out", text)
+        self.assertIn("and no code", text)
+        self.assertIn("9 headings and 40 passages", module.summary(data, search={**search, "passages": 40}))
         self.assertNotIn("Search index", module.summary(data))
         many = {**search, "skipped": [(f"f{i}.md", "site limit") for i in range(25)]}
         self.assertIn("... and 5 more", module.summary(data, search=many))

@@ -137,7 +137,7 @@ if (shardPaths.length) {
   // indexed heading, so the page must also show a result that links to it.
   const published = new Set(data.files.map(f => f.path));
   const first = JSON.parse(await read(shardPaths[0])).docs.find(d => published.has(d[0]));
-  const row = first ? first[1].find(r => /[\p{L}\p{N}]/u.test(r[3])) : null;
+  const row = first ? first[1].find(r => r[0] === "h" && /[\p{L}\p{N}]/u.test(r[3])) : null; // a heading row; passage rows follow them
   const query = row ? row[3] : "";
   checks.push({
     route: "#/search?q=" + encodeURIComponent(query),

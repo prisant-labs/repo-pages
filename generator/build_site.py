@@ -30,8 +30,8 @@ Copies every published tracked file into the output folder at its own path,
 adds the viewer, and writes site-data.json with each file's size, last change
 and first add (from one `git log` pass), Markdown front matter, and a map of
 renamed paths. It also writes _viewer/refs.json, which lists for each file the
-Markdown documents that link to it, and _viewer/search/, the headings of the
-published Markdown files, unless the config sets "search" to false. The viewer comes from --viewer, or from
+Markdown documents that link to it, and _viewer/search/, the headings and text
+passages of the published Markdown files, unless the config sets "search" to false. The viewer comes from --viewer, or from
 .github/site/ without it.
 
 Uses only the Python standard library. Needs the full git history: in
@@ -417,25 +417,49 @@ def img_alt(m: re.Match) -> str:
     return f" {html.unescape(alt.group(1) or alt.group(2) or '')} " if alt else ""
 
 
-def plain_text(s: str, nested: bool = True) -> str:
-    """Markdown syntax removed, for headings and excerpts. Link labels and image alt text are kept."""
+def plain_text(s: str, nested: bool = True, shown: bool = False) -> str:
+    """Markdown syntax removed, for headings and excerpts. Link labels and image alt text are kept.
+
+    With shown set, the result is closer to the text a reader sees, which search passages need so
+    that a landing can find them on the page. Images are dropped, since a rendered image shows no
+    text. Only what marked reads as a tag is removed: a name of letters, digits and hyphens after
+    `<` or `</`, outside a code span. A line break or block tag becomes a space, and an autolink
+    keeps its address.
+    """
     out, i = [], 0
     for link in inline_links(s, False):
         if link["start"] < i:
             continue
         out.append(s[i:link["start"]])
-        out.append(plain_text(link["label"], False) if nested else link["label"])
+        if not (shown and link["image"]):
+            out.append(plain_text(link["label"], False, shown) if nested else link["label"])
         i = link["end"]
     out.append(s[i:])
     text = "".join(out)
+    if shown:
+        spans = code_spans(text)
+        if spans:  # a < or > in a code span is text, so it is hidden from the tag patterns below
+            chars = list(text)
+            for a, b in spans:
+                for k in range(a, b):
+                    chars[k] = {"<": "\ue000", ">": "\ue001"}.get(chars[k], chars[k])
+            text = "".join(chars)
+        text = re.sub(r"<([a-z][a-z0-9+.-]{1,31}:[^\s<>]{1,2000})>", r"\1", text, flags=re.I)
+        text = SHOWN_BREAK.sub(" ", text)
+        text = SHOWN_TAG.sub("", text)
+        text = text.replace("\ue000", "<").replace("\ue001", ">")
     text = re.sub(r"<img\b[^>]{0,500}>", img_alt, text, flags=re.I)
-    text = re.sub(r"<[^>\n]{0,500}>", "", text)
+    text = re.sub(r"<[^>\n]{0,500}>", "", text) if not shown else text
     text = re.sub(r"(?<!\w)[*_~]+|[*_~]+(?!\w)", "", text)
     text = text.replace("`", "")
     text = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", text)
     return " ".join(text.split())
 
 
+# What marked reads as an HTML tag: a name of letters, digits and hyphens. {{<glossary_tooltip ...>}} is text.
+SHOWN_TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>\n]{0,500})?/?>")
+SHOWN_BREAK = re.compile(r"</?(?:br|p|div|li|td|th|tr|dt|dd|caption|table|thead|tbody|tfoot|ul|ol|dl|h[1-6]|blockquote"
+                         r"|details|summary|img|hr|pre|section|figure|figcaption)(?:\s[^<>\n]{0,500})?/?>", re.I)
 QUOTE = re.compile(r"^ {0,3}>[ ]?")
 CONTAINER = re.compile(r"^(?: {0,3}>[ ]?|\s*(?:[-*+]|\d{1,9}[.)])[ \t]+)")
 
@@ -511,6 +535,9 @@ def scan_markdown(text: str) -> dict:
     index of the nearest heading above the link (-1 for none), block is the raw text of
     the paragraph, list item, table row or heading that holds it, start is the link's
     offset in block, and line is the file line it sits on.
+    blocks: [{"kind", "raw", "line", "heading"}], each paragraph or list item ("p") and table
+    row ("r") outside code, in order, for search passages. Headings, fenced and indented code,
+    and so diagrams, are never blocks.
     """
     if text.startswith("﻿"):
         text = text[1:]  # the browser drops a byte order mark when it decodes the file
@@ -520,14 +547,17 @@ def scan_markdown(text: str) -> dict:
     list_col = 0  # the content column of the latest list item, so a line indented past it is code
     headings: list[dict] = []
     links: list[dict] = []
+    blocks: list[dict] = []
     block: list[str] = []
     block_line = 0
     fence: str | None = None
     mermaid = False
 
-    def flush() -> None:
+    def flush(kind: str | None = "p") -> None:
         if block:
             raw = "\n".join(block)[:SCAN_BLOCK_CHARS]
+            if kind:
+                blocks.append({"kind": kind, "raw": raw, "line": block_line, "heading": len(headings) - 1})
             found = sorted(inline_links(raw) + html_links(raw), key=lambda x: x["start"])
             breaks = [i for i, c in enumerate(raw) if c == "\n"] if found else []
             links.extend({"dest": x["dest"], "image": x["image"], "heading": len(headings) - 1, "block": raw,
@@ -572,13 +602,13 @@ def scan_markdown(text: str) -> dict:
             flush()
             headings.append({"level": len(h.group(1)), "text": plain_text(h.group(2) or ""), "line": n})
             add(h.group(2) or "", n)
-            flush()
+            flush(None)
             continue
         title = setext_title(block, line, list_col)
         if title is not None:
             # An underline turns the paragraph above it into a heading, as marked reads it.
             headings.append({"level": title[0], "text": plain_text(title[1][:SCAN_BLOCK_CHARS]), "line": block_line})
-            flush()
+            flush(None)
             continue
         if THEMATIC.match(line):
             flush()
@@ -587,13 +617,13 @@ def scan_markdown(text: str) -> dict:
             flush()
             if not TABLE_RULE.match(line):
                 add(line, n)
-                flush()
+                flush("r")
             continue
         if item:
             flush()
         add(line, n)
     flush()
-    return {"headings": headings, "links": links, "mermaid": mermaid}
+    return {"headings": headings, "links": links, "blocks": blocks, "mermaid": mermaid}
 
 
 def excerpt(block: str, start: int) -> str:
@@ -796,19 +826,114 @@ def serialized(value) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
 
 
-def collect_headings(scans: dict[str, dict], files: list[str]) -> tuple[list[list], dict]:
-    """The headings of each published Markdown file, as search rows, in path order.
+SEARCH_PASSAGE_CHARS = 500  # a longer paragraph is split into passages of about this size, and a longer table row is cut
+SEARCH_REPEAT_FILES = 5  # a passage whose text is in more files than this is boilerplate and is left out everywhere
+HTML_COMMENT = re.compile(r"<!--[\s\S]*?-->")
+CELL_SPLIT = re.compile(r"(?<!\\)\|")
 
-    A row is ["h", line, ordinal, text, level]. The ordinal is the heading's position among
-    all headings in the file, so it stays valid when an empty heading is not indexed. The
-    rows come from the published file list only, so an excluded, hidden or unpublished file
-    never contributes a row. Budgets count the bytes a row takes in a shard, so a file of
-    short headings costs as much as it weighs. A cap hit leaves rows out and is reported, and
-    never fails the build.
+
+def passage_text(block: dict) -> str:
+    """The text a reader sees in one paragraph, list item or table row, as one line.
+
+    Table cells are joined with " | ". List and block quote markers, HTML comments, tags,
+    images and link destinations are dropped, and character references are decoded, so the
+    words match the rendered page.
+    """
+    raw = HTML_COMMENT.sub(" ", block["raw"])
+    if block["kind"] == "r":
+        cells = CELL_SPLIT.split(raw.strip().strip("|"))
+        text = " | ".join(c for c in (plain_text(cell, shown=True) for cell in cells) if c)
+    else:
+        lines = [unwrap(line) for line in raw.split("\n")]
+        text = plain_text("\n".join(lines), shown=True)
+    return " ".join(html.unescape(text).split())
+
+
+def split_passage(text: str, limit: int = SEARCH_PASSAGE_CHARS) -> list[str]:
+    """Text cut into pieces of at most limit characters, at a sentence end when one falls in
+    the second half of the piece, else at a space, else at the limit."""
+    out = []
+    while len(text) > limit:
+        window = text[:limit + 1]
+        cut = max(window.rfind(". ", limit // 2), window.rfind("? ", limit // 2), window.rfind("! ", limit // 2))
+        cut = cut + 1 if cut > 0 else window.rfind(" ", limit // 2)
+        if cut <= 0:
+            cut = limit
+        out.append(text[:cut].strip())
+        text = text[cut:].strip()
+    if text:
+        out.append(text)
+    return out
+
+
+LINK_DEF = re.compile(r"^ {0,3}\[[^\]]+\]:\s*\S")
+
+
+def file_passages(scan: dict) -> list[list]:
+    """The passage rows of one scanned file: ["p" or "r", line, heading ordinal or -1, text].
+
+    A block of link definitions shows nothing, so it is skipped, and so is the text of an HTML
+    comment that runs over several blocks.
+    """
+    rows = []
+    in_comment = False
+    for block in scan["blocks"]:
+        raw = block["raw"]
+        if in_comment:
+            end = raw.find("-->")
+            if end < 0:
+                continue
+            raw, in_comment = raw[end + 3:], False
+        raw = HTML_COMMENT.sub(" ", raw)
+        if "<!--" in raw:
+            raw, in_comment = raw[:raw.find("<!--")], True
+        if all(LINK_DEF.match(line) for line in raw.split("\n") if line.strip()):
+            continue
+        text = passage_text(dict(block, raw=raw))
+        if not WORDY.search(text):
+            continue  # nothing a query could match, such as a lone shortcode or a row of dashes
+        pieces = [text[:SEARCH_PASSAGE_CHARS]] if block["kind"] == "r" else split_passage(text)
+        rows.extend([block["kind"], block["line"], block["heading"], piece] for piece in pieces)
+    return rows
+
+
+WORDY = re.compile(r"[^\W_]")
+
+
+def repeat_key(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def collect_search(scans: dict[str, dict], files: list[str]) -> tuple[list[list], dict]:
+    """The headings and passages of each published Markdown file, as search rows, in path order.
+
+    A heading row is ["h", line, ordinal, text, level]. The ordinal is the heading's position
+    among all headings in the file, so it stays valid when an empty heading is not indexed.
+    A passage row is ["p", line, ordinal, text] for a paragraph or list item and ["r", ...] for
+    a table row, where ordinal names the nearest heading above it, or is -1 when none is.
+    A file's headings come first, so a size cap leaves out passages before any heading.
+
+    The rows come from the published file list only, so an excluded, hidden or unpublished file
+    never contributes a row. Fenced and indented code, diagrams included, is never indexed. A
+    passage whose text is in more than SEARCH_REPEAT_FILES files, such as a license footer, is
+    left out of every file. Budgets count the bytes a row takes in a shard, so a file of short
+    rows costs as much as it weighs. A cap hit leaves rows out and is reported, and never fails
+    the build.
     """
     docs: list[list] = []
     skipped: list[tuple[str, str]] = []
-    total = headings = 0
+    total = headings = passages = 0
+    found: dict[str, list[list]] = {}
+    seen_in: dict[str, set[str]] = {}
+    for path in files:
+        scan = scans.get(path)
+        if scan is None or scan["nul"]:
+            continue
+        found[path] = file_passages(scan)
+        for row in found[path]:
+            seen_in.setdefault(repeat_key(row[3]), set()).add(path)
+    repeated = {key for key, where in seen_in.items() if len(where) > SEARCH_REPEAT_FILES}
+    dropped = 0
     for path in files:
         scan = scans.get(path)
         if scan is None:
@@ -820,25 +945,42 @@ def collect_headings(scans: dict[str, dict], files: list[str]) -> tuple[list[lis
         if budget <= 0:
             skipped.append((path, "site limit"))
             continue
-        rows, used = [], 0
+        rows, used, nh, np_ = [], 0, 0, 0
+        why = ""
         for ordinal, h in enumerate(scan["headings"]):
             text = h["text"][:SEARCH_HEADING_CHARS]
             if not text:
                 continue
             row = ["h", h["line"], ordinal, text, h["level"]]
-            if len(rows) >= SEARCH_FILE_HEADINGS:
-                skipped.append((path, "heading limit"))
+            if nh >= SEARCH_FILE_HEADINGS:
+                why = "heading limit"
                 break
             if used + serialized(row) > budget:
-                skipped.append((path, "file limit" if budget == SEARCH_FILE_BYTES else "site limit"))
+                why = "file limit" if budget == SEARCH_FILE_BYTES else "site limit"
                 break
             rows.append(row)
             used += serialized(row)
+            nh += 1
+        if not why:
+            for row in found[path]:
+                if repeat_key(row[3]) in repeated:
+                    dropped += 1
+                    continue
+                if used + serialized(row) > budget:
+                    why = "file limit" if budget == SEARCH_FILE_BYTES else "site limit"
+                    break
+                rows.append(row)
+                used += serialized(row)
+                np_ += 1
+        if why:
+            skipped.append((path, why))
         if rows:
             total += used + serialized(path) + 4
-            headings += len(rows)
+            headings += nh
+            passages += np_
             docs.append([path, rows])
-    return docs, {"files": len(docs), "headings": headings, "skipped": skipped, "shards": 0, "bytes": 0}
+    return docs, {"files": len(docs), "headings": headings, "passages": passages, "repeated": len(repeated),
+                  "repeated_rows": dropped, "skipped": skipped, "shards": 0, "bytes": 0}
 
 
 def search_shards(docs: list[list]) -> tuple[list[tuple[str, str]], list[list]]:
@@ -1058,11 +1200,13 @@ def build(repo: Path, out: Path, viewer: Path | None = None, broken: list | None
         broken.extend(found_broken)
     shards: list[tuple[str, str]] = []
     if cfg.get("search", True):
-        docs, search = collect_headings(scans, files)
+        docs, search = collect_search(scans, files)
         shards, kept = search_shards(docs)
         if len(kept) < len(docs):  # more shards than the viewer reads: report the files that did not fit
             search["skipped"] += [(d[0], "shard limit") for d in docs[len(kept):]]
-            search["files"], search["headings"] = len(kept), sum(len(d[1]) for d in kept)
+            search["files"] = len(kept)
+            search["headings"] = sum(1 for d in kept for r in d[1] if r[0] == "h")
+            search["passages"] = sum(1 for d in kept for r in d[1] if r[0] != "h")
         search["shards"], search["bytes"] = len(shards), sum(len(t.encode("utf-8")) for _, t in shards)
     else:
         search = {"off": True}
@@ -1145,8 +1289,8 @@ def broken_report(broken: list[dict], limit: int = BROKEN_LIMIT) -> list[str]:
 
 
 SEARCH_WHY = {
-    "file limit": f"later headings left out, over {SEARCH_FILE_BYTES // 1024} KB of index in one file",
-    "heading limit": f"later headings left out, over {SEARCH_FILE_HEADINGS} headings in one file",
+    "file limit": f"later text left out, over {SEARCH_FILE_BYTES // 1024} KB of index in one file",
+    "heading limit": f"later headings and all passages left out, over {SEARCH_FILE_HEADINGS} headings in one file",
     "site limit": f"left out, the site is over {SEARCH_SITE_BYTES // 1048576} MB of index",
     "shard limit": f"left out, the index is over {SEARCH_MAX_SHARDS} shards",
     "not text": "left out, the file holds a NUL byte",
@@ -1156,7 +1300,8 @@ SEARCH_WHY = {
 def search_line(search: dict) -> str:
     kb = search["bytes"] / 1024
     shards = f"{search['shards']} shard{'s' if search['shards'] != 1 else ''}"
-    return (f"Search index: {search['headings']} headings from {search['files']} Markdown files, "
+    return (f"Search index: {search['headings']} headings and {search.get('passages', 0)} passages "
+            f"from {search['files']} Markdown files, "
             f"{shards}, {kb:.1f} KB under {SEARCH_DIR}/")
 
 
@@ -1175,7 +1320,12 @@ def search_report(search: dict | None) -> list[str]:
         return ["", SEARCH_OFF_LINE]
     if not search or not search["shards"]:
         return []
-    lines = ["", f"{search_line(search)}. It repeats only the heading text of published Markdown files."]
+    lines = ["", f"{search_line(search)}. It repeats the headings, paragraphs, list items and table rows "
+                 "of published Markdown files, and no code."]
+    if search.get("repeated"):
+        n = search["repeated"]
+        lines += ["", f"{n} passage{'s' if n != 1 else ''} found in more than {SEARCH_REPEAT_FILES} files each, "
+                  "such as a footer, left out as boilerplate."]
     if search["skipped"]:
         n = len(search["skipped"])
         lines += ["", f"#### {n} file{'s' if n != 1 else ''} not fully searchable", "",
@@ -1254,6 +1404,8 @@ def main(argv: list[str] | None = None) -> int:
         print(SEARCH_OFF_LINE, file=sys.stderr)
     elif search and search["shards"]:
         print(search_line(search) + ".", file=sys.stderr)
+        if search.get("repeated"):
+            print(f"Search index: {search['repeated']} repeated passages left out as boilerplate.", file=sys.stderr)
         skipped = search["skipped"]
         if skipped:
             print(f"Search index: {len(skipped)} file{'s' if len(skipped) != 1 else ''} not fully searchable.", file=sys.stderr)
