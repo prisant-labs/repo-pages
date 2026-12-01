@@ -82,6 +82,8 @@
     --code-bg: #f6f8fa; --mark: #b45309; --mark-fg: #ffffff;
     --t-md: #2563eb; --t-html: #ea580c; --t-data: #059669; --t-code: #7c3aed; --t-media: #db2777; --t-other: #6b7280;
     --on-md: #ffffff; --on-html: #111111; --on-data: #111111; --on-code: #ffffff; --on-media: #ffffff; --on-other: #ffffff; /* label on each fill, 4.6:1 or better */
+    --age-1: #a78b1d; --age-2: #2d9019; --age-3: #157969; --age-4: #1b519b; --age-5: #441784; /* map age steps, oldest to newest: 3:1 or better on --bg and --nav-bg */
+    --on-age-1: #111111; --on-age-2: #111111; --on-age-3: #ffffff; --on-age-4: #ffffff; --on-age-5: #ffffff; /* label on each step, 4.5:1 or better */
     --tok-kw: #7c3aed; --tok-str: #047857; --tok-com: #9ca3af; --tok-num: #c2410c;
     --scroll-thumb: rgba(0,0,0,0.2); --scroll-thumb-hover: rgba(0,0,0,0.38);
     --zebra: rgba(0,0,0,0.022); --zebra-strong: rgba(0,0,0,0.045); --tree-line: #a0a5ab;
@@ -96,6 +98,8 @@
     --code-bg: #1c1c1c; --mark: #fde047; --mark-fg: #111111;
     --t-md: #60a5fa; --t-html: #fb923c; --t-data: #34d399; --t-code: #a78bfa; --t-media: #f472b6; --t-other: #9ca3af;
     --on-md: #111111; --on-html: #111111; --on-data: #111111; --on-code: #111111; --on-media: #111111; --on-other: #111111;
+    --age-1: #967d15; --age-2: #31ac19; --age-3: #1cc3a7; --age-4: #a9c8f3; --age-5: #e5d7f9;
+    --on-age-1: #111111; --on-age-2: #111111; --on-age-3: #111111; --on-age-4: #111111; --on-age-5: #111111;
     --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
     --scroll-thumb: rgba(255,255,255,0.16); --scroll-thumb-hover: rgba(255,255,255,0.32);
     --zebra: rgba(255,255,255,0.022); --zebra-strong: rgba(255,255,255,0.045); --tree-line: #585858;
@@ -111,6 +115,8 @@
       --code-bg: #1c1c1c; --mark: #fde047; --mark-fg: #111111;
       --t-md: #60a5fa; --t-html: #fb923c; --t-data: #34d399; --t-code: #a78bfa; --t-media: #f472b6; --t-other: #9ca3af;
       --on-md: #111111; --on-html: #111111; --on-data: #111111; --on-code: #111111; --on-media: #111111; --on-other: #111111;
+      --age-1: #967d15; --age-2: #31ac19; --age-3: #1cc3a7; --age-4: #a9c8f3; --age-5: #e5d7f9;
+      --on-age-1: #111111; --on-age-2: #111111; --on-age-3: #111111; --on-age-4: #111111; --on-age-5: #111111;
       --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
       --scroll-thumb: rgba(255,255,255,0.16); --scroll-thumb-hover: rgba(255,255,255,0.32);
       --zebra: rgba(255,255,255,0.022); --zebra-strong: rgba(255,255,255,0.045); --tree-line: #585858;
@@ -450,12 +456,17 @@
   .m-dir:hover { background: var(--hover); }
   .m-sub { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--text-muted); }
   button.m-more { font-family: inherit; cursor: pointer; }
+  .a-0 { background: var(--t-other); color: var(--on-other); } .a-1 { background: var(--age-1); color: var(--on-age-1); } .a-2 { background: var(--age-2); color: var(--on-age-2); } .a-3 { background: var(--age-3); color: var(--on-age-3); } .a-4 { background: var(--age-4); color: var(--on-age-4); } .a-5 { background: var(--age-5); color: var(--on-age-5); }
+  .map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.4rem; margin-bottom: 0.7rem; font-size: 0.72rem; color: var(--text-muted); }
+  .map-opt { display: inline-flex; align-items: center; gap: 0.45rem; } .map-opt .seg { display: inline-flex; }
+  .map-page[data-color="age"] th.hide-sm, .map-page[data-color="age"] td.hide-sm { display: table-cell !important; } /* age is a cue in its own right, so the table keeps it on a phone */
   @media (forced-colors: active) { .m-c { border: 1px solid CanvasText; } }
   .map-info { min-height: 2.6em; margin: 0.6rem 0 0.4rem; font-size: 0.74rem; color: var(--text-muted); }
   .map-info b { color: var(--text); word-break: break-all; }
   .map-key { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0 0 1.4rem; font-size: 0.68rem; color: var(--text-muted); }
   .map-key span { display: inline-flex; align-items: center; gap: 0.3rem; }
   .map-key i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .map-key i.a-0, .map-key i.a-1, .map-key i.a-2, .map-key i.a-3, .map-key i.a-4, .map-key i.a-5 { width: 11px; height: 11px; }
   .map-key i.folder { background: var(--nav-bg); box-shadow: inset 0 0 0 1px var(--text-muted); }
   .map-key p { flex-basis: 100%; margin: 0.2rem 0 0; }
   .map-page h2 { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin: 0 0 0.4rem; }
@@ -637,6 +648,7 @@
     .notes-side { display: none; }
     .csv-wrap { padding: 1rem 16px; }
     .hide-sm { display: none !important; }
+    .map-page[data-color="age"] .m-share { display: none; } /* age keeps the Updated column on a phone, so the share (also in the details line) gives way and the name does not break mid-word */
   }
 </style>
 </head>
@@ -736,7 +748,8 @@ const KEYS = {
   uiScale: "rp.ui.scale", treeScale: "rp.tree.scale", density: "rp.tree.density", sort: "rp.tree.sort", zebra: "rp.tree.zebra",
   zebraSpan: "rp.tree.zebraSpan", zebraStrength: "rp.tree.zebraStrength", folderIcons: "rp.tree.folderIcons", iconStyle: "rp.tree.iconStyle",
   iconColor: "rp.tree.iconColor", typeBadges: "rp.tree.typeBadges", folderCounts: "rp.tree.folderCounts", wrapNames: "rp.tree.wrapNames",
-  reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays", singleKeys: "rp.keys.single"
+  reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays", singleKeys: "rp.keys.single",
+  mapColor: "rp.map.color", mapScale: "rp.map.scale"
 };
 function load(key, valid, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v !== null && valid(v) ? v : fallback; } catch (e) { return fallback; }
@@ -763,7 +776,8 @@ const PREF_SPEC = { // name: [storage key, validator, default]
   wrapNames: [KEYS.wrapNames, isBool, false], reveal: [KEYS.reveal, isBool, true],
   defaultTab: [KEYS.defaultTab, oneOf(["folders", "added", "updated", "authors", "history"]), "folders"],
   recentDays: [KEYS.recentDays, oneOf([0, 7, 30, 90]), 0], // 0: the latest 40 commits
-  singleKeys: [KEYS.singleKeys, isBool, true] // /, ?, [ and t; off for WCAG 2.1.4. Ctrl+K and Cmd+K always work
+  singleKeys: [KEYS.singleKeys, isBool, true], // /, ?, [ and t; off for WCAG 2.1.4. Ctrl+K and Cmd+K always work
+  mapColor: [KEYS.mapColor, oneOf(["type", "age"]), "type"], mapScale: [KEYS.mapScale, oneOf(["sqrt", "linear"]), "sqrt"] // the map's toolbar sets these
 };
 const PREFS = Object.fromEntries(Object.entries(PREF_SPEC).map(([k, [key, valid, fallback]]) => [k, load(key, valid, fallback)]));
 const savePref = k => save(PREF_SPEC[k][0], PREFS[k]);
@@ -2031,30 +2045,56 @@ function treemapLayout(items, x, y, w, h) {
 // A folder weighs the sum of its children, and its bytes and files are true totals.
 let MAP_NODES = null;
 function mapTree() {
-  if (MAP_NODES) return MAP_NODES;
-  const mk = (path, name) => ({ path, name, kids: [], files: 0, bytes: 0, w: 0, last: "" }), nodes = new Map([["", mk("", "")]]);
+  if (MAP_NODES) { if (MAP_SCALE !== PREFS.mapScale) mapScaleTo(MAP_NODES); return MAP_NODES; }
+  const mk = (path, name) => ({ path, name, kids: [], files: 0, bytes: 0, w: 0, ws: 0, wl: 0, last: "" }), nodes = new Map([["", mk("", "")]]);
   FILES.forEach(f => {
     let par = nodes.get(""), acc = "";
     f.dir.split("/").filter(Boolean).forEach(s => { acc = acc ? acc + "/" + s : s; if (!nodes.has(acc)) { const n = mk(acc, s); nodes.set(acc, n); par.kids.push(n); } par = nodes.get(acc); });
     const size = Number.isFinite(f.bytes) && f.bytes > 0 ? f.bytes : 0; // a missing or broken size weighs 1, like an empty file
-    par.kids.push({ file: f, path: f.path, name: f.name, files: 1, bytes: size, w: Math.sqrt(Math.max(size, 1)), last: f.last.date });
+    par.kids.push({ file: f, path: f.path, name: f.name, files: 1, bytes: size, w: 0, ws: Math.sqrt(Math.max(size, 1)), wl: Math.max(size, 1), last: f.last.date });
   });
-  const sum = n => { if (!n.file) { n.kids.forEach(k => { sum(k); n.files += k.files; n.bytes += k.bytes; n.w += k.w; if (k.last > n.last) n.last = k.last; }); n.kids.sort((a, b) => b.w - a.w || a.path.localeCompare(b.path)); } };
+  const sum = n => { if (!n.file) n.kids.forEach(k => { sum(k); n.files += k.files; n.bytes += k.bytes; n.ws += k.ws; n.wl += k.wl; if (k.last > n.last) n.last = k.last; }); };
   sum(nodes.get(""));
+  MAP_SCALE = ""; mapScaleTo(nodes);
   return MAP_NODES = nodes;
 }
+// The area scale is a reader setting. Each node keeps both weights, and a change of scale only picks one and sorts again.
+let MAP_SCALE = "";
+function mapScaleTo(nodes) {
+  const lin = PREFS.mapScale === "linear"; MAP_SCALE = PREFS.mapScale;
+  nodes.forEach(n => { n.w = lin ? n.wl : n.ws; n.kids.forEach(k => { if (k.file) k.w = lin ? k.wl : k.ws; }); });
+  nodes.forEach(n => n.kids.sort((a, b) => b.w - a.w || a.path.localeCompare(b.path))); // after every weight is set, because a folder's kids are folders too
+}
+// Age steps. times are commit times in milliseconds, or NaN when a file has no date. Each file takes the step, 1 oldest to 5 newest, that holds
+// the middle of its rank among the times, so files that changed at the same moment share a step and one very old file does not flatten the scale.
+// A file with no date gets 0.
+function mapAgeSteps(times) {
+  const sorted = times.filter(Number.isFinite).sort((a, b) => a - b), n = sorted.length, step = new Map();
+  for (let i = 0, j; i < n; i = j) { for (j = i; j < n && sorted[j] === sorted[i]; j++); step.set(sorted[i], Math.min(4, Math.floor((i + j) / 2 / n * 5)) + 1); }
+  return times.map(t => Number.isFinite(t) ? step.get(t) : 0);
+}
+const AGE_NAMES = ["No date", "Oldest", "Older", "Middle", "Newer", "Newest"];
+// The step of every file under a folder, and for each step how many files it holds and the dates it spans. Ranked over the whole folder, so a resize changes nothing.
+function mapAge(node) {
+  if (node.age) return node.age;
+  const files = [], walk = n => n.file ? files.push(n) : n.kids.forEach(walk); walk(node);
+  const times = files.map(n => Date.parse(n.last)), steps = mapAgeSteps(times), of = new Map(), legend = [];
+  files.forEach((n, i) => { const s = steps[i], e = legend[s] || (legend[s] = { count: 0, from: Infinity, to: -Infinity }); of.set(n.path, s); e.count++; if (times[i] < e.from) e.from = times[i]; if (times[i] > e.to) e.to = times[i]; });
+  return node.age = { of, legend };
+}
+let MAP_AGE = null; // the step of each file being drawn, or null in type color
 const MAP_STRIP = 18, MAP_MIN_W = 24, MAP_MIN_H = 16, MAP_CAP = 1500, MAP_LEVELS = 3, MAP_ROWS = 500;
 const filesWord = n => n + (n === 1 ? " file" : " files");
 function mapName(n) {
   if (n.merged) return `${n.path || "root"}, ${filesWord(n.files)} too small to draw, ${fmtBytes(n.bytes)}, ${n.zoom ? "select to zoom in" : "select to see them in the table"}`;
-  return n.file ? `${n.path}, ${fmtBytes(n.bytes)}, ${GROUP_LABEL[n.file.group]}` : `${n.path}, folder, ${filesWord(n.files)}, ${fmtBytes(n.bytes)}`;
+  return n.file ? `${n.path}, ${fmtBytes(n.bytes)}, ${GROUP_LABEL[n.file.group]}${MAP_AGE ? ", changed " + ago(n.last) + ", " + AGE_NAMES[MAP_AGE.get(n.path) || 0].toLowerCase() : ""}` : `${n.path}, folder, ${filesWord(n.files)}, ${fmtBytes(n.bytes)}`;
 }
 // strip: the name strip of a folder whose children are drawn inside it. data-k tells cells apart, because a strip and the "smaller files" cell inside it share a path.
 function mapCell(n, r, strip) {
   const dir = !n.file, label = r.w >= 48 && r.h >= 18, tag = n.merged && !n.zoom ? "button" : "a", key = (n.merged ? "agg:" : n.file ? "f:" : "d:") + n.path;
   const sub = dir && !strip && !n.merged && r.w >= 70 && r.h >= 36 ? `<span class="m-sub">${filesWord(n.files)} · ${fmtBytes(n.bytes)}</span>` : "";
   const link = tag === "a" ? ` href="${esc(n.file ? pageHref(n.path) : mapHref(n.path))}"` : ` type="button"`;
-  return `<${tag} class="m-c ${dir ? "m-dir" : "m-file g-" + n.file.group}${n.merged ? " m-more" : ""}"${link}${n.file ? ` data-file="${esc(n.path)}"` : ""} data-p="${esc(n.path)}" data-k="${esc(key)}" data-n="${strip ? 0 : n.files}"${n.merged ? ` data-m="1" data-b="${n.bytes}"` : ""} tabindex="-1" aria-label="${esc(mapName(n))}" style="left:${r.x.toFixed(2)}px;top:${r.y.toFixed(2)}px;width:${r.w.toFixed(2)}px;height:${r.h.toFixed(2)}px">${label ? esc(n.merged ? filesWord(n.files) + " too small" : n.name) + sub : ""}</${tag}>`;
+  return `<${tag} class="m-c ${dir ? "m-dir" : "m-file " + (MAP_AGE ? "a-" + (MAP_AGE.get(n.path) || 0) : "g-" + n.file.group)}${n.merged ? " m-more" : ""}"${link}${n.file ? ` data-file="${esc(n.path)}"` : ""} data-p="${esc(n.path)}" data-k="${esc(key)}" data-n="${strip ? 0 : n.files}"${n.merged ? ` data-m="1" data-b="${n.bytes}"` : ""} tabindex="-1" aria-label="${esc(mapName(n))}" style="left:${r.x.toFixed(2)}px;top:${r.y.toFixed(2)}px;width:${r.w.toFixed(2)}px;height:${r.h.toFixed(2)}px">${label ? esc(n.merged ? filesWord(n.files) + " too small" : n.name) + sub : ""}</${tag}>`;
 }
 // Lay out a folder's children in a rectangle. The cells that would draw smaller than MAP_MIN_W by MAP_MIN_H, and any past the budget, share one
 // "too small" cell in a strip along the bottom. The strip is at least MAP_MIN_H high and at most a quarter of the rectangle, so its area is not to scale.
@@ -2110,22 +2150,39 @@ const mapCells = (node, W, H) => mapPlan(node, W, H).map(e => mapCell(e.n, e.r, 
 function mapRows(node, limit) {
   return node.kids.slice().sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path)).slice(0, limit).map(k => {
     const share = node.bytes ? (100 * k.bytes / node.bytes).toFixed(1) + "%" : "-";
-    return `<tr><td><div class="namecell">${k.file ? tbadge(k.file) : FOLDER_SVG}<a href="${esc(k.file ? pageHref(k.path) : mapHref(k.path))}">${esc(k.name)}</a></div></td><td class="muted">${k.file ? GROUP_LABEL[k.file.group] : "Folder, " + filesWord(k.files)}</td><td class="num muted">${fmtBytes(k.bytes)}</td><td class="num muted">${share}</td><td class="num muted hide-sm">${ago(k.last)}</td></tr>`;
+    return `<tr><td><div class="namecell">${k.file ? tbadge(k.file) : FOLDER_SVG}<a href="${esc(k.file ? pageHref(k.path) : mapHref(k.path))}">${esc(k.name)}</a></div></td><td class="muted">${k.file ? GROUP_LABEL[k.file.group] : "Folder, " + filesWord(k.files)}</td><td class="num muted">${fmtBytes(k.bytes)}</td><td class="num muted m-share">${share}</td><td class="num muted hide-sm">${ago(k.last)}</td></tr>`;
   }).join("");
+}
+const mapDay = t => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+// The legend: the file types in this folder, or the age steps with the dates and file counts they hold, then how area works.
+function mapKey(node, path) {
+  const folder = `<span><i class="folder"></i>Folder</span>`;
+  const area = PREFS.mapScale === "linear"
+    ? `Area is the actual size, so a large file can hide small ones. A folder's area is the sum of its files' sizes.`
+    : `Area is the square root of size, so a large file does not hide small ones. A folder's area is the sum of its files' areas.`;
+  const tail = `${area} A cell too small to read is merged with its neighbors into a "too small" cell. Sizes and shares below are true.`;
+  if (PREFS.mapColor === "age") {
+    const { legend } = mapAge(node);
+    const steps = legend.map((e, s) => e && `<span><i class="a-${s}"></i>${AGE_NAMES[s]}: ${s ? (e.from === e.to ? mapDay(e.from) : mapDay(e.from) + " to " + mapDay(e.to)) + ", " : ""}${filesWord(e.count)}</span>`).filter(Boolean);
+    return `${steps.join("")}${folder}<p>Color is how long ago a file last changed. Each step is a share of this folder's files ranked by last change, not an equal span of time, so one very old file does not flatten the scale. ${tail}</p>`;
+  }
+  const pre = path ? path + "/" : "", groups = Object.keys(GROUP_LABEL).filter(g => FILES.some(f => f.group === g && f.path.startsWith(pre)));
+  return `${groups.map(g => `<span><i class="g-${g}"></i>${GROUP_LABEL[g]}</span>`).join("")}${folder}<p>${tail}</p>`;
 }
 function renderMap(r) {
   if (r.missing !== undefined) return `<div class="error-banner" role="alert"><b>${esc(r.missing)}</b> is not a folder on this site. <a href="#/map">Open the map of the whole site</a>.</div>`;
   const node = mapTree().get(r.path), segs = r.path.split("/").filter(Boolean);
   const parts = [["root", ""], ...segs.map((s, i) => [s, segs.slice(0, i + 1).join("/")])];
   const trail = parts.map(([l, p], i) => i === parts.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${esc(mapHref(p))}">${esc(l)}</a>`).join(`<span class="sep" aria-hidden="true">/</span>`);
-  const groups = Object.keys(GROUP_LABEL).filter(g => FILES.some(f => f.group === g && f.path.startsWith(r.path ? r.path + "/" : "")));
   const note = node.kids.length > MAP_ROWS ? `<p class="muted" id="mapNote">Showing the ${MAP_ROWS} largest of ${node.kids.length} items. <button class="src-link" id="mapMore" type="button">Show all ${node.kids.length}</button></p>` : "";
-  return `<div class="page map-page"><nav class="map-bar" aria-label="Map location"><span class="map-crumbs">${trail}</span></nav>
-    ${node.kids.length ? `<div class="map-box" id="mapBox" role="group" aria-label="Map of ${esc(r.path || "the repository")}"></div><div class="map-info" id="mapInfo">Hover or focus a cell to see its details.</div>
-    <div class="map-key">${groups.map(g => `<span><i class="g-${g}"></i>${GROUP_LABEL[g]}</span>`).join("")}<span><i class="folder"></i>Folder</span><p>Area is the square root of size, so a large file does not hide small ones. A folder's area is the sum of its files' areas. A cell too small to read is merged with its neighbors into a "too small" cell. Sizes and shares below are true.</p></div>
-    <h2 id="mapTable" tabindex="-1">Contents by size</h2><table class="files"><thead><tr><th>Name</th><th>Type</th><th class="num">Size</th><th class="num">Share</th><th class="num hide-sm">Updated</th></tr></thead><tbody id="mapRows">${mapRows(node, MAP_ROWS)}</tbody></table>${note}` : `<p class="muted">No published files in this folder.</p>`}</div>`;
+  const opt = (id, label, key, list) => `<div class="map-opt" role="group" aria-labelledby="${id}"><span id="${id}">${label}</span><div class="seg">${list.map(([v, t]) => `<button type="button" class="${PREFS[key] === v ? "active" : ""}" aria-pressed="${PREFS[key] === v}" data-pref="${key}" data-val="${v}">${t}</button>`).join("")}</div></div>`;
+  return `<div class="page map-page" data-color="${PREFS.mapColor}"><nav class="map-bar" aria-label="Map location"><span class="map-crumbs">${trail}</span></nav>
+    ${node.kids.length ? `<div class="map-tools">${opt("mapColorL", "Color", "mapColor", [["type", "File type"], ["age", "Last change"]])}${opt("mapScaleL", "Area", "mapScale", [["sqrt", "Square root"], ["linear", "Actual size"]])}</div>
+    <div class="map-box" id="mapBox" role="group" aria-label="Map of ${esc(r.path || "the repository")}"></div><div class="map-info" id="mapInfo">Hover or focus a cell to see its details.</div>
+    <div class="map-key" id="mapKey">${mapKey(node, r.path)}</div>
+    <h2 id="mapTable" tabindex="-1">Contents by size</h2><table class="files"><thead><tr><th>Name</th><th>Type</th><th class="num">Size</th><th class="num m-share">Share</th><th class="num hide-sm">Updated</th></tr></thead><tbody id="mapRows">${mapRows(node, MAP_ROWS)}</tbody></table>${note}` : `<p class="muted">No published files in this folder.</p>`}</div>`;
 }
-let mapWatch = null;
+let mapWatch = null, mapSync = null; // mapSync: redraw the open map after a setting changes elsewhere, as Reset does
 function startMap(r, token) {
   if (mapWatch) mapWatch.disconnect();
   const box = $("#mapBox"); if (!box) return;
@@ -2137,6 +2194,7 @@ function startMap(r, token) {
     const W = box.clientWidth; if (!W || token !== routeToken) return;
     const was = box.querySelector('.m-c[tabindex="0"]'), from = was && { x: was.offsetLeft + was.offsetWidth / 2, y: was.offsetTop + was.offsetHeight / 2 }, had = box.contains(document.activeElement); width = W;
     box.style.height = Math.max(300, Math.round(W * 0.6)) + "px";
+    MAP_AGE = PREFS.mapColor === "age" ? mapAge(node).of : null;
     box.innerHTML = mapCells(node, W, box.clientHeight);
     cells = [...box.children];
     let el = cells.find(c => c.dataset.k === spot);
@@ -2151,7 +2209,7 @@ function startMap(r, token) {
     if (el.dataset.m) { info.innerHTML = `<b>${esc(p || "root")}</b><br>${filesWord(+el.dataset.n)} too small to draw · ${fmtBytes(+el.dataset.b)} · ${share(+el.dataset.b)}. ${el.tagName === "A" ? "Select to zoom in." : "Select to see them in the table."}`; return; }
     const n = f ? { file: f, path: p, bytes: f.bytes, last: f.last.date } : mapTree().get(p);
     info.innerHTML = n.file
-      ? `<b>${esc(n.path)}</b><br>${fmtBytes(n.bytes)} · ${share(n.bytes)} · ${GROUP_LABEL[n.file.group]} · changed ${esc(ago(n.last))} by ${esc(n.file.last.author)}`
+      ? `<b>${esc(n.path)}</b><br>${fmtBytes(n.bytes)} · ${share(n.bytes)} · ${GROUP_LABEL[n.file.group]} · changed ${esc(ago(n.last))} by ${esc(n.file.last.author)}${PREFS.mapColor === "age" ? " · " + AGE_NAMES[mapAge(node).of.get(p) || 0].toLowerCase() + " step" : ""}`
       : `<b>${esc(n.path)}/</b><br>${filesWord(n.files)} · ${fmtBytes(n.bytes)} · ${share(n.bytes)} · newest change ${esc(ago(n.last))}. Select to zoom in.`;
   };
   box.addEventListener("focusin", e => { const c = e.target.closest(".m-c"); if (c) { setRoving(c); show(c); } });
@@ -2168,6 +2226,16 @@ function startMap(r, token) {
     e.preventDefault(); e.stopPropagation();
     const c = cells[Math.max(0, Math.min(to, cells.length - 1))]; c.focus({ preventScroll: true }); c.scrollIntoView({ block: "nearest" });
   });
+  // The toolbar. A change updates the buttons, the legend and the map in place, so focus stays on the button, and says what changed.
+  const tools = [...document.querySelectorAll(".map-tools button")];
+  const sync = say => {
+    tools.forEach(b => { const on = PREFS[b.dataset.pref] === b.dataset.val; b.classList.toggle("active", on); b.setAttribute("aria-pressed", String(on)); });
+    box.closest(".map-page").dataset.color = PREFS.mapColor;
+    mapTree(); $("#mapKey").innerHTML = mapKey(node, r.path); draw();
+    if (say) announce(`Map colored by ${PREFS.mapColor === "age" ? "last change" : "file type"}, area by ${PREFS.mapScale === "linear" ? "actual size" : "square root of size"}`);
+  };
+  tools.forEach(b => b.onclick = () => { PREFS[b.dataset.pref] = b.dataset.val; savePref(b.dataset.pref); sync(true); });
+  mapSync = () => { if (box.isConnected) sync(false); };
   draw();
   mapWatch = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(() => { if (box.isConnected && box.clientWidth !== width) draw(); }, 100); });
   mapWatch.observe(box);
@@ -2497,7 +2565,7 @@ $("#settingsReset").onclick = () => {
   const sortWas = PREFS.sort;
   Object.entries(PREF_SPEC).forEach(([k, spec]) => { PREFS[k] = spec[2]; savePref(k); });
   changeDocPref(() => { mdTextScale = 1; mdWidth = "normal"; mdDocTheme = "match"; save(KEYS.mdTextScale, 1); save(KEYS.mdWidth, "normal"); save(KEYS.mdTheme, "match"); });
-  applyTheme(); applyPrefs(); if (PREFS.sort !== sortWas) applySortToPage(); refreshSettings();
+  applyTheme(); applyPrefs(); if (PREFS.sort !== sortWas) applySortToPage(); if (mapSync) mapSync(); refreshSettings();
 };
 
 /* ───────────── Search index: _viewer/search/*.json, loaded on first use ───────────── */

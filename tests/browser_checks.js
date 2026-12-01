@@ -27,9 +27,9 @@ window.rpChecks = async function rpChecks() {
 
     // Layout and registry
     check("footer order", [...q(".nav-footer").children].map(e => e.id || e.className).join() === "settingsBtn,buildStamp,themeToggle");
-    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0, singleKeys: true };
+    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0, singleKeys: true, mapColor: "type", mapScale: "sqrt" };
     check("defaults", JSON.stringify(Object.keys(want).map(k => defaults[k])) === JSON.stringify(Object.values(want)), Object.keys(want).filter(k => defaults[k] !== want[k]).join());
-    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99, singleKeys: "off" };
+    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99, singleKeys: "off", mapColor: "blue", mapScale: "log" };
     check("stored values validated", Object.entries(bad).every(([k, v]) => PREF_SPEC[k] && !PREF_SPEC[k][1](v)));
 
     // Tree geometry at every size, icons on and off
@@ -1091,6 +1091,213 @@ window.rpChecks = async function rpChecks() {
         probes.forEach(p => p.remove()); PREFS.theme = defaults.theme; applyTheme();
         check("map labels reach 4.5 to 1 on every file type fill, light and dark", !low.length, low.slice(0, 4).join("; "));
       }
+    }
+
+    // Map, phase 2: color by last change and the area toggle, both reader settings (docs/settings-spec.md, Map)
+    {
+      const until = async (test, ms = 3000) => { for (let t = 0; t < ms && !test(); t += 50) await wait(50); return test(); };
+      const visit = async (hash, ready) => { if (location.hash === hash) renderRoute(true); else location.hash = hash; return until(ready); };
+      // Each check runs alone, so on a viewer without the feature it fails by name instead of stopping the run.
+      const attempt = async (name, fn) => { try { const r = await fn(); check(name, r === true, r === true ? undefined : String(r)); } catch (e) { check(name, false, e.message); } };
+      const rootMap = () => state.route && state.route.kind === "map" && state.route.path === "" && state.route.missing === undefined && q("#mapBox .m-c");
+      const spec = k => (typeof PREF_SPEC !== "undefined" && PREF_SPEC[k]) || [null, () => false, undefined];
+      const cellsNow = () => qa("#mapBox .m-c"), fileCells = () => qa("#mapBox .m-file[data-file]");
+      const press = (pref, val) => { const b = q(`.map-tools [data-pref="${pref}"][data-val="${val}"]`); if (!b) throw new Error("no toolbar button for " + pref + " " + val); b.click(); };
+      const STEP = ["No date", "Oldest", "Older", "Middle", "Newer", "Newest"];
+      const tm = f => Date.parse(f.last.date), under = d => FILES.filter(f => !d || f.path.startsWith(d + "/"));
+      // An independent statement of the rule: the step holding the middle of a file's rank among the times
+      const expect = (files, f) => { const ts = files.map(tm).filter(Number.isFinite), t = tm(f); if (!Number.isFinite(t)) return 0; return 1 + Math.min(4, Math.floor(5 * (ts.filter(x => x < t).length + ts.filter(x => x === t).length / 2) / ts.length)); };
+      const storedKeys = ["rp.map.color", "rp.map.scale"];
+
+      // Registry
+      await attempt("the map settings have keys, defaults and validators in the registry", () => {
+        const got = { c: spec("mapColor")[2], s: spec("mapScale")[2], kc: typeof KEYS !== "undefined" && KEYS.mapColor, ks: typeof KEYS !== "undefined" && KEYS.mapScale, pc: spec("mapColor")[0], ps: spec("mapScale")[0] };
+        return (got.c === "type" && got.s === "sqrt" && got.kc === "rp.map.color" && got.ks === "rp.map.scale" && got.pc === got.kc && got.ps === got.ks) || JSON.stringify(got);
+      });
+      await attempt("the map settings accept only their own values", () => {
+        const ok = (k, good, bad) => good.every(v => spec(k)[1](v)) && bad.every(v => !spec(k)[1](v));
+        const junk = [null, undefined, true, 0, 1, "", "blue", ["age"], ["linear"], {}, { a: 1 }, NaN];
+        return (ok("mapColor", ["type", "age"], [...junk, "AGE", "Type"]) && ok("mapScale", ["sqrt", "linear"], [...junk, "log", "Linear", "SQRT"])) || "a validator took a wrong value or a good one was refused";
+      });
+      await attempt("broken, wrong-type and unknown stored map values fall back to the defaults", () => {
+        const bad = ['"blue"', "5", '["age"]', "{not json", "null", "true", '""', '"AGE"', '{"x":1}', '"linear"'];
+        const held = {}; storedKeys.forEach(k => { held[k] = localStorage.getItem(k); });
+        try {
+          const wrong = [];
+          for (const [pref, key, other] of [["mapColor", "rp.map.color", '"linear"'], ["mapScale", "rp.map.scale", '"age"']]) {
+            for (const raw of bad.filter(r => r !== '"linear"' || pref === "mapColor")) { localStorage.setItem(key, raw); if (load(key, spec(pref)[1], spec(pref)[2]) !== spec(pref)[2] || spec(pref)[2] === undefined) wrong.push(pref + " " + raw); }
+            localStorage.setItem(key, other); if (load(key, spec(pref)[1], spec(pref)[2]) !== spec(pref)[2] || spec(pref)[2] === undefined) wrong.push(pref + " " + other);
+            localStorage.setItem(key, pref === "mapColor" ? '"age"' : '"linear"'); if (load(key, spec(pref)[1], spec(pref)[2]) === spec(pref)[2]) wrong.push(pref + " a good value was lost");
+          }
+          return !wrong.length || wrong.slice(0, 4).join("; ");
+        } finally { storedKeys.forEach(k => { if (held[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, held[k]); }); }
+      });
+
+      // Age steps, as a pure function
+      await attempt("age steps rank the files: even shares, equal times share a step, one old file does not flatten the scale", () => {
+        if (typeof mapAgeSteps !== "function") return "no mapAgeSteps";
+        const even = mapAgeSteps(Array.from({ length: 50 }, (_, i) => i * 1000)), counts = [1, 2, 3, 4, 5].map(s => even.filter(x => x === s).length);
+        const mono = even.every((s, i) => i === 0 || s >= even[i - 1]);
+        const outlier = mapAgeSteps([0, ...Array.from({ length: 99 }, (_, i) => 1e12 + i * 1000)]), oc = [1, 2, 3, 4, 5].map(s => outlier.filter(x => x === s).length);
+        const ties = mapAgeSteps([5, 5, 5, 9, 9, 1]), alone = mapAgeSteps([7, 7, 7]), none = mapAgeSteps([NaN, 3, NaN]), empty = mapAgeSteps([]);
+        return (counts.every(c => c === 10) && mono && oc.every(c => c >= 19 && c <= 21) && ties[0] === ties[1] && ties[1] === ties[2] && ties[3] === ties[4] && ties[5] < ties[0] && ties[0] < ties[3] && alone.every(s => s === alone[0] && s >= 1 && s <= 5) && none[0] === 0 && none[2] === 0 && none[1] >= 1 && empty.length === 0)
+          || JSON.stringify({ counts, mono, oc, ties, alone, none });
+      });
+
+      // The toolbar
+      await attempt("the map has a toolbar of two labeled groups of real buttons, one pressed in each", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        const groups = qa(".map-tools [role=group]"), names = groups.map(g => (document.getElementById(g.getAttribute("aria-labelledby")) || {}).textContent);
+        const btns = qa(".map-tools button"), per = groups.map(g => [...g.querySelectorAll("button")]);
+        const bar = q(".map-bar");
+        return (groups.length === 2 && names.join() === "Color,Area" && btns.length === 4 && btns.every(b => b.type === "button" && b.hasAttribute("aria-pressed") && b.tabIndex >= 0 && b.textContent.trim()) && per.every(l => l.length === 2 && l.filter(b => b.getAttribute("aria-pressed") === "true").length === 1) && !!bar && !bar.contains(q(".map-tools")))
+          || JSON.stringify({ n: groups.length, names, btns: btns.length });
+      });
+      await attempt("the toolbar is not in the settings popover", () => { const s = q("#settingsBody"); return !!s && !!q(".map-tools") && !s.querySelector("[data-pref=mapColor], [data-pref=mapScale]") && !/Last change|Actual size/.test(s.textContent) || "missing toolbar or found in the popover"; });
+      await attempt("choosing a color or an area changes the setting, its storage, the pressed button and the status, and keeps the page and the button", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        const hash = location.hash, btn = q('.map-tools [data-pref="mapColor"][data-val="age"]'), out = [];
+        btn.click();
+        const said = await until(() => /last change/.test(q("#srStatus").textContent), 1500);
+        out.push(PREFS.mapColor === "age", localStorage.getItem("rp.map.color") === '"age"', btn.getAttribute("aria-pressed") === "true", q('.map-tools [data-pref="mapColor"][data-val="type"]').getAttribute("aria-pressed") === "false", said, location.hash === hash, btn.isConnected, q(".map-page").dataset.color === "age");
+        const lin = q('.map-tools [data-pref="mapScale"][data-val="linear"]'); lin.click();
+        const said2 = await until(() => /actual size/.test(q("#srStatus").textContent), 1500);
+        out.push(PREFS.mapScale === "linear", localStorage.getItem("rp.map.scale") === '"linear"', lin.getAttribute("aria-pressed") === "true", said2, lin.isConnected);
+        return out.every(Boolean) || JSON.stringify(out);
+      });
+      await attempt("the stored choice is what the map opens with", async () => {
+        PREFS.mapColor = "age"; PREFS.mapScale = "linear";
+        const ok = await visit("#/map", rootMap); const pressed = qa(".map-tools [aria-pressed=true]").map(b => b.dataset.val).join();
+        const r = ok && pressed === "age,linear" && fileCells().length > 3 && fileCells().every(c => /\ba-\d\b/.test(c.className) && !/\bg-/.test(c.className));
+        PREFS.mapColor = "type"; PREFS.mapScale = "sqrt";
+        return r || pressed;
+      });
+      await attempt("Reset puts both map settings back, in storage and on an open map", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        press("mapColor", "age"); press("mapScale", "linear"); await wait(100);
+        q("#settingsReset").click(); await wait(150);
+        const r = PREFS.mapColor === "type" && PREFS.mapScale === "sqrt" && localStorage.getItem("rp.map.color") === '"type"' && localStorage.getItem("rp.map.scale") === '"sqrt"'
+          && qa(".map-tools [aria-pressed=true]").map(b => b.dataset.val).join() === "type,sqrt" && q(".map-page").dataset.color === "type" && fileCells().every(c => /\bg-/.test(c.className) && !/\ba-\d/.test(c.className)) && /square root/.test(q("#mapKey").textContent);
+        Object.assign(PREFS, defaults); applyTheme(); applyPrefs();
+        return r || JSON.stringify([PREFS.mapColor, PREFS.mapScale, qa(".map-tools [aria-pressed=true]").map(b => b.dataset.val).join()]);
+      });
+
+      // Age color: every file cell, the legend, the details line, the cell name and the table
+      for (const dir of [...new Set(["", [...DIRS].filter(d => under(d).length >= 6).sort((a, b) => under(b).length - under(a).length)[0]])].filter(d => d !== undefined)) {
+        await attempt(`in age color each file cell has the step of its last change among the files of ${dir || "the repository"}, and the legend names the steps`, async () => {
+          PREFS.mapColor = "type"; const hash = dir ? "#/map/" + dir.split("/").map(encodeURIComponent).join("/") : "#/map";
+          if (!await visit(hash, () => state.route.kind === "map" && state.route.path === dir && q("#mapBox .m-c"))) return "no map";
+          press("mapColor", "age"); await wait(100);
+          const files = under(dir), cells = fileCells(), wrong = cells.filter(c => c.className.match(/\ba-(\d)\b/) === null || +c.className.match(/\ba-(\d)\b/)[1] !== expect(files, BY_PATH[c.dataset.file])).map(c => c.dataset.file);
+          const used = new Set(files.map(f => expect(files, f))), key = q("#mapKey"), items = qa("#mapKey span").filter(s => s.querySelector("i[class^=a-]"));
+          const named = [...used].every(s => items.some(it => it.querySelector("i").className === "a-" + s && it.textContent.startsWith(STEP[s] + ":")));
+          const total = items.reduce((n, it) => n + +(it.textContent.match(/(\d+) files?$/) || [0, 0])[1], 0);
+          const dated = items.filter(it => !it.querySelector("i.a-0")).every(it => /[A-Z][a-z]{2} \d{1,2}, \d{4}/.test(it.textContent));
+          const ret = cells.length > 3 && !wrong.length && named && items.length === used.size && total === files.length && dated && !key.querySelector("i.g-md") && /how long ago/.test(key.textContent);
+          press("mapColor", "type"); await wait(50);
+          return ret || JSON.stringify({ cells: cells.length, wrong: wrong.slice(0, 3), named, items: items.length, used: used.size, total, files: files.length, dated });
+        });
+      }
+      await attempt("age color uses several steps on the demo, and type color uses none", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        const typed = fileCells().every(c => /\bg-/.test(c.className) && !/\ba-\d/.test(c.className)) && !!q("#mapKey i.g-md, #mapKey i.g-other");
+        press("mapColor", "age"); await wait(100);
+        const steps = new Set(fileCells().map(c => c.className.match(/\ba-(\d)\b/)[1])); press("mapColor", "type"); await wait(50);
+        return (typed && steps.size >= 3) || JSON.stringify({ typed, steps: [...steps] });
+      });
+      await attempt("age is also given in words: the details line, the cell name and the table", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        press("mapColor", "age"); await wait(100);
+        const c = fileCells()[0]; c.focus(); const info = q("#mapInfo").textContent, name = c.getAttribute("aria-label");
+        const col = qa("#mapRows tr").map(r => r.children[4]), head = q("#mapTable + table thead th:last-child");
+        press("mapColor", "type"); await wait(50);
+        const plain = fileCells()[0].getAttribute("aria-label");
+        return (/changed .+ step/.test(info) && /, changed /.test(name) && !/, changed /.test(plain) && col.length > 3 && col.every(td => td.textContent.trim() && td.classList.contains("hide-sm")) && !!head && /Updated/.test(head.textContent))
+          || JSON.stringify({ info, name, plain });
+      });
+
+      // Area
+      await attempt("linear area makes the largest file's cell larger than square root does, and each follows its rule", async () => {
+        const dir = DIRS.has("data") ? "data" : [...DIRS].find(d => FILES.filter(f => f.dir === d).length >= 3);
+        if (!dir) return "no folder with three files";
+        const own = FILES.filter(f => f.dir === dir).sort((a, b) => b.bytes - a.bytes), big = own[0], next = own[1];
+        if (!await visit("#/map/" + dir, () => state.route.kind === "map" && state.route.path === dir && q("#mapBox .m-c"))) return "no map";
+        const area = p => { const e = cellsNow().find(c => c.dataset.p === p && !c.dataset.m); return e ? e.offsetWidth * e.offsetHeight : 0; };
+        const box = q("#mapBox"), whole = box.clientWidth * box.clientHeight;
+        press("mapScale", "sqrt"); await wait(100); const sq = [area(big.path) / whole, area(next.path) / area(big.path)];
+        press("mapScale", "linear"); await wait(100); const li = [area(big.path) / whole, area(next.path) / area(big.path)];
+        const wantSq = Math.sqrt(next.bytes / big.bytes), wantLi = next.bytes / big.bytes, near = (got, want) => got > 0 && Math.abs(got - want) / want < 0.3;
+        press("mapScale", "sqrt"); await wait(50);
+        return (sq[0] > 0 && li[0] > sq[0] + 0.02 && near(sq[1], wantSq) && near(li[1], wantLi) && li[1] < sq[1]) || JSON.stringify({ dir, sq, li, wantSq, wantLi });
+      });
+      await attempt("the area toggle also changes the legend, and the true sizes and table order stay", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        const rows = () => qa("#mapRows tr").map(r => r.children[2].textContent).join("|"), before = rows(), keyA = q("#mapKey p").textContent;
+        press("mapScale", "linear"); await wait(100);
+        const keyB = q("#mapKey p").textContent, sizes = qa("#mapRows tr").length > 3 && rows() === before;
+        const t = mapTree().get(""), sorted = t.kids.every((k, i) => i === 0 || t.kids[i - 1].w >= k.w), exact = t.kids.filter(k => k.file).every(k => k.w === Math.max(k.bytes, 1));
+        press("mapScale", "sqrt"); await wait(100);
+        const t2 = mapTree().get(""), back = t2.kids.every((k, i) => i === 0 || t2.kids[i - 1].w >= k.w) && t2.kids.filter(k => k.file).every(k => Math.abs(k.w - Math.sqrt(Math.max(k.bytes, 1))) < 1e-9);
+        return (/square root/.test(keyA) && /actual size/.test(keyB) && sizes && sorted && exact && back) || JSON.stringify({ keyA, keyB, sizes, sorted, exact, back });
+      });
+
+      // Keys: the roving stop and the arrows work in every mode, and a change of color keeps the focused cell
+      for (const [color, scale] of [["type", "sqrt"], ["age", "sqrt"], ["type", "linear"], ["age", "linear"]]) {
+        await attempt(`with ${color} color and ${scale} area the map is one Tab stop and the arrows walk its cells`, async () => {
+          if (!await visit("#/map", rootMap)) return "no map";
+          press("mapColor", color); press("mapScale", scale); await wait(100);
+          const cells = cellsNow(), key = k => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })), at = () => cells.indexOf(document.activeElement), trace = [];
+          cells[0].focus(); for (const k of ["ArrowDown", "ArrowRight", "ArrowLeft", "End", "Home"]) { key(k); trace.push(at()); }
+          const stops = cells.filter(c => c.tabIndex === 0).length;
+          press("mapColor", "type"); press("mapScale", "sqrt"); await wait(50);
+          return (cells.length > 3 && stops === 1 && JSON.stringify(trace) === JSON.stringify([1, 2, 1, cells.length - 1, 0])) || JSON.stringify({ cells: cells.length, stops, trace });
+        });
+      }
+      await attempt("changing the color keeps the focused cell as the one Tab stop", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        const cells = cellsNow(), c = cells[2], k = c.dataset.k; c.focus();
+        press("mapColor", "age"); await wait(100);
+        const kept = cellsNow().filter(x => x.tabIndex === 0);
+        press("mapColor", "type"); await wait(50);
+        return (kept.length === 1 && kept[0].dataset.k === k) || JSON.stringify({ n: kept.length, k, got: kept.map(x => x.dataset.k) });
+      });
+
+      // Contrast: every step against the backgrounds it sits on, and its label against it, in both themes
+      await attempt("each age step reaches 3:1 on the backgrounds and its label 4.5:1, in light and dark", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        const chan = c => c.match(/[\d.]+/g).slice(0, 3).map(Number), lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+        const ratio = (a, b) => { const x = lum(chan(a)), y = lum(chan(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const box = q("#mapBox"), low = [], tok = n => { const e = document.createElement("i"); e.style.background = `var(${n})`; box.append(e); const c = getComputedStyle(e).backgroundColor; e.remove(); return c; };
+        const probes = [0, 1, 2, 3, 4, 5].map(n => { const a = document.createElement("a"); a.className = "m-c m-file a-" + n; a.textContent = "x"; box.append(a); return a; });
+        try {
+          for (const theme of ["light", "dark"]) {
+            PREFS.theme = theme; applyTheme();
+            const backs = ["--bg", "--nav-bg", "--surface"].map(tok);
+            probes.forEach((p, n) => { const s = getComputedStyle(p); if (ratio(s.color, s.backgroundColor) < 4.5) low.push(`${theme} label a-${n} ${ratio(s.color, s.backgroundColor).toFixed(2)}`); backs.forEach((b, i) => { if (ratio(s.backgroundColor, b) < 3) low.push(`${theme} fill a-${n} on ${["bg", "nav-bg", "surface"][i]} ${ratio(s.backgroundColor, b).toFixed(2)}`); }); });
+          }
+        } finally { probes.forEach(p => p.remove()); PREFS.theme = defaults.theme; applyTheme(); }
+        return !low.length || low.slice(0, 4).join("; ");
+      });
+      await attempt("the labels on age cells that are drawn reach 4.5:1 in light and dark", async () => {
+        if (!await visit("#/map", rootMap)) return "no map";
+        press("mapColor", "age"); await wait(100);
+        const chan = c => c.match(/[\d.]+/g).slice(0, 3).map(Number), lum = ([r, g, b]) => [r, g, b].map(c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+        const low = [], labeled = fileCells().filter(c => c.textContent);
+        for (const theme of ["light", "dark"]) { PREFS.theme = theme; applyTheme(); for (const el of labeled) { const s = getComputedStyle(el), x = lum(chan(s.color)), y = lum(chan(s.backgroundColor)), r = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); if (r < 4.5) low.push(`${theme} ${el.className} ${r.toFixed(2)}`); } }
+        PREFS.theme = defaults.theme; applyTheme(); press("mapColor", "type"); await wait(50);
+        return (labeled.length > 2 && !low.length) || JSON.stringify({ labeled: labeled.length, low: low.slice(0, 3) });
+      });
+      await attempt("the age tokens are the same in the dark block and in the system dark block, and each has a label token", () => {
+        const rules = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } });
+        const dark = rules.find(r => r.selectorText && /data-theme=["']?dark/.test(r.selectorText) && r.style.getPropertyValue("--age-1"));
+        const media = rules.find(r => r.media && /prefers-color-scheme:\s*dark/.test(r.media.mediaText) && [...r.cssRules].some(x => /data-theme=["']?light/.test(x.selectorText || "") && x.style.getPropertyValue("--age-1")));
+        const sys = media && [...media.cssRules].find(x => /data-theme=["']?light/.test(x.selectorText || ""));
+        const light = rules.find(r => r.selectorText === ":root" && r.style.getPropertyValue("--age-1"));
+        if (!dark || !sys || !light) return "a theme block has no age tokens";
+        const names = [1, 2, 3, 4, 5].flatMap(n => ["--age-" + n, "--on-age-" + n]), val = (r, n) => r.style.getPropertyValue(n).trim();
+        const diff = names.filter(n => !val(dark, n) || val(dark, n) !== val(sys, n) || !val(light, n));
+        return !diff.length || diff.join();
+      });
     }
 
     // Search, slice 1: headings. The index loads on first use, names rank first, and a result lands on its heading.

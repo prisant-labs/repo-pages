@@ -795,10 +795,10 @@ try {
   {
     await open(page, "#/map", () => state.route.kind === "map" && state.route.path === "" && document.querySelector("#mapBox .m-c"));
     const at = () => page.evaluate(() => { const a = document.activeElement; return { p: a.dataset.p || "", inBox: !!a.closest("#mapBox"), id: a.id, hash: location.hash, info: document.getElementById("mapInfo") ? document.getElementById("mapInfo").textContent : "", ti: a.getAttribute("tabindex"), k: a.dataset.k || "", i: [...document.querySelectorAll("#mapBox .m-c")].indexOf(a) }; });
-    await page.evaluate(() => document.getElementById("mainBody").focus());
+    await page.evaluate(() => (document.querySelector(".map-tools .map-opt:last-child button:last-child") || document.getElementById("mainBody")).focus()); // the toolbar sits between the content and the map
     await page.keyboard.press("Tab");
     const stop = await at();
-    check("Tab from the page content enters the map at its one Tab stop", stop.inBox && stop.ti === "0", JSON.stringify(stop));
+    check("Tab from the toolbar above the map enters the map at its one Tab stop", stop.inBox && stop.ti === "0", JSON.stringify(stop));
     const seq = []; for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "ArrowUp"]) { await page.keyboard.press(k); seq.push((await at()).i); }
     const back = await at();
     check("each map arrow key lands on the expected cell, and Left and Right never step files", JSON.stringify(seq) === JSON.stringify([1, 2, 1, 0, 0]) && back.p === stop.p && back.hash === "#/map" && back.info.includes(back.p), JSON.stringify({ seq, back }));
@@ -840,6 +840,38 @@ try {
     check("Enter on a folder page's Map link opens the map and moves focus to the content", viaLink.kind === "map" && viaLink.id === "mainBody", JSON.stringify(viaLink));
   }
 
+  // The map's color and area settings from the keyboard: Tab reaches the toolbar, Space and Enter press its buttons and keep focus there, the map stays one Tab stop in each mode, and a phone keeps the table's age column in age color.
+  {
+    await page.evaluate(() => { PREFS.mapColor = "type"; PREFS.mapScale = "sqrt"; });
+    await open(page, "#/map", () => state.route.kind === "map" && state.route.path === "" && document.querySelector("#mapBox .m-c"));
+    const where = () => page.evaluate(() => { const a = document.activeElement; return { v: a.dataset.val || "", pressed: a.getAttribute("aria-pressed"), cell: !!a.closest("#mapBox"), tool: !!a.closest(".map-tools"), color: PREFS.mapColor, scale: PREFS.mapScale, status: document.getElementById("srStatus").textContent, hash: location.hash, i: [...document.querySelectorAll("#mapBox .m-c")].indexOf(a), cls: a.className }; });
+    await page.evaluate(() => document.getElementById("mainBody").focus());
+    const order = []; for (let i = 0; i < 4; i++) { await page.keyboard.press("Tab"); order.push((await where()).v); if (i === 1) { await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); } }
+    check("Tab reaches the map toolbar buttons in order", JSON.stringify(order) === JSON.stringify(["type", "age", "sqrt", "linear"]), JSON.stringify(order));
+    await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Space"); await page.waitForTimeout(500);
+    const age = await where();
+    check("Space on Last change colors the map by age, keeps focus on the button and announces it", age.tool && age.v === "age" && age.pressed === "true" && age.color === "age" && /last change/.test(age.status) && age.hash === "#/map", JSON.stringify(age));
+    await page.keyboard.press("Tab"); await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); await page.waitForTimeout(500);
+    const lin = await where();
+    check("Enter on Actual size sets linear area, keeps focus on the button and announces it", lin.tool && lin.v === "linear" && lin.pressed === "true" && lin.scale === "linear" && /actual size/.test(lin.status), JSON.stringify(lin));
+    await page.keyboard.press("Tab"); const stop = await where();
+    check("in age color and linear area Tab goes from the toolbar to the map's one Tab stop", stop.cell && stop.i === 0, JSON.stringify(stop));
+    const seq = []; for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "End", "Home"]) { await page.keyboard.press(k); const w = await where(); seq.push(w.i); }
+    const n = await page.evaluate(() => document.querySelectorAll("#mapBox .m-c").length), cur = await where();
+    check("in age color the arrow keys walk the cells and a file cell is colored by age", JSON.stringify(seq) === JSON.stringify([1, 2, 1, n - 1, 0]) && (await page.evaluate(() => [...document.querySelectorAll("#mapBox .m-file")].every(c => /\ba-\d\b/.test(c.className)))), JSON.stringify({ seq, n, cur: cur.cls }));
+    await page.keyboard.press("Tab"); const leave = await where();
+    check("a second Tab leaves the age map", !leave.cell, JSON.stringify(leave));
+    // A phone shows the table's Updated column in age color, where color alone would be the only cue, and hides it otherwise as before.
+    await page.setViewportSize({ width: 375, height: 800 }); await page.waitForTimeout(500);
+    const col = () => page.evaluate(() => { const td = document.querySelector("#mapRows tr td:last-child"), th = document.querySelector("#mapTable + table thead th:last-child"); return { td: getComputedStyle(td).display, th: getComputedStyle(th).display, color: PREFS.mapColor }; });
+    const phoneAge = await col();
+    await page.evaluate(() => (document.querySelector('.map-tools [data-pref="mapColor"][data-val="type"]') || document.body).click()); await page.waitForTimeout(300);
+    const phoneType = await col();
+    check("on a phone the table keeps its Updated column in age color and hides it in type color", phoneAge.td === "table-cell" && phoneAge.th === "table-cell" && phoneType.td === "none" && phoneType.th === "none", JSON.stringify({ phoneAge, phoneType }));
+    await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(400);
+    await page.evaluate(() => { PREFS.mapColor = "type"; PREFS.mapScale = "sqrt"; savePref("mapColor"); savePref("mapScale"); });
+  }
+
   // Visible focus for one control of each kind, in light and dark.
   const kinds = async () => {
     const out = [];
@@ -847,6 +879,8 @@ try {
     await open(page, "#/map", () => state.route.kind === "map" && state.route.path === "" && document.querySelector("#mapBox .m-c"));
     await ring("map file cell", "#mapBox .m-file");
     await ring("map folder cell", "#mapBox .m-dir");
+    await ring("map toolbar button", '.map-tools button[aria-pressed="false"]');
+    await ring("pressed map toolbar button", '.map-tools button[aria-pressed="true"]');
     await open(page, "#/p/" + sample.first, () => document.getElementById("fileCounter"));
     await ring("tree row", "#navView .tree-file");
     await ring("tab", ".nav-tab:not(.active)");
