@@ -460,8 +460,9 @@ def plain_text(s: str, nested: bool = True, shown: bool = False) -> str:
 # hyphens; an opening tag adds attributes, each a name with an optional value that is quoted or has no space,
 # quote, =, <, > or backtick. Anything else after `<` is text, so {{<glossary_tooltip ...>}} stays, and so does
 # <a href="{{< ref "#x" >}}">, since the quote closes at {{< ref and #x" is no attribute. A quoted value may
-# hold > and run over lines. Values and attribute counts are capped, so text with no closing > stays linear.
-TAG_ATTRS = r"""(?:\s+[a-zA-Z:_][\w.:-]{0,100}(?:\s*=\s*(?:"[^"]{0,2000}"|'[^']{0,2000}'|[^\s"'=<>`]{1,2000}))?){0,100}?\s*/?>"""
+# hold > and run over lines, and has no length limit, since a diagram editor link can run to thousands of characters.
+# Each try reads at most to the next quote of its kind, and every opening quote is one, so the scan stays linear.
+TAG_ATTRS = r"""(?:\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*?\s*/?>"""
 SHOWN_TAG = re.compile(r"</[a-zA-Z][a-zA-Z0-9-]*\s*>|<[a-zA-Z][a-zA-Z0-9-]*" + TAG_ATTRS)
 BREAK_NAMES = ("br|p|div|li|td|th|tr|dt|dd|caption|table|thead|tbody|tfoot|ul|ol|dl|h[1-6]|blockquote"
                "|details|summary|img|hr|pre|section|figure|figcaption")
@@ -548,7 +549,34 @@ LAZY_STOP = re.compile(
     r"|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link"
     r"|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot"
     r"|th|thead|title|tr|track|ul)(?:[ \t]|/?>|$)))|[ \t]*$", re.I)
-HTML_START = re.compile(r" {0,3}<[A-Za-z/!?]")
+# What ends a list item's lazy text, as marked tests the next line: a fence, a heading, HTML, a quote, a list marker or
+# a thematic break, after at most `n` spaces.
+LIST_BREAK = re.compile(
+    r" {0,%d}(?:`{3}|~{3}|#{1,6}(?:[ \t]|$)|>|(?:[*+-]|\d{1,9}[.)])(?:[ \t]|$)|<(?:[A-Za-z/!?])"
+    r"|(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$)")
+LIST_BREAKS = [re.compile(LIST_BREAK.pattern % k) for k in range(4)]
+# The line before a lazy line must be plain text: not indented code, a fence, a heading, HTML or a thematic break.
+LAZY_AFTER = re.compile(r" {4}| {0,3}(?:`{3}|~{3}|#{1,6}(?:[ \t]|$)|<[A-Za-z/!?]"
+                        r"|(?:(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})$)")
+# How each kind of raw HTML block ends, as marked reads them; a tag block ends at a blank line, so at the block's end.
+HTML_ENDS = ((re.compile(r" {0,3}<(script|pre|style|textarea)(?=[\s>]|$)", re.I), None),
+             (re.compile(r" {0,3}<!--"), re.compile(r"-->")), (re.compile(r" {0,3}<\?"), re.compile(r"\?>")),
+             (re.compile(r" {0,3}<![A-Za-z]"), re.compile(">")), (re.compile(r" {0,3}<!\[CDATA\["), re.compile(r"\]\]>")))
+
+
+def html_open(block: list[str]) -> bool:
+    """Whether the paragraph so far is a raw HTML block that is still open, in which marked reads no fence."""
+    if not block:
+        return False
+    first = unwrap(block[0])
+    for start, end in HTML_ENDS:
+        m = start.match(first)
+        if m:
+            rest = "\n".join([first] + block[1:])  # the opening line can hold the end, as in `<!-->`
+            if end is None:
+                end = re.compile(r"</" + m.group(1) + r">", re.I)
+            return not end.search(rest)
+    return bool(HTML_BLOCK.match(first)) and not LINK_DEF.match(first)
 
 
 class FenceReader:
@@ -567,6 +595,8 @@ class FenceReader:
         self.next_quote: list[int] = []  # and of the first quote
         self.lazy_ok = False  # the last line had text, so a quote may take the next line lazily
         self.was_lazy = False  # the last line was such a lazy line
+        self.prev_text = ""  # the last line's text inside its containers
+        self.after_open = False  # the last line opened the fence
 
     def inside(self, x: str) -> str | None:
         """The text of the tab-expanded line x past the open fence's containers, or None when x ends them.
@@ -600,7 +630,14 @@ class FenceReader:
             if pos >= end:
                 return "" if not self.was_lazy and self.next_quote[i] >= n else None
             if x[pos:pos + width].strip(" ") or end - pos < width:
-                return None  # a non-blank line indented less than the item's content ends the item
+                # A line indented less than the item's content ends the item, unless the fence is right in the item,
+                # the line before was plain code and this one starts no block: marked then adds it to the item
+                # lazily, and so to its code.
+                if i != n - 1 or self.after_open or not self.prev_text or LAZY_AFTER.match(self.prev_text) \
+                        or LIST_BREAKS[min(3, width - 1)].match(x, pos):
+                    return None
+                self.was_lazy = lazy
+                return x[pos:]
             pos += width
             i += 1
         self.was_lazy = lazy
@@ -623,11 +660,12 @@ class FenceReader:
                 if closing:
                     self.fence = ""
                 self.lazy_ok = bool(rest.strip())
+                self.prev_text, self.after_open = rest, False
                 return True, closing, False
             self.fence = ""  # the line ends the quote or list item that held the fence; it may open another
         if not may_open or x[:1] not in " >-*+0123456789" or FENCE.match(line):
             return False, False, False
-        if block and HTML_START.match(unwrap(block[0])):
+        if html_open(block) and (x[:1] == ">" or not QUOTE.match(block[0])):
             return False, False, False  # marked reads the lines of an HTML block as HTML, with no fence in them
         stack, rest = fence_containers(x, item_col)
         f = FENCE_AT.fullmatch(rest) if stack else None
@@ -644,6 +682,7 @@ class FenceReader:
             self.next_item[k] = k if self.stack[k][0] == "l" else self.next_item[k + 1]
             self.next_quote[k] = k if self.stack[k][0] == "q" else self.next_quote[k + 1]
         self.fence, self.lazy_ok, self.was_lazy = f.group(1), True, False
+        self.prev_text, self.after_open = rest, True
         words = f.group(2).split()
         return True, False, bool(words) and words[0].lower() == "mermaid"
 
@@ -1175,12 +1214,66 @@ def block_opener(raw: str) -> tuple[int, re.Pattern, int] | None:
 CELL_SPLIT = re.compile(r"(?<!\\)\|")
 
 
+BREAK_TAG = re.compile(r"(?:" + BREAK_NAMES + r")$", re.I)
+
+
+def browser_tags(s: str) -> str:
+    """s without its tags, read as a browser reads the tags of a raw HTML block, where marked hands them over unread.
+
+    A browser ends a tag at the first > outside a quoted attribute value, and a quote opens a value only after =.
+    So <a href="{{< ref "#x" >}}"> ends at the > after "#x", and the text after it, }}">, is shown. A block-level
+    tag becomes a space. A tag with no closing > is left as text. One pass, so the cost is linear.
+    """
+    out, done, i, n = [], 0, s.find("<"), len(s)
+    while 0 <= i < n - 1:
+        j = i + 1
+        if s[j] == "/":
+            j += 1
+        if j >= n or not s[j].isascii() or not s[j].isalpha():
+            i = s.find("<", i + 1)
+            continue
+        start = j
+        while j < n and s[j] not in " \t\n\r\f/>":
+            j += 1
+        name = s[start:j]
+        while j < n and s[j] != ">":
+            if s[j] in " \t\n\r\f/":
+                j += 1
+                continue
+            j += 1  # the first character of an attribute name may be anything, = included
+            while j < n and s[j] not in " \t\n\r\f/>=":
+                j += 1
+            k = j
+            while k < n and s[k] in " \t\n\r\f":
+                k += 1
+            if k < n and s[k] == "=":
+                k += 1
+                while k < n and s[k] in " \t\n\r\f":
+                    k += 1
+                if k < n and s[k] in "\"'":
+                    close = s.find(s[k], k + 1)
+                    j = close + 1 if close >= 0 else n
+                else:
+                    while k < n and s[k] not in " \t\n\r\f>":
+                        k += 1
+                    j = k
+        if j >= n:
+            break  # no closing >, so the rest stays as text
+        out.append(s[done:i])
+        out.append(" " if BREAK_TAG.match(name) else "")
+        done = j + 1
+        i = s.find("<", done)
+    out.append(s[done:])
+    return "".join(out)
+
+
 def passage_text(block: dict) -> str:
     """The text a reader sees in one paragraph, list item or table row, as one line.
 
     Table cells are joined with " | ". List and block quote markers, tags, images and link
     destinations are dropped, and character references are decoded, so the words match the
-    rendered page. The caller has already removed HTML comments and raw elements.
+    rendered page. The caller has already removed HTML comments and raw elements. Tags are
+    read as marked reads them in Markdown text, and as a browser reads them in a raw HTML block.
     """
     raw = block["raw"]
     if block["kind"] == "r":
@@ -1188,6 +1281,9 @@ def passage_text(block: dict) -> str:
         text = " | ".join(c for c in (plain_text(cell, shown=True) for cell in cells) if c)
     else:
         lines = [strip_markers(line) for line in raw.split("\n")]
+        if HTML_BLOCK.match(lines[0]) and not LINK_DEF.match(lines[0]):
+            # A raw HTML block: marked passes it to the browser unread, so its tags are the browser's to read.
+            lines = [browser_tags("\n".join(lines))]
         text = plain_text("\n".join(lines), shown=True)
     return " ".join(html.unescape(text).split())
 

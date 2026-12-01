@@ -970,10 +970,14 @@ class PassageScanTests(unittest.TestCase):
             "- > ```\n  > quoteinlistcode\n  > ```\n\nAfter.\n",
             "1. ```js\n   orderedcode()\n   ```\n2. two\n   - ~~~~\n     nestedtildecode\n     ~~~~\n\nAfter.\n",
             "> ```\n> unclosedcodeword\n\nAfter.\n",
+            "- ```\n  first line\nlazycodeword\n  ```\n\nAfter.\n",  # marked adds an unindented line to the item's code
+            "> - ```\n>   code one\n> lazycodeword\n\nAfter.\n",
+            "<!-->\n> ```\n> quotedcodeword\n> ```\n\nAfter.\n",  # `<!-->` ends its HTML block on its own line
         ):
-            heads, _, _, passages = self.scan(text)
-            self.assertEqual(passages[-1], "After.", text)
-            self.assertNotRegex(" ".join(passages), r"code(word)?\b|\(\)", text)
+            with self.subTest(text=text):
+                passages = self.scan(text)[3]
+                self.assertEqual(passages[-1:], ["After."])
+                self.assertNotRegex(" ".join(passages), r"code(word)?\b|\(\)")
 
     def test_headings_inside_quoted_code_are_kept_for_links_but_left_out_of_search(self):
         scan = module.scan_markdown("> ```bash\n> # install\n> ```\n\n# Install\n")
@@ -993,16 +997,28 @@ class PassageScanTests(unittest.TestCase):
             "Write \\<!-- literally --> kiloword.\n": ["Write <!-- literally --> kiloword."],
         }
         for text, passages in cases.items():
-            self.assertEqual(self.scan(text)[3], passages, text)
+            with self.subTest(text=text):
+                self.assertEqual(self.scan(text)[3], passages)
 
     def test_tags_are_removed_only_where_marked_reads_a_tag(self):
-        shown = lambda s: module.plain_text(s, shown=True)
-        # marked reads a quoted attribute value to its closing quote, > included.
-        self.assertEqual(shown('A <span title="x > y">visiblespan</span> here.'), "A visiblespan here.")
-        # The quote closes at "{{< ref ", and #x" is no attribute, so marked shows the opening tag as text.
-        self.assertEqual(shown('Read <a href="{{< ref "#x" >}}">the guide</a> now.'), 'Read <a href="{{< ref "#x" >}}">the guide now.')
-        self.assertEqual(shown("A <span title='it's'>dontword</span> here."), "A <span title='it's'>dontword here.")
-        self.assertEqual(shown('Text {{<glossary_tooltip text="node" >}} <br/>more'), 'Text {{<glossary_tooltip text="node" >}} more')
+        long = "x" * 5000
+        cases = {
+            # marked reads a quoted attribute value to its closing quote, > included, however long it is.
+            'A <span title="x > y">visiblespan</span> here.': "A visiblespan here.",
+            f'A <a href="https://example.invalid/{long}">long link</a> here.': "A long link here.",
+            # The quote closes at "{{< ref ", and #x" is no attribute, so marked shows the opening tag as text.
+            'Read <a href="{{< ref "#x" >}}">the guide</a> now.': 'Read <a href="{{< ref "#x" >}}">the guide now.',
+            "A <span title='it's'>dontword</span> here.": "A <span title='it's'>dontword here.",
+            'Text {{<glossary_tooltip text="node" >}} <br/>more': 'Text {{<glossary_tooltip text="node" >}} more',
+        }
+        for text, shown in cases.items():
+            with self.subTest(text=text[:60]):
+                self.assertEqual(module.plain_text(text, shown=True), shown)
+        # In a raw HTML block marked hands the tags to the browser, which ends a tag at the first > outside a value,
+        # so the same link shows }}"> before its label, and the block's words match the page.
+        table = ('<table>\n  <tr>\n    <td><code>spec</code><br/><em><a href="{{< ref "#Spec" >}}">Spec</a></em></td>\n'
+                 '    <td>spec defines x &amp; y.</td>\n  </tr>\n</table>\n')
+        self.assertEqual([row[3] for row in module.file_passages(module.scan_markdown(table))], ['spec }}">Spec spec defines x & y.'])
 
     def test_unclosed_openers_cost_linear_time(self):
         # Each unclosed opener once scanned to the end of its block, so a file of them took seconds.
@@ -1014,7 +1030,8 @@ class PassageScanTests(unittest.TestCase):
             return time.perf_counter() - start
         plain = seconds("a b c d ")
         for unit in ("a <!-- ", "a <pre>x", "\\\\<!-- "):
-            self.assertLess(seconds(unit), max(1.0, 8 * plain), unit)
+            with self.subTest(unit=unit):
+                self.assertLess(seconds(unit), max(1.0, 8 * plain))
 
 
 class SearchTests(BuildTests):
