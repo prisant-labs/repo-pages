@@ -1791,7 +1791,7 @@ def search_report(search: dict | None) -> list[str]:
     if not search or not search["shards"]:
         return []
     lines = ["", f"{search_line(search)}. It repeats the headings, paragraphs, list items and table rows "
-                 "of published Markdown files, and no code."]
+                 "of published Markdown files, leaving code blocks out."]
     if search.get("repeated"):
         n = search["repeated"]
         lines += ["", f"{n} passage{'s' if n != 1 else ''} found in more than {SEARCH_REPEAT_FILES} files each, "

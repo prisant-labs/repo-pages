@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-01
+
+This release puts the text of Markdown files in search, gives CSV charts more aggregations, sorting and keyboard points, lets the map color files by their last change, and loads the demo's Mermaid library only on a page with a diagram. It adds two reader settings, `rp.map.color` and `rp.map.scale`, and changes no action input or config key, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.5.0` tag points to. The search index under `_viewer/search/` now holds the paragraphs, list items and table rows of published Markdown files, not only their headings. That text is already readable on the site, and the index publishes nothing that is not. The index grows with it: on prose-heavy Markdown it is about as large as the Markdown before compression, within the same caps of 256 KB per file and 20 MB per site, and `"search": false` still turns it off.
+
 ### Added
 
 - **Color the map by age, and choose how area works.** A toolbar above the map has two choices. Color is the file type, as before, or the last change, which gives each file one of five steps from Oldest to Newest. A step holds about a fifth of the folder's files ranked by their last change, so one very old file does not flatten the scale, and the legend names each step with its dates and file count. Area is the square root of the size, as before, or the actual size. Both are reader settings, `rp.map.color` and `rp.map.scale`, so the viewer remembers them, they are checked when read from browser storage, and Reset to defaults clears them, but their buttons are in the toolbar and not in the Settings popover. The age shows in words too: in each cell's name, in the details line and in the table, which keeps its Updated column on a phone while the map is colored by age. The five steps use new tokens, `--age-1` to `--age-5`, that keep 3 to 1 against the page in both themes, with labels at 4.5 to 1. It adds no config key and no generated file.
@@ -16,6 +20,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 - **The demo loads Mermaid only for a page with a diagram.** The demo page no longer carries the 2.85 MB Mermaid library inside it. The demo build publishes the library and `LICENSE-mermaid` at `_viewer/vendor/` beside the page, the same fixed URL an ordinary site serves them from, and the viewer fetches the library on the first page that has a diagram. The demo page drops from 3,269 KB to 478 KB. The demo opened straight from disk cannot fetch the library, so its diagram shows its source with a note there; serve the folder to see it drawn. Published sites are unchanged.
 - **The viewer no longer reads a library from the page.** The demo's boot-time swap that took an inert copy of Mermaid from a `<script type="text/plain">` element is gone, along with `MERMAID_INLINE`. The library now comes only from its URL, on the demo as on every site, so no element in the page can stand in for it.
+
+### Fixed
+
+- **The run summary no longer says the search index holds no code.** It now says code blocks are left out, as the security notes and the setup page do, because unusual nesting of quotes, lists and fences can still let a few lines of code in as prose.
 
 ## [1.4.0] - 2026-11-30
 
