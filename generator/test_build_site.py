@@ -1044,6 +1044,20 @@ class PassageScanTests(unittest.TestCase):
             with self.subTest(opener=opener):
                 self.assertLess(block_seconds(opener, "> ```"), max(1.0, 8 * plain))
 
+    def test_long_quotes_cost_linear_time(self):
+        # The setext check once rebuilt every quoted line of the block for each new line, so 8,000 quoted
+        # lines took about 15 seconds, as prose or inside a quoted fence.
+        cases = {
+            "quoted paragraph": "\n".join("> word%d" % i for i in range(8000)),
+            "quoted fence": "> ```\n" + "\n".join("> code%d" % i for i in range(8000)) + "\n> ```",
+            "nested quoted fence": "> > ```\n" + "\n".join("> > c%d" % i for i in range(8000)) + "\n> > ```",
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                start = time.perf_counter()
+                module.file_passages(module.scan_markdown(text + "\n"))
+                self.assertLess(time.perf_counter() - start, 2, name)
+
 
 class SearchTests(BuildTests):
     def shards(self, out, data):

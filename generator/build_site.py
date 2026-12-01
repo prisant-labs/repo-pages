@@ -743,6 +743,8 @@ def setext_title(block: list[str], line: str, list_col: int) -> tuple[int, str] 
         return (1 if u.group(2)[0] == "=" else 2), " ".join(rest)
     if QUOTE.match(first):
         u = SETEXT.match(line[QUOTE.match(line).end():]) if QUOTE.match(line) else None
+        if not u:
+            return None  # before the per-line work below, which made long quotes quadratic
         lines = [b[QUOTE.match(b).end():] if QUOTE.match(b) else None for b in block]
         if not u or None in lines or LIST_ITEM.match(lines[0]) or HTML_BLOCK.match(lines[0]) or QUOTE.match(lines[0]):
             return None
