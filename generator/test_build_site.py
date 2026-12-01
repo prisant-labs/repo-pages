@@ -1532,7 +1532,7 @@ class SearchTests(BuildTests):
         text = module.summary(data, search=search)
         self.assertIn("Search index: 9 headings and 0 passages from 2 Markdown files, 1 shard, 2.0 KB under _viewer/search/", text)
         self.assertIn("a&lt;b&gt;.md: later text left out", text)
-        self.assertIn("and no code", text)
+        self.assertIn("leaving code blocks out", text)
         self.assertIn("9 headings and 40 passages", module.summary(data, search={**search, "passages": 40}))
         self.assertNotIn("Search index", module.summary(data))
         many = {**search, "skipped": [(f"f{i}.md", "site limit") for i in range(25)]}
