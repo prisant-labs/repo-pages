@@ -757,6 +757,130 @@ window.rpChecks = async function rpChecks() {
         check("duplicate and empty headers get distinct names", !!dup && dup.cols[0].name === "a (column 1)" && dup.cols[1].name === "a (column 2)" && noName[0].name === "Column 1");
       } else for (const name of ["a hostile header and cell stay text in the chart", "many categories are grouped as Other", "a long series is reduced and keeps its extremes"]) check(name, false, "no chart code");
 
+      // Phase 2: more ways to combine rows, sorting bars, Other with each of them, keyboard points, a reduced view, theme contrast and hostile text
+      {
+        const sawAgg = has && !!BY_PATH[tps];
+        const wide = has ? csvPlan(["k", "n"], Array.from({ length: 100 }, (_, i) => ["key" + (i % 40), String(i + 1)])) : null, otherBad = [];
+        if (wide) for (const agg of ["sum", "count", "avg", "min", "max"]) { // the tail is worked out from its rows, not from the plotted values of its categories
+          const per = new Map(); for (let i = 0; i < 100; i++) { const k = "key" + (i % 40); if (!per.has(k)) per.set(k, []); per.get(k).push(i + 1); }
+          const f = { sum: a => a.reduce((s, v) => s + v, 0), count: a => a.length, avg: a => a.reduce((s, v) => s + v, 0) / a.length, min: a => Math.min(...a), max: a => Math.max(...a) }[agg];
+          const ranked = [...per].sort((a, b) => f(b[1]) - f(a[1])), rest = ranked.slice(29).flatMap(r => r[1]), s = csvSeries(wide, 0, 1, agg, false), o = s.pts[s.pts.length - 1];
+          if (!(s.pts.length === 30 && o.label === "Other (11)" && Math.abs(o.v - f(rest)) < 1e-9)) otherBad.push(`${agg} ${o.v}/${f(rest)}`);
+        }
+        check("the Other group combines the rows of its categories for sum, count, average, minimum and maximum", !!wide && !otherBad.length, otherBad.join("; "));
+        const sorted = wide ? csvSeries(wide, 0, 1, "avg", false, { sort: true }) : { pts: [] }, body = sorted.pts.slice(0, -1);
+        check("sorting by value puts the bars largest first and keeps Other last, for every way of combining rows", !!wide && body.length === 29 && body.every((p, i) => i === 0 || body[i - 1].v >= p.v) && sorted.pts[29].label === "Other (11)" && ["sum", "avg", "min", "max", "count"].every(a => { const t = csvSeries(wide, 0, 1, a, false, { sort: true }).pts, b = t.slice(0, -1); return t[t.length - 1].label === "Other (11)" && b.every((p, i) => i === 0 || b[i - 1].v >= p.v); }));
+
+        if (sawAgg) {
+          await csvPage(tps); const shown = await chartOn(), t = await load(tps), col = n => t.head.indexOf(n), opt = () => { const s = qa("#csvChart select").find(x => x.parentElement.textContent.trim().startsWith("Combine rows by")); return s ? [...s.options].map(o => o.value + ":" + o.textContent).join() : ""; };
+          if (shown) { pickIn("X axis", col("project")); pickIn("Y axis", col("cases_run")); }
+          check("the aggregation picker is labeled and offers sum, average, minimum, maximum and count", shown && opt() === "sum:Sum,avg:Average,min:Minimum,max:Maximum,count:Count of rows", opt());
+          const per = new Map(); t.body.forEach(r => { const k = r[col("project")]; if (!per.has(k)) per.set(k, []); per.get(k).push(+r[col("cases_run")]); });
+          const calc = { sum: a => a.reduce((s, v) => s + v, 0), avg: a => a.reduce((s, v) => s + v, 0) / a.length, min: a => Math.min(...a), max: a => Math.max(...a), count: a => a.length }, bad = [];
+          for (const a of ["avg", "min", "max", "sum", "count"]) {
+            if (shown) pickIn("Combine rows by", a);
+            const got = new Map(labels().map((l, i) => [l, +values()[i].replace(/,/g, "")]));
+            for (const [k, arr] of per) { const w = calc[a](arr); if (!(Math.abs((got.get(k) ?? NaN) - w) < 1e-6 * Math.max(1, Math.abs(w)) + 5e-5)) bad.push(`${a} ${k} ${got.get(k)}/${w}`); }
+          }
+          check("each way of combining rows plots what the file's rows give", shown && !bad.length && /^Count of rows by project/.test(q("#csvChart .csv-chart-title").textContent), bad.slice(0, 3).join("; "));
+          if (shown) { pickIn("Combine rows by", "avg"); }
+          check("the title and text alternative name the way of combining rows", shown && q("#csvChart .csv-chart-title").textContent === "Average of cases_run by project" && /^Bar chart of average of cases_run by project/.test(q("#csvChart svg").getAttribute("aria-label")));
+          if (shown) pickIn("Combine rows by", "sum");
+          const sortBtn = () => qa("#csvChart .csv-controls button").find(b => /Sort by value/.test(b.textContent)), before = labels();
+          const sb = sortBtn(); if (sb) sb.click();
+          const ordered = values().map(v => +v.replace(/,/g, "")), pressed = sortBtn() && sortBtn().getAttribute("aria-pressed");
+          const sb2 = sortBtn(); if (sb2) sb2.click();
+          check("Sort by value orders bars largest first, and pressing it again restores file order", !!sb && pressed === "true" && ordered.length > 1 && ordered.every((v, i) => i === 0 || ordered[i - 1] >= v) && sortBtn().getAttribute("aria-pressed") === "false" && JSON.stringify(labels()) === JSON.stringify(before), `${ordered.join()} / ${pressed}`);
+          if (shown) pickIn("X axis", col("week"));
+          check("Sort by value is only offered for bars", shown && !!q("#csvChart .cc-line") && !!sortBtn() && sortBtn().hidden);
+        } else skip("CSV aggregations: no TPS reports file in the sample");
+
+        // Keyboard points. Synthetic key events stand in here; tests/run_keyboard_checks.mjs presses real keys.
+        if (BY_PATH[market]) {
+          await csvPage(market); const shown = await chartOn(), plot = q("#csvChart .csv-plot"), path0 = state.route.path, key = (k, extra) => { const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...extra }); plot.dispatchEvent(e); return e; };
+          check("the plot is one named Tab stop", shown && !!plot && plot.tabIndex === 0 && plot.getAttribute("role") === "group" && /Left and Right/.test(plot.getAttribute("aria-label") || "") && qa("#csvChart [tabindex]").filter(e => e.tabIndex >= 0).length === 1);
+          if (plot) plot.focus();
+          const say = async () => { await wait(160); return q("#srStatus").textContent; }, ringAt = () => { const r = q("#csvChart .cc-focus"); return r && r.getAttribute("visibility") === "visible" ? r.getAttribute("x") : null; };
+          key("Home"); const first = await say(), x0 = ringAt(); key("ArrowRight"); const second = await say(), x1 = ringAt(); key("End"); const last = await say(), x2 = ringAt(); key("ArrowRight"); const clamped = await say(), x3 = ringAt(); key("ArrowLeft"); const back = await say();
+          const lab = labels(), val = values();
+          check("Home, Right, End and Left move between bars and announce the label and value", shown && first.startsWith(lab[0] + ": " + val[0]) && second.startsWith(lab[1] + ": " + val[1]) && last.startsWith(lab[lab.length - 1] + ": ") && clamped === last && back.startsWith(lab[lab.length - 2] + ": ") && / of \d+$/.test(first), [first, second, last, clamped, back].join(" | "));
+          check("the focus ring follows the keys and stays on the last bar", !!x0 && !!x1 && !!x2 && +x1 > +x0 && +x2 > +x1 && x3 === x2, [x0, x1, x2, x3].join());
+          const e1 = key("ArrowRight", { shiftKey: true }), e2 = key("ArrowLeft"); await wait(30);
+          check("Left and Right on the plot never step files, with or without Shift", state.route.path === path0 && e2.defaultPrevented && !e1.defaultPrevented && /^#\/p\//.test(location.hash) && decodeURIComponent(location.hash).endsWith(path0));
+        } else skip("CSV keyboard: no market sizing file in the sample");
+
+        // A reduced view says what each point stands for
+        if (has) {
+          const day = i => new Date(Date.UTC(2020, 0, 1) + i * 864e5).toISOString().slice(0, 10), long = csvPlan(["d", "n"], Array.from({ length: 3000 }, (_, i) => [day(i), String((i * 37) % 101)]));
+          const box = document.createElement("div"); box.style.width = "700px"; document.body.append(box); const draw = csvChart(box, long); draw();
+          const n = box.querySelectorAll("table.sr-only tbody tr").length, foot = box.querySelector(".csv-chart-foot").textContent, noted = [...box.querySelectorAll("table.sr-only tbody tr td:first-child")].filter(t => /(lowest|highest) of \d+ points, \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\)$/.test(t.textContent)).length;
+          const vals = [...box.querySelectorAll("table.sr-only tbody tr td:nth-child(2)")].map(t => +t.textContent);
+          check("a long line is drawn from fewer points than the chart is wide, and says so", n > 2 && n <= 700 && new RegExp(`Showing a reduced view: the lowest and highest of each run of points, ${n} of 3,000\\.`).test(foot) && noted === n && Math.max(...vals) === 100 && Math.min(...vals) === 0, `${n} points; ${foot}`);
+          const plot = box.querySelector(".csv-plot"); plot.focus(); plot.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); await wait(160);
+          const said = q("#srStatus").textContent, tip = box.querySelector(".cc-tip text").textContent;
+          check("the keyboard and hover readouts of a reduced point say which run it stands for", /: \d+ \((lowest|highest) of \d+ points, \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\), 1 of \d+$/.test(said) && /: \d+ · (lowest|highest) of \d+$/.test(tip), said + " | " + tip);
+          const small = csvPlan(["d", "n"], Array.from({ length: 40 }, (_, i) => [day(i), String(i)])); box.replaceChildren(); csvChart(box, small)();
+          check("a short line is drawn whole, with no reduced-view note", box.querySelectorAll("table.sr-only tbody tr").length === 40 && !/reduced view/.test(box.querySelector(".csv-chart-foot").textContent));
+          box.remove();
+        }
+
+        // Contrast in both themes: text 4.5:1, marks, axes and focus rings 3:1 (gridlines are decoration and are not measured)
+        if (has && BY_PATH[market] && BY_PATH[ledger]) {
+          const host = document.createElement("div"); document.body.append(host);
+          const probe = v => { const e = document.createElement("div"); e.style.backgroundColor = `var(${v})`; document.body.append(e); const c = channels(getComputedStyle(e).backgroundColor).slice(0, 3); e.remove(); return c; };
+          const weak = [], seen = new Set();
+          const mt = await load(market), lt = await load(ledger);
+          for (const [kind, plan] of [["bars", csvPlan(mt.head, mt.body)], ["line", csvPlan(lt.head, lt.body)]]) {
+            host.replaceChildren(); csvChart(host, plan)();
+            const neg = kind === "bars" ? csvPlan(["k", "n"], [["a", "5"], ["b", "-3"], ["c", "2"]]) : null; // a negative bar draws the zero line
+            const extra = document.createElement("div"); host.append(extra); if (neg) csvChart(extra, neg)();
+            const at = (sel, root = host) => { const e = root.querySelector(sel); if (e) seen.add(sel); return e; };
+            for (const theme of ["light", "dark"]) {
+              PREFS.theme = theme; applyTheme(); const bg = probe("--bg"), surface = probe("--surface"), ok = (n, a, b, min) => { const r = contrast(a, b); if (r < min) weak.push(`${theme} ${kind} ${n} ${r.toFixed(2)}`); };
+              const fill = (e, p = "fill") => channels(getComputedStyle(e)[p]).slice(0, 3);
+              const tick = at(".cc-tick"); if (tick) ok("tick text", fill(tick), bg, 4.5);
+              const val = at(".cc-val"); if (val) ok("value text", fill(val), bg, 4.5);
+              const bar = at(".cc-bar"), vin = at(".cc-val-in"); if (bar) ok("bar", fill(bar), bg, 3); if (bar && vin) ok("value text on bar", fill(vin), fill(bar), 4.5);
+              const line = at(".cc-line"); if (line) ok("line", fill(line, "stroke"), bg, 3);
+              const pt = at(".cc-pt:not(.cc-hover)"); if (pt) ok("point", fill(pt), bg, 3);
+              const axis = at(".cc-axis"); if (axis) ok("axis", fill(axis, "stroke"), bg, 3);
+              const zero = at(".cc-zero", extra); if (zero) ok("zero line", fill(zero, "stroke"), bg, 3);
+              const ring = at(".cc-focus"); if (ring) ok("mark focus ring", fill(ring, "stroke"), bg, 3);
+              const tip = at(".cc-tip text"); if (tip) ok("tooltip text", fill(tip), surface, 4.5);
+              ok("plot focus ring", probe("--accent"), bg, 3);
+            }
+          }
+          const need = [".cc-tick", ".cc-val", ".cc-bar", ".cc-val-in", ".cc-line", ".cc-pt:not(.cc-hover)", ".cc-axis", ".cc-zero", ".cc-focus", ".cc-tip text"].filter(s => !seen.has(s));
+          host.remove(); PREFS.theme = "system"; applyTheme();
+          check("chart text reaches 4.5:1 and marks, axes and focus rings reach 3:1 in both themes", !weak.length && !need.length, weak.join(", ") + (need.length ? " not drawn: " + need.join(" ") : ""));
+        } else skip("CSV chart contrast: no market sizing or ledger file in the sample");
+
+        // Hostile text through the whole path: the table, every picker choice, sorting, the keys and what is announced
+        if (BY_PATH[market] && typeof wireCsv === "function") {
+          await csvPage(market);
+          const q4 = v => '"' + v.replace(/"/g, '""') + '"', head = ["<img src=x onerror=window.rpXss=1>", "<svg onload=window.rpXss=2>", "n"];
+          const evilRows = [["<b>a</b>", "<script>window.rpXss=3</script>", "1"], ["<i onclick=window.rpXss=4>b</i>", '"><img src=x onerror=window.rpXss=5>', "2"], ["<b>a</b>", "javascript:window.rpXss=6", "3"], ["<i onclick=window.rpXss=4>b</i>", "<a href=x onfocus=window.rpXss=7 autofocus>c</a>", "4"], ["<b>a</b>", "</td><iframe srcdoc='<script>top.rpXss=8</script>'>", "5"]];
+          wireCsv([head, ...evilRows].map(r => r.map(q4).join(",")).join("\n"), ",");
+          const on = await chartOn(), run = () => qa("#mainBody *").filter(e => [...e.attributes].some(a => /^on/i.test(a.name))).length;
+          const sel = l => qa("#csvChart select").find(x => x.parentElement.textContent.trim().startsWith(l));
+          let handlers = run(), unexpected = new Set(), sortFound = false;
+          const plot = q("#csvChart .csv-plot"), sortB = () => qa("#csvChart .csv-controls button").find(b => /Sort by value/.test(b.textContent));
+          for (const x of sel("X axis") ? [...sel("X axis").options].map(o => o.value) : []) for (const a of sel("Combine rows by") ? [...sel("Combine rows by").options].map(o => o.value) : []) {
+            pickIn("X axis", x); pickIn("Combine rows by", a);
+            if (sortB() && !sortB().hidden) { sortFound = true; sortB().click(); }
+            const pl = q("#csvChart .csv-plot"); if (pl) { pl.focus(); for (const k of ["Home", "ArrowRight", "End"]) pl.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); }
+            handlers += run();
+            qa("#csvChart *").forEach(e => { if (!/^(DIV|H2|P|SPAN|LABEL|SELECT|OPTION|INPUT|BUTTON|SVG|LINE|TEXT|RECT|CIRCLE|POLYLINE|G|TABLE|CAPTION|THEAD|TBODY|TR|TH|TD)$/i.test(e.tagName)) unexpected.add(e.tagName); });
+          }
+          pickIn("X axis", "0"); pickIn("Combine rows by", "sum");
+          const pl2 = q("#csvChart .csv-plot"); if (pl2) { pl2.focus(); pl2.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); }
+          await wait(160);
+          const said = q("#srStatus").textContent, shownTitle = (q("#csvChart .csv-chart-title") || {}).textContent || "";
+          const leaked = performance.getEntriesByType("resource").filter(r => /\/x(\?|$)/.test(r.name)).length;
+          check("hostile text in a CSV's header and cells runs nothing through the table, every picker choice, sorting, the keys and the announcements", on && sortFound && !!plot && handlers === 0 && !unexpected.size && window.rpXss === undefined && !qa("#mainBody img, #mainBody script, #mainBody iframe, #mainBody a[href='x']").length && leaked === 0 && said.includes("<b>a</b>") && shownTitle.includes("<img src=x onerror=window.rpXss=1>") && !q("#srStatus *"), `handlers ${handlers}, tags ${[...unexpected].join()}, xss ${window.rpXss}, leaked ${leaked}, said "${said}"`);
+        } else skip("CSV hostile text: no market sizing file or no wireCsv");
+      }
+
       // The type badges: each label is readable on its fill, in both themes
       const chips = ["md", "html", "data", "code", "media", "other"].map(g => { const e = document.createElement("span"); e.className = "tbadge g-" + g; e.textContent = "X"; document.body.append(e); return [g, e]; });
       const weak = [];

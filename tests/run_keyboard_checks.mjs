@@ -489,6 +489,43 @@ try {
       check("Left and Right on the chart switch and its pickers do not step files", !!sel && afterKey.path === on.path && afterSel.path === on.path, `${on.path} -> ${afterKey.path} -> ${afterSel.path}`);
     } else res.skip.push("CSV chart keys: no CSV in the sample");
 
+    // CSV chart points: the plot is one Tab stop, the arrow keys, Home and End walk its bars with a spoken value, and the ring and the sort button work
+    const market = "projects/jump-to-conclusions-mat/market-sizing.csv";
+    if (await page.evaluate(m => !!BY_PATH[m], market)) {
+      await open(page, "#/p/" + market, () => document.querySelector("#csvTable thead"));
+      await page.evaluate(() => document.querySelector('#csvSwitch [data-view="chart"]').click()); await page.waitForTimeout(300);
+      const where = () => page.evaluate(() => { const a = document.activeElement, r = document.querySelector("#csvChart .cc-focus"), tp = document.querySelector("#csvChart .cc-tip"); return { plot: !!a.closest && !!a.closest(".csv-plot"), onPlot: a.classList.contains("csv-plot"), tag: a.tagName, path: state.route.path, say: document.getElementById("srStatus").textContent, ring: r && r.getAttribute("visibility") === "visible" ? Math.round(+r.getAttribute("x")) : null, tip: tp && tp.getAttribute("visibility") }; });
+      const sortSel = "#csvChart .csv-controls button";
+      await keyFocus(page, sortSel);
+      await page.keyboard.press("Tab"); await page.waitForTimeout(250);
+      const onPlot = await where();
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250); const r1 = await where();
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250); const r2 = await where();
+      await page.keyboard.press("End"); await page.waitForTimeout(250); const rEnd = await where();
+      await page.keyboard.press("ArrowRight"); await page.waitForTimeout(250); const rPast = await where();
+      await page.keyboard.press("Home"); await page.waitForTimeout(250); const rHome = await where();
+      await page.keyboard.press("Shift+ArrowRight"); await page.waitForTimeout(250); const rShift = await where();
+      const plotLabels = await page.evaluate(() => [...document.querySelectorAll("#csvChart table.sr-only tbody tr")].map(r => r.children[0].textContent + ": " + r.children[1].textContent));
+      check("Tab reaches the plot after the controls, and its ring and tooltip show", onPlot.onPlot && onPlot.ring !== null && onPlot.tip === "visible" && /^.+: .+, 1 of \d+$/.test(onPlot.say), JSON.stringify(onPlot));
+      check("Right, Left-from-the-end, End and Home walk the bars and announce each label and value", r1.say === plotLabels[1] + ", 2 of " + plotLabels.length && r2.say === plotLabels[2] + ", 3 of " + plotLabels.length && rEnd.say === plotLabels[plotLabels.length - 1] + ", " + plotLabels.length + " of " + plotLabels.length && rPast.say === rEnd.say && rHome.say === plotLabels[0] + ", 1 of " + plotLabels.length && r1.ring > onPlot.ring && r2.ring > r1.ring && rEnd.ring > r2.ring && rPast.ring === rEnd.ring && rHome.ring === onPlot.ring, JSON.stringify({ plotLabels, r1: r1.say, r2: r2.say, rEnd: rEnd.say, rHome: rHome.say, rings: [onPlot.ring, r1.ring, r2.ring, rEnd.ring, rPast.ring, rHome.ring] }));
+      check("Left and Right on the plot, with or without Shift, never step files", [onPlot, r1, r2, rEnd, rPast, rHome, rShift].every(w => w.path === market && w.onPlot), JSON.stringify([r1.path, rShift.path, rShift.onPlot]));
+      await page.keyboard.press("Tab"); await page.waitForTimeout(150);
+      const after = await where();
+      check("the plot is one Tab stop: the next Tab leaves it and hides its ring", !after.plot && (await page.evaluate(() => document.querySelector("#csvChart .cc-focus")?.getAttribute("visibility"))) === "hidden", JSON.stringify(after));
+      // A redraw, here from a narrower window, must not take focus from the plot
+      await keyFocus(page, "#csvChart .csv-plot"); await page.keyboard.press("ArrowRight"); await page.waitForTimeout(150);
+      await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForTimeout(500);
+      const resized = await where(); await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(300);
+      check("a redraw while the plot has focus keeps focus, the ring and the place", resized.onPlot && resized.ring !== null, JSON.stringify(resized));
+      // The sort button from the keyboard
+      await keyFocus(page, sortSel);
+      const vals = () => page.evaluate(() => [...document.querySelectorAll("#csvChart table.sr-only tbody tr td:nth-child(2)")].map(t => +t.textContent.replace(/,/g, "")));
+      const orig = await vals(); await page.keyboard.press("Space"); await page.waitForTimeout(200);
+      const sorted = await vals(), st = await page.evaluate(() => ({ pressed: document.querySelector("#csvChart .csv-controls button").getAttribute("aria-pressed"), focus: document.activeElement.textContent }));
+      await page.keyboard.press("Enter"); await page.waitForTimeout(200); const restored = await vals();
+      check("Space on Sort by value orders the bars largest first, Enter restores file order, and focus stays on the button", sorted.length > 1 && sorted.every((v, i) => i === 0 || sorted[i - 1] >= v) && st.pressed === "true" && st.focus === "Sort by value" && JSON.stringify(restored) === JSON.stringify(orig), JSON.stringify({ orig, sorted, st, restored }));
+    } else res.skip.push("CSV chart points: no market sizing file in the sample");
+
     // Screen-reader audit: the CSV count and the search count are live regions that persist, and a link in a page's content moves focus to it.
     if (sample.csv) {
       await open(page, "#/p/" + sample.csv, () => document.querySelector("#csvTable thead"));
@@ -827,6 +864,7 @@ try {
     const image = await page.evaluate(() => (FILES.find(f => IMAGE_EXT.has(f.ext)) || {}).path);
     if (image) { await open(page, "#/p/" + image, () => document.querySelector("[data-zoom]")); await ring("segmented button", ".media-view .seg button:not(.active)"); await ring("pressed segmented button", ".media-view .seg button.active"); }
     if (sample.csv) { await open(page, "#/p/" + sample.csv, () => document.querySelector(".csv-bar input")); await ring("CSV filter input", ".csv-bar input"); await ring("CSV sort button", "#csvTable .csv-sort"); await ring("CSV Table and Chart button", '#csvSwitch [data-view="table"]'); await ring("CSV chart picker", "#csvChart select", () => page.evaluate(() => document.querySelector('#csvSwitch [data-view="chart"]').click())); }
+    { const m = "projects/jump-to-conclusions-mat/market-sizing.csv"; if (await page.evaluate(p => !!BY_PATH[p], m)) { await open(page, "#/p/" + m, () => document.querySelector("#csvTable thead")); await page.evaluate(() => document.querySelector('#csvSwitch [data-view="chart"]').click()); await page.waitForTimeout(250); await ring("CSV chart plot", "#csvChart .csv-plot"); await ring("CSV chart sort button", "#csvChart .csv-controls button"); } }
     await ring("palette input", "#paletteInput", async () => { await page.evaluate(() => openPalette()); });
     await page.keyboard.press("Escape");
     // The width handle shows a stripe, not an outline.
