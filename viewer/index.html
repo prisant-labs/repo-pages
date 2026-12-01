@@ -548,6 +548,10 @@
   .csv-chart-empty { font-size: 0.74rem; color: var(--text-muted); padding: 1.5rem 0; }
   .csv-total { white-space: nowrap; }
   .csv-svg { display: block; max-width: 100%; font-size: 11px; }
+  .csv-controls button { padding: 0.25rem 0.6rem; border: 1px solid var(--nav-border); border-radius: 5px; font: inherit; background: var(--input-bg); color: var(--text); cursor: pointer; }
+  .csv-controls button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-md); }
+  .csv-controls button:focus-visible, .csv-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .csv-svg .cc-axis { stroke: var(--text-muted); stroke-width: 1; } .csv-svg .cc-focus { fill: none; stroke: var(--text); stroke-width: 2; }
   .csv-svg .cc-grid { stroke: var(--nav-border); stroke-width: 1; } .csv-svg .cc-zero { stroke: var(--text-muted); stroke-width: 1; }
   .csv-svg .cc-tick, .csv-svg .cc-val { fill: var(--text-muted); } .csv-svg .cc-val-in { fill: var(--on-md); font-weight: 600; }
   .csv-svg .cc-line { fill: none; stroke: var(--t-md); stroke-width: 2; stroke-linejoin: round; }
@@ -1406,7 +1410,10 @@ function csvCol(plan, kind, c) {
   if (!a) { a = plan.rows.map(r => { const v = r[c] === undefined ? "" : String(r[c]).trim(); return kind === "s" ? v : kind === "d" ? csvDate(v) : csvNum(v); }); plan.cache.set(k, a); }
   return a;
 }
-function csvSeries(plan, x, y, agg, withTotal) {
+// agg is sum, avg, min, max or count. Each group keeps its sum, count, lowest and highest, so the Other group is worked out from the rows and not from the plotted values.
+// opts.sort orders bars by value, largest first, with Other last. opts.limit is how many line points can be drawn legibly.
+function csvSeries(plan, x, y, agg, withTotal, opts) {
+  const sort = !!(opts && opts.sort), limit = Math.max(8, Math.min((opts && opts.limit) || CSV_MAX_POINTS, CSV_MAX_POINTS));
   const kind = plan.cols[x].type === "date" || plan.cols[x].type === "number" ? plan.cols[x].type : "cat";
   const label = csvCol(plan, "s", x), xv = kind === "date" ? csvCol(plan, "d", x) : kind === "number" ? csvCol(plan, "n", x) : null, yv = agg === "count" ? null : csvCol(plan, "n", y);
   const nData = plan.data.length, end = withTotal && plan.total ? plan.rows.length : nData, groups = new Map();
@@ -1418,19 +1425,35 @@ function csvSeries(plan, x, y, agg, withTotal) {
     if (yv) { v = yv[i]; if (v === null) { skipY++; continue; } }
     if (i === nData) usedTotal = true;
     let g = groups.get(at);
-    if (!g) groups.set(at, g = { at, label: label[i], v: 0 });
-    g.v += v;
+    if (!g) groups.set(at, g = { at, label: label[i], v: 0, s: 0, n: 0, lo: Infinity, hi: -Infinity });
+    g.s += v; g.n++; if (v < g.lo) g.lo = v; if (v > g.hi) g.hi = v;
   }
+  const val = g => agg === "avg" ? g.s / g.n : agg === "min" ? g.lo : agg === "max" ? g.hi : agg === "count" ? g.n : g.s;
   let pts = [...groups.values()], other = 0, reduced = 0, dropped = 0;
-  pts = pts.filter(p => { if (Number.isFinite(p.v)) return true; dropped++; return false; }); // a sum that overflows is not plotted
+  pts.forEach(g => { g.v = val(g); });
+  pts = pts.filter(p => { if (Number.isFinite(p.v)) return true; dropped++; return false; }); // a value that overflows is not plotted
   if (kind !== "cat") pts.sort((a, b) => a.at - b.at);
-  else if (pts.length > CSV_MAX_BARS) {
-    const keep = new Set(pts.slice().sort((a, b) => b.v - a.v).slice(0, CSV_MAX_BARS - 1)), rest = pts.filter(p => !keep.has(p));
-    other = rest.length; pts = pts.filter(p => keep.has(p)); pts.push({ at: "", label: `Other (${rest.length})`, v: rest.reduce((s, p) => s + p.v, 0) });
+  else {
+    let tail = null;
+    if (pts.length > CSV_MAX_BARS) { const keep = new Set(pts.slice().sort((a, b) => b.v - a.v).slice(0, CSV_MAX_BARS - 1)); tail = pts.filter(p => !keep.has(p)); pts = pts.filter(p => keep.has(p)); }
+    if (sort) pts.sort((a, b) => b.v - a.v);
+    if (tail) { // one group made of the rows of every smaller one
+      const o = { at: "", label: `Other (${tail.length})`, s: 0, n: 0, lo: Infinity, hi: -Infinity };
+      tail.forEach(p => { o.s += p.s; o.n += p.n; o.lo = Math.min(o.lo, p.lo); o.hi = Math.max(o.hi, p.hi); });
+      o.v = val(o); other = tail.length;
+      if (Number.isFinite(o.v)) pts.push(o); else dropped++;
+    }
   }
-  if (kind !== "cat" && pts.length > CSV_MAX_POINTS) { // keep the lowest and highest point of each slice, so a spike stays visible
-    reduced = pts.length; const size = Math.ceil(pts.length / (CSV_MAX_POINTS / 2)), out = [];
-    for (let i = 0; i < pts.length; i += size) { const s = pts.slice(i, i + size), lo = s.reduce((a, p) => p.v < a.v ? p : a), hi = s.reduce((a, p) => p.v > a.v ? p : a); out.push(...(lo === hi ? [lo] : lo.at < hi.at ? [lo, hi] : [hi, lo])); }
+  if (kind !== "cat" && pts.length > limit) { // keep the lowest and highest point of each run, so a spike stays visible and every plotted point is a real one
+    reduced = pts.length; const size = Math.ceil(pts.length / (limit / 2)), out = [];
+    for (let i = 0; i < pts.length; i += size) {
+      const r = pts.slice(i, i + size), lo = r.reduce((a, p) => p.v < a.v ? p : a), hi = r.reduce((a, p) => p.v > a.v ? p : a), span = `${r.length} points, ${r[0].label} to ${r[r.length - 1].label}`;
+      if (r.length > 1) { if (lo === hi) { lo.note = "same value across " + span; lo.tip = `${r.length} equal points`; } else { lo.note = "lowest of " + span; lo.tip = "lowest of " + r.length; hi.note = "highest of " + span; hi.tip = "highest of " + r.length; } }
+      out.push(...(lo === hi ? [lo] : lo.at < hi.at ? [lo, hi] : [hi, lo]));
+    }
+    const first = pts[0], last = pts[pts.length - 1]; // the ends are real data points, so the axis and the summary start and stop where the data does
+    if (out[0] !== first) out.unshift(first);
+    if (out[out.length - 1] !== last) out.push(last);
     pts = out;
   }
   return { kind, pts, rows: end, skipX, skipY, other, reduced, dropped, usedTotal };
@@ -1453,7 +1476,7 @@ const csvSvg = (tag, attrs, cls) => { const e = document.createElementNS(SVG_NS,
 
 // Builds the chart view inside box and returns its draw function. Only values and column names reach the page, and only as text.
 function csvChart(box, plan) {
-  const st = { x: plan.x, y: plan.y, agg: plan.agg, total: false }, names = plan.cols.map(c => c.name), numCols = plan.cols.map((c, i) => c.type === "number" ? i : -1).filter(i => i >= 0);
+  const st = { x: plan.x, y: plan.y, agg: plan.agg, total: false, sort: false }, AGG = { sum: "Sum of", avg: "Average of", min: "Minimum of", max: "Maximum of" }, names = plan.cols.map(c => c.name), numCols = plan.cols.map((c, i) => c.type === "number" ? i : -1).filter(i => i >= 0);
   const pick = (label, get, set, options) => {
     const l = csvMk("label", "", label + " "), s = csvMk("select");
     options().forEach(([v, t]) => { const o = csvMk("option", "", t); o.value = v; s.append(o); });
@@ -1461,8 +1484,10 @@ function csvChart(box, plan) {
   };
   const px = pick("X axis", () => st.x, v => { st.x = +v; }, () => names.map((n, i) => [i, n]));
   const py = pick("Y axis", () => st.y, v => { st.y = +v; }, () => numCols.length ? numCols.map(i => [i, names[i]]) : [[-1, "(none)"]]);
-  const pa = pick("Combine rows by", () => st.agg, v => { st.agg = v; if (v === "sum" && st.y < 0) { st.y = numCols[numCols.length - 1]; py.s.value = st.y; } }, () => (numCols.length ? [["sum", "Sum"]] : []).concat([["count", "Count of rows"]]));
-  const controls = csvMk("div", "csv-controls"); controls.append(px.l, py.l, pa.l);
+  const pa = pick("Combine rows by", () => st.agg, v => { st.agg = v; if (v !== "count" && st.y < 0) { st.y = numCols[numCols.length - 1]; py.s.value = st.y; } }, () => (numCols.length ? [["sum", "Sum"], ["avg", "Average"], ["min", "Minimum"], ["max", "Maximum"]] : []).concat([["count", "Count of rows"]]));
+  const sortBtn = csvMk("button", "", "Sort by value"); sortBtn.type = "button"; sortBtn.setAttribute("aria-pressed", "false"); // bars only: largest first, and a second press returns to file order
+  sortBtn.onclick = () => { st.sort = !st.sort; sortBtn.setAttribute("aria-pressed", String(st.sort)); draw(true); };
+  const controls = csvMk("div", "csv-controls"); controls.append(px.l, py.l, pa.l, sortBtn);
   const title = csvMk("h2", "csv-chart-title"), plot = csvMk("div", "csv-plot"), foot = csvMk("p", "csv-chart-foot"), stat = csvMk("span"), note = csvMk("span");
   foot.append(stat, " ", note);
   let totalBox = null;
@@ -1472,20 +1497,35 @@ function csvChart(box, plan) {
     l.append(totalBox, " Include the Total row"); foot.append(" ", l);
   }
   box.replaceChildren(controls, title, plot, foot);
+  // The plot is one Tab stop. Left, Right, Home and End move between its points or bars, and the value is announced.
+  let pos = -1, cur = null;
+  plot.addEventListener("focus", () => { if (cur && cur.n && plot.matches(":focus-visible")) cur.mark(pos < 0 ? 0 : Math.min(pos, cur.n - 1), true); });
+  plot.addEventListener("blur", () => { if (cur) cur.unmark(); });
+  plot.addEventListener("keydown", e => {
+    if (!cur || !cur.n) return;
+    const keys = { ArrowRight: pos + 1, ArrowLeft: pos - 1, Home: 0, End: cur.n - 1 };
+    if (!own(keys, e.key)) return; // an own key only, so a synthetic "constructor" key is ignored
+    const to = keys[e.key];
+    e.stopPropagation(); // Left and Right never step files from here
+    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); cur.mark(Math.max(0, Math.min(to, cur.n - 1)), true); }
+  });
 
   function draw(announceIt) {
+    if (announceIt) pos = -1; // a new choice starts the keyboard walk again
     py.s.disabled = st.agg === "count";
-    const s = csvSeries(plan, st.x, st.y, st.agg, st.total), bars = s.kind === "cat", n = s.pts.length, xn = names[st.x];
-    const what = st.agg === "count" ? "Count of rows" : "Sum of " + names[st.y];
+    const s = csvSeries(plan, st.x, st.y, st.agg, st.total, { sort: st.sort, limit: Math.floor(Math.max(280, box.clientWidth || 640) - 70) }), bars = s.kind === "cat", n = s.pts.length, xn = names[st.x];
+    sortBtn.hidden = !bars; cur = null;
+    const what = st.agg === "count" ? "Count of rows" : AGG[st.agg] + " " + names[st.y];
     title.textContent = `${what} by ${xn}`;
     const skipped = [s.skipY ? `${s.skipY} rows skipped (not a number)` : "", s.skipX ? `${s.skipX} rows skipped (no ${bars ? "value" : s.kind} in ${xn})` : ""].filter(Boolean);
-    stat.textContent = `${n.toLocaleString()} ${bars ? "bars" : "points"} from ${s.rows.toLocaleString()} rows.` + (s.other ? ` The ${s.other} smallest are grouped as Other.` : "") + (s.reduced ? ` Showing a reduced view of ${s.reduced.toLocaleString()} points.` : "") + (s.dropped ? ` ${s.dropped} values left out because the sum is too large to plot.` : "") + (skipped.length ? " " + skipped.join(". ") + "." : "");
+    stat.textContent = `${n.toLocaleString()} ${bars ? "bars" : "points"} from ${s.rows.toLocaleString()} rows.` + (s.other ? ` The ${s.other} smallest are grouped as Other.` : "") + (s.reduced ? ` Showing a reduced view: the lowest and highest of each run of points, ${n.toLocaleString()} of ${s.reduced.toLocaleString()}.` : "") + (s.dropped ? ` ${s.dropped} values left out because they are too large to plot.` : "") + (skipped.length ? " " + skipped.join(". ") + "." : "");
     if (plan.total) note.textContent = !st.total ? "Total row left out." : s.usedTotal ? "Total row included." : `Total row not plotted: it has no usable ${bars ? "label" : "value in " + xn} or number.`;
     plot.replaceChildren();
-    if (!n) { plot.append(csvMk("p", "csv-chart-empty", "Nothing to chart with these columns. Pick a different X axis or Y axis.")); return; }
+    const noStop = () => { for (const k of ["tabindex", "role", "aria-label"]) plot.removeAttribute(k); }; // taken off only when there is nothing to walk. A redraw with points leaves them, or a focused plot would lose focus
+    if (!n) { noStop(); plot.append(csvMk("p", "csv-chart-empty", "Nothing to chart with these columns. Pick a different X axis or Y axis.")); return; }
     const W = Math.max(280, box.clientWidth || 640), H = W < 480 ? 300 : 340, vals = s.pts.map(p => p.v);
     const ticks = csvTicks(bars ? Math.min(0, ...vals) : Math.min(...vals), bars ? Math.max(0, ...vals) : Math.max(...vals), 5), a = ticks[0], b = ticks[ticks.length - 1];
-    if (!(b - a > 0 && Number.isFinite(b - a)) || (!bars && n > 1 && !(s.pts[n - 1].at - s.pts[0].at > 0 && Number.isFinite(s.pts[n - 1].at - s.pts[0].at)))) { plot.append(csvMk("p", "csv-chart-empty", "These values are too close together or too large to draw. Use the Table view, or pick other columns.")); return; }
+    if (!(b - a > 0 && Number.isFinite(b - a)) || (!bars && n > 1 && !(s.pts[n - 1].at - s.pts[0].at > 0 && Number.isFinite(s.pts[n - 1].at - s.pts[0].at)))) { noStop(); plot.append(csvMk("p", "csv-chart-empty", "These values are too close together or too large to draw. Use the Table view, or pick other columns.")); return; }
     const tickText = ticks.map(csvFmt), left = 14 + Math.max(...tickText.map(t => t.length)) * 6.6, top = 14, right = 16;
     const band = (W - left - right) / n, rot = bars && band < 56, bottom = rot ? 84 : 40, pw = W - left - right, ph = H - top - bottom;
     const yp = v => top + (1 - (v - a) / (b - a)) * ph;
@@ -1495,6 +1535,7 @@ function csvChart(box, plan) {
       svg.append(csvSvg("line", { x1: left, x2: W - right, y1: yp(t), y2: yp(t) }, t === 0 && bars ? "cc-zero" : "cc-grid"));
       const tx = csvSvg("text", { x: left - 6, y: yp(t) + 4, "text-anchor": "end" }, "cc-tick"); tx.textContent = tickText[i]; svg.append(tx);
     });
+    svg.append(csvSvg("line", { x1: left, x2: left, y1: top, y2: H - bottom }, "cc-axis"), csvSvg("line", { x1: left, x2: W - right, y1: H - bottom, y2: H - bottom }, "cc-axis"));
     const tip = csvSvg("g", { "pointer-events": "none", visibility: "hidden" }, "cc-tip"), tipBg = csvSvg("rect", { rx: 4 }), tipTx = csvSvg("text", {});
     tip.append(tipBg, tipTx);
     const show = (cx, cy, text) => { // above the mark, kept inside the chart
@@ -1505,13 +1546,21 @@ function csvChart(box, plan) {
       tipTx.setAttribute("x", tx + 7); tipTx.setAttribute("y", ty + 15);
     };
     const hide = () => tip.setAttribute("visibility", "hidden");
-    const readout = p => `${csvCut(p.label, 60)}: ${csvFmt(p.v)}`;
+    const readout = (p, long) => `${csvCut(p.label, 60)}: ${csvFmt(p.v)}` + (p.note ? long ? ` (${p.note})` : ` · ${p.tip}` : ""); // a reduced point says which run it stands for
+    const ring = csvSvg("rect", { visibility: "hidden", "pointer-events": "none" }, "cc-focus"), marks = [];
+    cur = {
+      n,
+      mark(i, say) { const m = marks[i]; pos = i; ring.setAttribute("visibility", "visible"); for (const k in m.box) ring.setAttribute(k, m.box[k]); show(m.cx, m.cy, readout(m.p)); if (say) announce(`${readout(m.p, true)}, ${i + 1} of ${n}`); },
+      unmark() { ring.setAttribute("visibility", "hidden"); hide(); },
+    };
+    plot.tabIndex = 0; plot.setAttribute("role", "group"); plot.setAttribute("aria-label", `Chart values. Left and Right arrows move between the ${bars ? "bars" : "points"}, and Home and End go to the first and last.`);
     if (bars) {
       const bw = Math.min(60, band * 0.72), base = yp(Math.max(a, Math.min(0, b)));
       s.pts.forEach((p, i) => {
         const cx = left + band * (i + 0.5), y1 = yp(p.v), y = Math.min(y1, base), h = Math.max(1, Math.abs(base - y1));
         const r = csvSvg("rect", { x: cx - bw / 2, y, width: bw, height: h }, "cc-bar"); svg.append(r);
-        r.addEventListener("pointerenter", () => show(cx, y, readout(p))); r.addEventListener("pointerleave", hide);
+        marks.push({ p, cx, cy: y, box: { x: cx - bw / 2 - 3, y: y - 3, width: bw + 6, height: h + 6, rx: 2 } });
+        r.addEventListener("pointerenter", () => { pos = i; show(cx, y, readout(p)); }); r.addEventListener("pointerleave", hide);
         const vt = csvFmt(p.v), fits = h >= 18 && vt.length * 6.6 + 6 <= bw;
         const v = csvSvg("text", { x: cx, y: fits ? y + 13 : p.v >= 0 ? y - 5 : y + h + 12, "text-anchor": "middle", "pointer-events": "none" }, fits ? "cc-val-in" : "cc-val"); v.textContent = vt; svg.append(v);
         const lbl = csvCut(p.label, rot ? 16 : Math.max(3, Math.floor(band / 6.4)));
@@ -1520,6 +1569,7 @@ function csvChart(box, plan) {
     } else {
       const lo = s.pts[0].at, hi = s.pts[n - 1].at, xp = p => n === 1 ? left + pw / 2 : left + (p.at - lo) / (hi - lo) * pw;
       svg.append(csvSvg("polyline", { points: s.pts.map(p => `${xp(p).toFixed(1)},${yp(p.v).toFixed(1)}`).join(" ") }, "cc-line"));
+      s.pts.forEach(p => marks.push({ p, cx: xp(p), cy: yp(p.v), box: { x: xp(p) - 9, y: yp(p.v) - 9, width: 18, height: 18, rx: 9 } }));
       if (n <= 60) s.pts.forEach(p => svg.append(csvSvg("circle", { cx: xp(p), cy: yp(p.v), r: 3.5 }, "cc-pt")));
       const k = Math.max(1, Math.min(n, Math.floor(pw / 90)));
       for (let i = 0; i < k; i++) {
@@ -1527,15 +1577,16 @@ function csvChart(box, plan) {
         const t = csvSvg("text", { x: xp(p), y: H - bottom + 16, "text-anchor": i === 0 && k > 1 ? "start" : i === k - 1 && k > 1 ? "end" : "middle" }, "cc-tick"); t.textContent = csvCut(p.label, 14); svg.append(t);
       }
       const dot = csvSvg("circle", { r: 5, visibility: "hidden", "pointer-events": "none" }, "cc-pt cc-hover"), over = csvSvg("rect", { x: left, y: top, width: pw, height: ph, fill: "transparent" });
-      const near = e => { const r = svg.getBoundingClientRect(), mx = e.clientX - r.left; let best = s.pts[0], d = Infinity; for (const p of s.pts) { const dd = Math.abs(xp(p) - mx); if (dd < d) { d = dd; best = p; } } dot.setAttribute("cx", xp(best)); dot.setAttribute("cy", yp(best.v)); dot.setAttribute("visibility", "visible"); show(xp(best), yp(best.v), readout(best)); };
+      const near = e => { const r = svg.getBoundingClientRect(), mx = e.clientX - r.left; let best = s.pts[0], d = Infinity; s.pts.forEach((p, i) => { const dd = Math.abs(xp(p) - mx); if (dd < d) { d = dd; best = p; pos = i; } }); dot.setAttribute("cx", xp(best)); dot.setAttribute("cy", yp(best.v)); dot.setAttribute("visibility", "visible"); show(xp(best), yp(best.v), readout(best)); };
       over.addEventListener("pointermove", near); over.addEventListener("pointerdown", near); over.addEventListener("pointerleave", () => { hide(); dot.setAttribute("visibility", "hidden"); });
       svg.append(over, dot);
     }
-    svg.append(tip); plot.append(svg);
+    svg.append(ring, tip); plot.append(svg);
     const table = csvMk("table", "sr-only"), cap = csvMk("caption", "", summary), tr = csvMk("tr");
     tr.append(csvMk("th", "", xn), csvMk("th", "", what)); table.append(cap, csvMk("thead")); table.tHead.append(tr);
-    const tb = csvMk("tbody"); s.pts.slice(0, 2000).forEach(p => { const r = csvMk("tr"); r.append(csvMk("td", "", p.label), csvMk("td", "", csvFmt(p.v))); tb.append(r); }); table.append(tb); plot.append(table);
+    const tb = csvMk("tbody"); s.pts.slice(0, 2000).forEach(p => { const r = csvMk("tr"); r.append(csvMk("td", "", p.label + (p.note ? ` (${p.note})` : "")), csvMk("td", "", csvFmt(p.v))); tb.append(r); }); table.append(tb); plot.append(table);
     if (announceIt) announce(summary);
+    else if (pos >= 0 && document.activeElement === plot) cur.mark(Math.min(pos, n - 1), false); // a redraw while the plot has focus keeps its place
   }
   if (typeof ResizeObserver === "function") { let w = 0; new ResizeObserver(() => { if (!box.hidden && box.isConnected && box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box); }
   return draw;
@@ -3140,7 +3191,7 @@ $("#paletteInput").onkeydown = e => {
   else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePalette(true); }
 };
 const SINGLE_KEYS = new Set(["/", "?", "[", "t"]);
-const CONTROL = '.mermaid-svg[tabindex], a[href], button, input, select, textarea, summary, iframe, embed, object, audio, video, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="switch"], [role="tab"], [role="option"], [role="checkbox"], [role="menuitem"], [role="treeitem"]';
+const CONTROL = '.mermaid-svg[tabindex], .csv-plot[tabindex], a[href], button, input, select, textarea, summary, iframe, embed, object, audio, video, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="switch"], [role="tab"], [role="option"], [role="checkbox"], [role="menuitem"], [role="treeitem"]';
 const stepsFiles = a => !a || a === document.body || a === document.documentElement || (!!(a.closest && a.closest("#mainBody")) && !a.closest(CONTROL));
 document.addEventListener("keydown", e => {
   if (composing(e)) return;
