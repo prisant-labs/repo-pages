@@ -119,7 +119,7 @@ try {
     H.reset();
     return rows.map(r => r[0] + ":" + r[1]).join(" ");
   });
-  const wantFlags = "a.html:flag b.svg:flag c.xml:flag d.xhtml:flag e.xht:flag f.shtml:flag g.htm:flag h.txt:pub";
+  const wantFlags = "a.html:flag b.svg:flag c.xml:pub d.xhtml:flag e.xht:flag f.shtml:flag g.htm:flag h.txt:pub";
   if (docFlags !== wantFlags) problems.push(`With sandboxHtml on, the page classified ${docFlags}, not ${wantFlags}`);
 
   // No sideways scroll at phone width.

@@ -233,7 +233,8 @@
 // generator/build_site.py
 const DEFAULT_EXCLUDE = [".github/**", "**/.DS_Store", "**/.gitkeep"];
 const RESERVED = ["index.html", "site-data.json"];
-const DOC_RE = /\.(html?|shtml|xhtml|xht|svg|xml)$/i;
+// An .xml file runs script only when it holds XHTML, so SECURITY.md names it but this page does not flag every one.
+const DOC_RE = /\.(html?|shtml|xhtml|xht|svg)$/i;
 const VIEWER_DIR = "_viewer";
 const REGULAR_MODES = ["100644", "100755"];
 const CONFIG_FILE = ".github/repo-pages.json";
@@ -727,7 +728,7 @@ function checks(s, files) {
     const priv = out.filter(r => r.flags.some(f => f.includes("private note")));
     if (priv.length) add("warn", `${priv.length} published file${priv.length === 1 ? " looks" : "s look"} like a draft or private note: ${priv.slice(0, 4).map(r => `<code>${esc(r.path)}</code>`).join(", ")}.`);
     const html = out.filter(r => (r.status === "pub" || r.status === "flag") && DOC_RE.test(r.path));
-    if (html.length) add("warn", `${html.length} HTML, XHTML, SVG or XML file${html.length === 1 ? "" : "s"} will run on the site's own origin when opened at ${html.length === 1 ? "its" : "their"} own address, where ${html.length === 1 ? "it" : "they"} can read the site's browser storage, whatever sandboxHtml says. Exclude any you do not trust.`);
+    if (html.length) add("warn", `${html.length} HTML, XHTML or SVG file${html.length === 1 ? "" : "s"} will run on the site's own origin when opened at ${html.length === 1 ? "its" : "their"} own address, where ${html.length === 1 ? "it" : "they"} can read the site's browser storage, whatever sandboxHtml says. Exclude any you do not trust.`);
     ps.filter(x => !x.def && x.hits === 0).forEach(x => add("info", `Pattern <code>${esc(x.p)}</code> matches no file in the pasted list.`));
     if (LIST_TEXT && !parseList(LIST_TEXT).meta.modes) add("info", "The pasted list has no file modes, so symlinks and submodules cannot be told apart from files. Paste git ls-files -s to check them.");
     if (LIST_TEXT && parseList(LIST_TEXT).meta.quoted) add("info", "Some paths were quoted by git. They were decoded here. Run git -c core.quotepath=off ls-files -s to see them as the generator does.");
