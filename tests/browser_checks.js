@@ -1406,6 +1406,33 @@ window.rpChecks = async function rpChecks() {
           await wait(200);
           return (ok && state.route.occ === null && !q(".md-body .hit") && q("#h-required-fields").getBoundingClientRect().top < innerHeight / 2) || "no landing";
         });
+        // A hand-written anchor has no heading prefix, but every link to one is given it.
+        await attempt("a link to a hand-written anchor lands on it, and reaches nothing outside the document", async () => {
+          // Long enough that the page must scroll, so the landing position says where the link went.
+          const filler = Array.from({ length: 40 }, (_, i) => "Filler paragraph " + i + ".\n\n").join("");
+          const body = "# Title\n\n[To the named one](#Old_Name).\n\n## Both\n\nheading\n\n" + filler + "<a id=\"entry-2\"></a>\n\nSecond entry.\n\n" + filler
+            + "<a name=\"Old_Name\"></a>\n\nNamed entry.\n\n" + filler + "<a id=\"both\"></a>\n\nanchor\n";
+          textCache.set(tps, Promise.resolve(body));
+          try {
+            const top = el => el ? Math.round(el.getBoundingClientRect().top - q("#mainBody").getBoundingClientRect().top) : "none";
+            const near = n => typeof n === "number" && n >= -2 && n < 150;
+            // From another page, the route carries the prefixed id.
+            location.hash = "#/"; await wait(100);
+            await visit(pageHref(tps, "h-entry-2"), () => q(".md-body #entry-2")); await wait(200);
+            const byId = top(q(".md-body #entry-2"));
+            // Inside the document, a click on the link, to an anchor that has a name and capital letters.
+            q(".md-body a[data-anchor]").click(); await wait(200);
+            const byName = top(q(".md-body a[name]"));
+            // A heading with the same id still wins, as before.
+            scrollToAnchor("h-both", false); await wait(100);
+            const heading = top(q(".md-body #h-both")), anchor = top(q(".md-body #both"));
+            // An id that only a viewer element has is not a target.
+            const toastEl = q("#toast"), before = document.activeElement;
+            scrollToAnchor("h-toast", true); await wait(100);
+            const outside = document.activeElement === before && !toastEl.hasAttribute("tabindex");
+            return (near(byId) && near(byName) && near(heading) && anchor > 150 && outside) || JSON.stringify({ byId, byName, heading, anchor, outside });
+          } finally { textCache.delete(tps); }
+        });
         await attempt("a missing heading with a place says so and opens the file", async () => {
           location.hash = "#/"; await wait(100);
           await visit(pageHref(tps, "h-no-such-heading", { n: 999, hl: "x" }), () => state.route.kind === "p" && q(".md-body h1, .md-body h2"));

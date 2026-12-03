@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A link to a hand-written anchor lands on it.** A Markdown link such as `notes.md#entry-2` or `#entry-2`, pointing at `<a id="entry-2">` or `<a name="entry-2">`, opened the file and stayed at the top. Every fragment in a document link gets the heading prefix, so the viewer looked for `h-entry-2`, which only a heading has. It now falls back to an element inside the rendered document whose id or name matches. A heading with the same id still wins, and an id that only a viewer element has is not a target.
+
 ## [1.5.0] - 2026-12-01
 
 This release puts the text of Markdown files in search, gives CSV charts more aggregations, sorting and keyboard points, lets the map color files by their last change, and loads the demo's Mermaid library only on a page with a diagram. It adds two reader settings, `rp.map.color` and `rp.map.scale`, and changes no action input or config key, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.5.0` tag points to. The search index under `_viewer/search/` now holds the paragraphs, list items and table rows of published Markdown files, not only their headings. That text is already readable on the site, and the index publishes nothing that is not. The index grows with it: on prose-heavy Markdown it is about as large as the Markdown before compression, within the same caps of 256 KB per file and 20 MB per site, and `"search": false` still turns it off.
