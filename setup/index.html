@@ -726,7 +726,7 @@ function checks(s, files) {
     const priv = out.filter(r => r.flags.some(f => f.includes("private note")));
     if (priv.length) add("warn", `${priv.length} published file${priv.length === 1 ? " looks" : "s look"} like a draft or private note: ${priv.slice(0, 4).map(r => `<code>${esc(r.path)}</code>`).join(", ")}.`);
     const html = out.filter(r => (r.status === "pub" || r.status === "flag") && /\.html?$/i.test(r.path));
-    if (html.length && !s.sandboxHtml) add("warn", `${html.length} HTML file${html.length === 1 ? "" : "s"} will run on the site's own origin, where ${html.length === 1 ? "it" : "they"} can read the site's browser storage. Turn on sandboxHtml for HTML you do not fully trust.`);
+    if (html.length && !s.sandboxHtml) add("warn", `${html.length} HTML file${html.length === 1 ? "" : "s"} will run on the site's own origin, where ${html.length === 1 ? "it" : "they"} can read the site's browser storage. Turning on sandboxHtml contains HTML only inside the viewer, so also exclude HTML and SVG you do not trust.`);
     ps.filter(x => !x.def && x.hits === 0).forEach(x => add("info", `Pattern <code>${esc(x.p)}</code> matches no file in the pasted list.`));
     if (LIST_TEXT && !parseList(LIST_TEXT).meta.modes) add("info", "The pasted list has no file modes, so symlinks and submodules cannot be told apart from files. Paste git ls-files -s to check them.");
     if (LIST_TEXT && parseList(LIST_TEXT).meta.quoted) add("info", "Some paths were quoted by git. They were decoded here. Run git -c core.quotepath=off ls-files -s to see them as the generator does.");
@@ -761,7 +761,7 @@ const PRESETS = [
   { id: "template", name: "Template as it is", text: "Exactly templates/repo-pages.yml. No config file.", set: {} },
   { id: "docs", name: "Public docs site", text: "Initech Intranet with a title, drafts excluded, a weekly rebuild and pull-request builds.", set: { title: "Initech Intranet", description: "Policies, memos and projects from the third floor.", exclude: ["memos/_drafts/**", "_archive/**"], schedule: true, pr: true } },
   { id: "team", name: "Private team site", text: "A private repository whose site must stay private. Private sites need GitHub Enterprise Cloud.", set: { repo: "initech/software-team", repoVis: "private", siteVis: "private", requirePrivate: true, title: "Initech Software Team", exclude: ["**/*.pem", "teams/software/on-call.md"] } },
-  { id: "gallery", name: "Prototype gallery", text: "HTML prototypes beside their notes, sandboxed because not every page is trusted.", set: { repo: "initech/prototypes", title: "Initech Prototypes", description: "Clickable mockups, each beside its notes.", sandboxHtml: true, pr: true, exclude: ["**/*.psd", "**/node_modules/**"] } },
+  { id: "gallery", name: "Prototype gallery", text: "HTML prototypes beside their notes, contained inside the viewer because not every page is trusted.", set: { repo: "initech/prototypes", title: "Initech Prototypes", description: "Clickable mockups, each beside its notes.", sandboxHtml: true, pr: true, exclude: ["**/*.psd", "**/node_modules/**"] } },
   { id: "pinned", name: "Pinned and reviewed", text: `Pins the ${RELEASE.tag} commit and lets Dependabot propose each release.`, set: { pin: "sha", dependabot: true, title: "Initech Intranet" } }
 ];
 function renderForm() {
@@ -877,7 +877,7 @@ function summaryHtml(C, list, cfgText, dep) {
   const ex = cleanExclude(s.exclude);
   items.push(`It publishes every tracked regular file except <code>.github/**</code>, ${s.includeHidden ? "" : "hidden files, "}<code>.DS_Store</code> and <code>.gitkeep</code> files${ex.length ? `, and ${ex.map(p => `<code>${esc(p)}</code>`).join(", ")}` : ""}. Symlinks and submodules are skipped.`);
   if (!s.search) items.push("The site is built without a search index of Markdown text, so Find matches file names, paths, descriptions and tags only.");
-  items.push(s.sandboxHtml ? "HTML pages run in a sandbox inside the viewer, with no access to the site's origin." : "HTML pages run on the site's own origin.");
+  items.push(s.sandboxHtml ? "HTML pages run in a sandbox inside the viewer, with no access to the site's origin. A file's own address still runs on that origin, so exclude HTML and SVG you do not trust." : "HTML pages run on the site's own origin.");
   if (list) { const n = list.out.filter(r => r.status === "pub" || r.status === "flag").length; items.push(`From the pasted list, ${n} of ${list.out.length} files would be published.`); }
   const steps = [];
   steps.push(`Commit <code>.github/workflows/repo-pages.yml</code>${cfgText ? " and <code>.github/repo-pages.json</code>" : ""}${dep ? " and <code>.github/dependabot.yml</code>" : ""}, on a branch, through a pull request.`);

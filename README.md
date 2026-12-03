@@ -99,7 +99,7 @@ Things to try:
 3. Open `projects/y2k-remediation/notes/standups/day-03.md` and press `?` to open the jump list.
 4. Open `data/tps-reports-filed.csv` and sort a column.
 
-To build the same page yourself, run these commands from the root of a clone of this repository. They need `git` and Python 3.10 or later, and nothing else.
+To build the same page yourself, run these commands in a terminal. They clone this repository and build the page inside the clone. They need `git` and Python 3.10 or later, and nothing else.
 
 ```bash
 git clone https://github.com/prisant-labs/repo-pages
@@ -110,7 +110,7 @@ python3 -m http.server 8000 --directory _site
 
 Then open `http://localhost:8000`. On Windows, use `python` if `python3` is not found.
 
-A successful build prints these lines and exits with no error. The first four come from the generator, and the last two from the demo script. The counts depend on the sample:
+A successful build prints these lines and exits with no error. The first four come from the generator, and the last two from the demo script. The counts depend on the sample. The two `Wrote` lines print the full absolute path of `_site` on your machine, which these examples shorten:
 
 ```text
 Built 88 files, 41 commits, 1 renames into <temporary folder>/_site/
@@ -127,12 +127,12 @@ The result is `_site/index.html` and the Mermaid library with its license under 
 
 repo-pages suits a repository whose files you want anyone to read. Choose another tool in these cases:
 
-- **The repository must stay private.** A GitHub Pages site is public on the internet unless your plan has private sites. Without that plan, a private repository's site is still public, and the action refuses to publish it unless you set `allow-private-repository`.
-- **Some tracked files must not be public.** The generator publishes every tracked file except `.github/**`, hidden files, symlinks, submodules and your `exclude` patterns. It cannot tell a secret from a document. A secret you committed is published, and it stays in the history.
+- **The repository is private and your plan has no private Pages sites.** A GitHub Pages site is public on the internet unless your plan supports private sites, so the site of a private repository would be public. The action refuses to publish it unless you set `allow-private-repository`. If your plan does have private sites, set `require-private-site` to `true` so the action publishes only when the site is private.
+- **The repository holds files that must never be public.** The generator publishes every tracked file except `.github/**`, hidden files, symlinks, submodules and your `exclude` patterns, and it cannot tell a secret from a document. Do not publish a repository with a committed secret, because the secret stays in the history even after you remove the file. Otherwise list the files in `exclude`, and use `require-private-site` if only a private audience should read the site.
 - **You need access control.** The site has none of its own. Anyone who can open the site can read every page.
 - **You cannot show commit author names and subjects.** The site publishes both, and it cannot hide them.
 - **You want curated documentation.** repo-pages shows the whole repository, and the navigation comes from its folders and commits, not from a list you write.
-- **Your runner lacks `python3` 3.10 or later and `bash`.** The action needs both.
+- **Your runner lacks `python3` 3.10 or later, or lacks `bash`.** The action needs both.
 
 ### Publish in four commands
 
@@ -148,14 +148,14 @@ gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow
 git add .github/workflows/repo-pages.yml && git commit -m "Publish with repo-pages" && git push
 ```
 
-That is the whole install. The [workflow](templates/repo-pages.yml) is one small file, and the viewer and generator come from the action. If your default branch is not `main`, change the branch name in the workflow. Each run's summary page lists every file it published, so you can check what went public. It also lists any links in your Markdown that point at missing files.
+That is the whole install. The [workflow](templates/repo-pages.yml) is one small file, and the viewer and generator come from the action. If your default branch is not `main`, change the branch name in the workflow. Each run's summary page lists the files it published, up to 1,000 paths, so you can check what went public. It also lists any links in your Markdown that point at missing files.
 
 To choose options first, use the **[setup page](https://projects.prisantlabs.com/repo-pages/setup/)**. It writes the workflow, a `repo-pages.json` when you change a default, and a Dependabot file when you pin a commit. It predicts what the action's preflight will say, and it shows which files would publish when you paste `git ls-files -s`. The page runs in your browser and sends nothing anywhere. It remembers only its theme and its open tab, and it keeps pasted file lists and imported configs in memory. It follows the latest release, which it names at the top.
 
 After the workflow runs, a successful publish looks like this:
 
 - The run's log shows the generator's lines, which start with `Built N files, M commits, K renames into` and name the output folder.
-- The run's summary page shows the heading "Repo Pages published N files", a table of files per top-level folder, the commit author names the site will show, and a list of every published file. It also reports the Mermaid library, the search index and any broken links.
+- The run's summary page shows the heading "Repo Pages published N files", a table of files per top-level folder, the commit author names the site will show, and a list of the published files, capped at 1,000 paths with a count of the rest. It also reports the Mermaid library, the search index and any broken links.
 - The run page links the site's URL beside the `github-pages` environment. The action returns the same URL as its `page_url` output.
 
 ### Publish with a coding agent
@@ -193,8 +193,9 @@ Work on a new branch, and do not push to the default branch.
    - If I chose `require-private-site`, add it under `with:` as the workflow's
      comment shows.
    - If I named exclusions or a title, write `.github/repo-pages.json` with the keys
-     `title` and `exclude`. If this repository holds HTML I may not fully trust, add
-     `"sandboxHtml": true` and tell me. If I do not want a search index of Markdown text
+     `title` and `exclude`. If this repository holds HTML I may not fully trust, tell me. `"sandboxHtml": true`
+     contains HTML only inside the viewer, so also exclude any HTML, `.htm`, `.xhtml` or
+     SVG file I do not trust. If I do not want a search index of Markdown text
      published, add `"search": false`.
    - If I made the files with the setup page at
      https://projects.prisantlabs.com/repo-pages/setup/, use mine instead, and still show me what they change.
@@ -209,7 +210,7 @@ Work on a new branch, and do not push to the default branch.
 
 5. STOP. Ask me to merge the pull request. After the merge, confirm that the
    "Repo Pages" workflow succeeded, give me the site's URL, and point me to the run's
-   summary page, which lists every published file.
+   summary page, which lists the published files, up to 1,000 paths.
 ```
 
 ### Configure it
