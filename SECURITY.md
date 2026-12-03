@@ -28,7 +28,7 @@ repo-pages has no server. Its risks lie in what the generator publishes and in w
 
 ## What is by design
 
-- **HTML files run.** Showing a repository's HTML pages working is a feature. With `sandboxHtml: false`, those pages run on the site's own origin, so they can read its browser storage. With `sandboxHtml: true`, they run in a sandbox with no access to that origin. Set it to `true` if you publish HTML you do not fully trust.
+- **HTML files run.** Showing a repository's HTML pages working is a feature. With `sandboxHtml: false`, those pages run on the site's own origin, so they can read its browser storage. With `sandboxHtml: true`, they run in a sandbox with no access to that origin. Set it to `true` if you publish HTML you do not fully trust. The sandbox applies only to the viewer's frame. A published HTML file is also an ordinary file on the site, and the viewer's New tab and Raw links, or anyone who types its address, open it as a normal page. Its scripts then run on the site's own origin, unsandboxed, whatever `sandboxHtml` says. Exclude HTML you do not trust.
 - **A shared domain is a shared origin.** Project sites under one custom domain share an origin. An unsandboxed HTML page on one site can read the browser storage of the others.
 - **Publishing is public by default.** A GitHub Pages site can be read by anyone unless your plan offers access control. The generator publishes what you track, including any secret you committed.
 - **Published sites name people.** A site shows commit author names and commit subjects. It does not publish author email addresses.
