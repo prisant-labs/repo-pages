@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-03
+
+This release fixes links to hand-written anchors in Markdown documents. It changes no action input, config key or generated file, so it is a patch release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.5.1` tag points to.
+
 ### Fixed
 
 - **A link to a hand-written anchor lands on it.** A Markdown link such as `notes.md#entry-2` or `#entry-2`, pointing at `<a id="entry-2">` or `<a name="entry-2">`, opened the file and stayed at the top. Every fragment in a document link gets the heading prefix, so the viewer looked for `h-entry-2`, which only a heading has. It now falls back to an element inside the rendered document whose id or name matches. A heading with the same id still wins, and an id that only a viewer element has is not a target.
