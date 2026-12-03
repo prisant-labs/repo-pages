@@ -613,7 +613,7 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("Intro\n\n---\ntext\n---\nafter\n"), [(2, "text", 4)])
 
     def test_an_underline_below_html_or_a_link_definition_makes_no_heading(self):
-        # marked 18.2.1 renders none of these as a heading, so counting one would shift every ordinal below it.
+        # marked 18.3.0 renders none of these as a heading, so counting one would shift every ordinal below it.
         for text in ("<div>\n---\n", "<!-- c -->\n---\n", "<div>\nfoo\n---\n", "Intro\n\n<div>\n---\n", "[ref]: http://x.com\n---\n"):
             self.assertEqual(self.heads(text), [], text)
         self.assertEqual(self.heads("<b>Bold</b> title\n---\n"), [(2, "Bold title", 1)])
@@ -631,7 +631,7 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("﻿---\na: b\n---\n# T\n"), [(1, "T", 4)])
 
     def test_setext_matches_marked(self):
-        # Reference results from marked 18.2.1, which the browser checks compare against.
+        # Reference results from marked 18.3.0, which the browser checks compare against.
         self.assertEqual(self.heads("Foo\n---\nBar\n===\n"), [(2, "Foo", 1), (1, "Bar", 3)])
         self.assertEqual(self.heads("Foo\n--\n"), [(2, "Foo", 1)])
         self.assertEqual(self.heads("   Foo\n   ===\n"), [(1, "Foo", 1)])
@@ -903,7 +903,7 @@ class DemoEmbedTests(unittest.TestCase):
         demo = importlib.util.module_from_spec(demo_spec)
         demo_spec.loader.exec_module(demo)
         vendor = SCRIPT.parent.parent / "viewer/vendor"
-        # The 2.85 MB library stays out of the page, so a visitor downloads it only for a page with a diagram.
+        # The 3.07 MB library stays out of the page, so a visitor downloads it only for a page with a diagram.
         with self.assertRaises(SystemExit):
             demo.vendor_script(next(vendor.glob("mermaid-*.js")))
         self.assertTrue(demo.vendor_script(next(vendor.glob("marked-*.js"))).startswith("<script>\n"))
@@ -941,7 +941,7 @@ class DemoEmbedTests(unittest.TestCase):
 
 
 class PassageScanTests(unittest.TestCase):
-    """The search scan against what marked 18.2.1 shows. Each expected result was checked by rendering the input with
+    """The search scan against what marked 18.3.0 shows. Each expected result was checked by rendering the input with
     the vendored marked, and each test failed on the scan it guards against."""
 
     def scan(self, text):
@@ -1540,7 +1540,7 @@ class SearchTests(BuildTests):
 
 
 class MermaidCopyTests(BuildTests):
-    """The 2.85 MB Mermaid library and its license go only into a site with a published diagram."""
+    """The 3.07 MB Mermaid library and its license go only into a site with a published diagram."""
 
     LIBRARY = "_viewer/vendor/mermaid-1.0.0.tiny.js"
     LICENSE = "_viewer/vendor/LICENSE-mermaid"

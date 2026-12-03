@@ -5,7 +5,7 @@ Build the repo-pages demo: one HTML file with sample content, and the diagram li
 Replays a commit script over a sample corpus into a temporary git repo, runs
 the real site generator on it, then folds the viewer, marked, DOMPurify,
 site-data.json and every published file into a single page. The sample has a
-diagram, so the generator also copied Mermaid. That 2.85 MB library is not
+diagram, so the generator also copied Mermaid. That 3.07 MB library is not
 folded in. It is written, with LICENSE-mermaid, to _viewer/vendor/ beside the
 page, the same fixed URL an ordinary build serves it from, and the viewer
 fetches it only on the first page that has a diagram.

@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- **`marked` is now 18.3.0 and Mermaid is now 12.4.0.** The vendored Markdown library moves up from 18.2.1. Upstream removes a quadratic scan on runs of adjacent inline links, so a file with many of them renders faster, and it now checks own properties on renderer extensions. The vendored Mermaid tiny build moves up from 12.3.0 with layout fixes only, and its bundled libraries are unchanged. Every Markdown file in this repository renders exactly as it did before. The Mermaid file grows from 2.85 MB to 3.07 MB, which a site downloads only when a page has a diagram.
+
 ## [1.5.1] - 2026-12-03
 
 This release fixes links to hand-written anchors in Markdown documents. It changes no action input, config key or generated file, so it is a patch release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.5.1` tag points to.

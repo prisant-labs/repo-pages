@@ -2234,7 +2234,7 @@ window.rpChecks = async function rpChecks() {
           } finally { mermaidText = null; dropMermaidFrame(); }
         });
         await attempt("the library is a file beside the page, with its license, fetched only once a page has a diagram", async () => {
-          // The page holds no copy of the 2.85 MB library. It is fetched from its fixed URL, as on an ordinary site, and its
+          // The page holds no copy of the 3.07 MB library. It is fetched from its fixed URL, as on an ordinary site, and its
           // license is served beside it. The runner records each response for it, and what the first page, with no diagram, had asked.
           const url = new URL(MERMAID_SRC, location.href).href;
           const lic = await fetch(new URL("_viewer/vendor/LICENSE-mermaid", location.href)).then(r => r.ok ? r.text() : "", () => "");

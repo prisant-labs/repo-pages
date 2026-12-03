@@ -68,7 +68,7 @@ jobs:
       - name: Test the generator
         run: python generator/test_build_site.py
 
-      # The demo page inlines everything but the 2.85 MB Mermaid library, which it publishes
+      # The demo page inlines everything but the 3.07 MB Mermaid library, which it publishes
       # with its license at _viewer/vendor/ beside the page. The artifact is all of _site/,
       # so both files ship; the browser checks fetch the library from there.
       - name: Build the demo

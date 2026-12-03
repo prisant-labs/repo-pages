@@ -1542,7 +1542,7 @@ def load_config(repo: Path) -> dict:
 
 # ── Mermaid library ──
 #
-# The vendored Mermaid file is about 2.85 MB, so the build copies it, and its license file,
+# The vendored Mermaid file is about 3.07 MB, so the build copies it, and its license file,
 # only into a site where a published Markdown file holds a Mermaid fence.
 
 MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid)$")
