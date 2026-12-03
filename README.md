@@ -279,7 +279,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 - **Fixes reach you.** A site that follows `@v1` picks up each release on its next rebuild, and a pinned site can take them as pull requests.
 - **It checks before it publishes.** The action refuses a private repository whose site is public, and it names the exact setting when something is missing.
 - **The demo cannot drift.** Each build uses the viewer and generator from the same commit. It publishes only if the generator tests, the render check, the browser and keyboard checks and the setup page check pass.
-- **Untrusted content is treated as data.** Rendered Markdown and diagrams pass through DOMPurify, and `sandboxHtml` isolates HTML pages you do not fully trust. [SECURITY.md](SECURITY.md) has the details.
+- **Untrusted content is treated as data.** Rendered Markdown and diagrams pass through DOMPurify, and `sandboxHtml` contains HTML pages inside the viewer, but exclude HTML and SVG files you do not trust, because their own addresses run unsandboxed. [SECURITY.md](SECURITY.md) has the details.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -324,7 +324,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 
 **Are Mermaid diagrams drawn?** Yes. A `mermaid` code block becomes a diagram in the page's theme, with its source behind a Source toggle. The library is 3.07 MB, so the build copies it only into a site whose Markdown has a diagram, and a reader's browser loads it only on a page that has one. Mindmap, architecture and zenuml diagrams show their source. Mermaid runs in a sandboxed frame whose policy blocks every load, and the drawing is shown as an image, so a diagram that names an image or style at another address does not fetch it, and an image shape shows its source. That was tested against the known cases in Edge only. A wide diagram keeps its size and scrolls sideways. An image in Markdown is different: one with a full URL loads from that host.
 
-**Do HTML files run?** Yes, on the site's own origin by default. Set `sandboxHtml` to `true` if you publish HTML you do not fully trust. [SECURITY.md](SECURITY.md) explains why.
+**Do HTML files run?** Yes, on the site's own origin by default. Set `sandboxHtml` to `true` to contain HTML inside the viewer. It does not cover New tab, Raw or a file's own address, so exclude HTML and SVG files you do not trust. [SECURITY.md](SECURITY.md) explains why.
 
 **Is the site private?** Only if your GitHub plan has private sites. A GitHub Pages site is public on the internet, even when its repository is private, except on GitHub Enterprise Cloud. There, an organization can make a repository's site private when the repository is private or has internal visibility. Only people with read access to the repository can then open it. A private site gets a different URL, unless it uses a custom domain. repo-pages publishes a private site with no extra setting.
 
