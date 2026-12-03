@@ -928,8 +928,14 @@ class DemoEmbedTests(unittest.TestCase):
                 demo.publish_mermaid(site, out)
             (site / "_viewer/vendor/LICENSE-mermaid").write_text("MIT")
             (site / "_viewer/vendor/THIRD_PARTY_NOTICES-mermaid").unlink()
+            before = sorted(p.name for p in stale.iterdir())
             with self.assertRaises(SystemExit):
                 demo.publish_mermaid(site, out)
+            # A failed rebuild leaves the last good copy in place instead of removing it first.
+            self.assertEqual(sorted(p.name for p in stale.iterdir()), before)
+            self.assertEqual((stale / "mermaid-2.0.0.tiny.js").read_text(), "// new")
+            with self.assertRaises(SystemExit):
+                demo.mermaid_files(site)
             # A site with no diagram has no library, and the demo then publishes none.
             (site / "_viewer/vendor/mermaid-2.0.0.tiny.js").unlink()
             (site / "_viewer/vendor/LICENSE-mermaid").unlink()
@@ -977,6 +983,44 @@ class PassageScanTests(unittest.TestCase):
         # Three spaces past the marker is still the item's own paragraph, and it keeps its link.
         _, links, _, passages = self.scan("> - Run this\n>\n>   [real](guide.md)\n")
         self.assertEqual((links, passages), (["guide.md"], ["Run this", "real"]))
+
+    def test_a_tab_after_the_quote_marker_stops_at_the_column_marked_gives_it(self):
+        # ">" then a tab leaves two spaces after the optional one, so the link is ordinary text, not code.
+        for text in ("> \t[probe](missing.md)\n", ">\t[probe](missing.md)\n"):
+            _, links, _, passages = self.scan(text)
+            self.assertEqual(links, ["missing.md"], text)
+            self.assertEqual(passages, ["probe"], text)
+
+    def test_a_quoted_list_s_indent_ends_with_the_quote(self):
+        # The last line follows a blank line and has no marker, so it is outside the quote and four spaces make it code.
+        _, links, _, passages = self.scan("> - item\n\n    [probe](missing.md)\n")
+        self.assertEqual((links, passages), ([], ["item"]))
+        # Lazy text of the quoted item keeps its place, and so does a line that is still inside the quote.
+        _, links, _, _ = self.scan("> - item\n    [real](guide.md)\n")
+        self.assertEqual(links, ["guide.md"])
+
+    def test_text_after_a_bare_quote_line_in_a_list_item_is_not_a_setext_heading(self):
+        # marked keeps "b" in the list item and shows "---" as a thematic break. "===" still makes a heading.
+        heads, _, _, passages = self.scan("- > a\n  >\nb\n---\n")
+        self.assertEqual((heads, passages), ([], ["a", "b"]))
+        heads, _, _, _ = self.scan("- > a\n  >\nb\n===\n")
+        self.assertEqual(heads, ["b"])
+        # The text still counts as part of the item, so a 4-space line after a blank line is a paragraph there.
+        _, links, _, _ = self.scan("- > a\n  >\nb\n\n    [l](x.md)\n")
+        self.assertEqual(links, ["x.md"])
+
+    def test_a_quote_opening_under_a_paragraph_ends_it_and_holds_code(self):
+        for text in (
+            "Intro\n>     [probe](missing.md)\n",
+            "Intro\n" + "> " * 7 + "    [probe](missing.md)\n",  # more than six markers deep
+            "> " * 8 + "    [probe](missing.md)\n",
+        ):
+            _, links, _, passages = self.scan(text)
+            self.assertEqual(links, [], text)
+            self.assertFalse(any("probe" in p for p in passages), text)
+        # Inside a quote that is already open, the next line is the same paragraph.
+        _, links, _, _ = self.scan("Intro\n> a\n>       [real](guide.md)\n")
+        self.assertEqual(links, ["guide.md"])
 
     def test_an_unclosed_fence_on_a_list_marker_line_ends_with_the_item(self):
         heads, _, _, passages = self.scan("- ```\n  markerlinecode\n\n# Heading after\n\nText after.\n")
@@ -1630,6 +1674,19 @@ class MermaidCopyTests(BuildTests):
         self.write("chart.mmd", "graph TD\n  A --> B\n")  # only Markdown files are drawn
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         self.assert_not_copied()
+
+    def test_a_viewer_with_the_library_but_a_missing_notice_stops_the_build(self):
+        # A site gets all three files or none, so a diagram with an incomplete viewer is an error, not a half copy.
+        self.write("a.md", self.DIAGRAM)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        for name in ("LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid"):
+            vendor_file = self.repo / ".github/site/vendor" / name
+            kept = vendor_file.read_text()
+            vendor_file.unlink()
+            with self.subTest(missing=name), self.assertRaises(SystemExit) as caught:
+                self.build_with_stats()
+            self.assertIn(name, str(caught.exception))
+            vendor_file.write_text(kept)
 
     def test_a_fence_indented_four_spaces_still_copies(self):
         # It is code to marked, but the copy test is loose on purpose: a false yes costs only bytes.

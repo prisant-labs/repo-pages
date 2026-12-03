@@ -208,21 +208,31 @@ def vendor_script(path: Path) -> str:
     return script_tag(path.read_text(encoding="utf-8"))
 
 
-def publish_mermaid(site: Path, out: Path) -> list[Path]:
-    """Copy the Mermaid library and its license from the built site to _viewer/vendor/ beside the demo page.
+def mermaid_files(site: Path) -> list[Path]:
+    """The Mermaid files the built site holds, stopping the build if it has the library without its notices.
 
-    The viewer fetches the library from that fixed URL on the first page with a diagram, as on an ordinary site.
-    Old copies are removed first, so a stale version cannot linger. Returns the files written."""
-    src, dest = site / "_viewer" / "vendor", out.parent / "_viewer" / "vendor"
-    if dest.is_dir():
-        for old in dest.iterdir():
-            if MERMAID_FILES.match(old.name):
-                old.unlink()
+    The check runs before the build writes or removes anything, so a failed rebuild leaves the last demo whole."""
+    src = site / "_viewer" / "vendor"
     files = sorted(p for p in src.iterdir() if MERMAID_FILES.match(p.name)) if src.is_dir() else []
     if any(p.suffix == ".js" for p in files):
         for notice in ("LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid"):
             if not (src / notice).is_file():
                 raise SystemExit(f"The site has the Mermaid library without {notice}; a site gets all three or none")
+    return files
+
+
+def publish_mermaid(site: Path, out: Path) -> list[Path]:
+    """Copy the Mermaid library and its license and notice from the built site to _viewer/vendor/ beside the demo page.
+
+    The viewer fetches the library from that fixed URL on the first page with a diagram, as on an ordinary site.
+    Old copies are removed first, so a stale version cannot linger, but only once the new files are known to be whole.
+    Returns the files written."""
+    dest = out.parent / "_viewer" / "vendor"
+    files = mermaid_files(site)
+    if dest.is_dir():
+        for old in dest.iterdir():
+            if MERMAID_FILES.match(old.name):
+                old.unlink()
     written = []
     for p in files:
         dest.mkdir(parents=True, exist_ok=True)
@@ -280,6 +290,7 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
     # Pre-launch, like the projects hub. Remove the robots tag when the project is announced.
     html = html.replace("<title>Repo Pages</title>", f'<meta name="robots" content="noindex" />\n<title>{SITE_CONFIG["title"]} (demo)</title>', 1)
 
+    mermaid_files(site)  # fail before anything is written, so the last good demo stays whole
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
     publish_mermaid(site, out)
