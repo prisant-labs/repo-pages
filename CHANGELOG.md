@@ -11,7 +11,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Documentation
 
-- Clarified the scope of `sandboxHtml`. It contains HTML shown inside the viewer only. The New tab and Raw links and a file's own address run HTML, `.htm`, `.xhtml` and SVG files on the site's origin, so exclude those files when you do not trust them. `SECURITY.md` and the README FAQ now say so.
+- Clarified the scope of `sandboxHtml`. It contains HTML shown inside the viewer only. The New tab and Raw links and a file's own address run HTML, XHTML, SVG and XML files on the site's origin, so exclude those files when you do not trust them. `SECURITY.md` and the README FAQ now say so.
 
 ## [1.5.1] - 2026-12-03
 
