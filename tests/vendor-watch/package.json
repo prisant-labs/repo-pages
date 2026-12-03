@@ -3,7 +3,7 @@
   "private": true,
   "description": "Not installed. Lists the libraries in viewer/vendor so Dependabot reports new versions and advisories. See viewer/vendor/README.md.",
   "dependencies": {
-    "@mermaid-js/tiny": "12.3.0",
+    "@mermaid-js/tiny": "12.4.0",
     "dompurify": "3.5.0",
     "marked": "18.2.1"
   }
