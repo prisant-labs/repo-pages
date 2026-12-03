@@ -912,6 +912,7 @@ class DemoEmbedTests(unittest.TestCase):
             (site / "_viewer/vendor").mkdir(parents=True)
             (site / "_viewer/vendor/mermaid-2.0.0.tiny.js").write_text("// new")
             (site / "_viewer/vendor/LICENSE-mermaid").write_text("MIT")
+            (site / "_viewer/vendor/THIRD_PARTY_NOTICES-mermaid").write_text("notices")
             (site / "_viewer/vendor/marked-1.0.0.min.js").write_text("// marked")
             stale = out.parent / "_viewer/vendor"
             stale.mkdir(parents=True)
@@ -919,14 +920,19 @@ class DemoEmbedTests(unittest.TestCase):
             (stale / "keep.txt").write_text("not ours")
             written = demo.publish_mermaid(site, out)
             # The same fixed URL an ordinary build serves, with its license beside it: a site gets both or neither.
-            self.assertEqual(sorted(p.name for p in written), ["LICENSE-mermaid", "mermaid-2.0.0.tiny.js"])
-            self.assertEqual(sorted(p.name for p in stale.iterdir()), ["LICENSE-mermaid", "keep.txt", "mermaid-2.0.0.tiny.js"])
+            self.assertEqual(sorted(p.name for p in written), ["LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid", "mermaid-2.0.0.tiny.js"])
+            self.assertEqual(sorted(p.name for p in stale.iterdir()), ["LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid", "keep.txt", "mermaid-2.0.0.tiny.js"])
             self.assertEqual((stale / "mermaid-2.0.0.tiny.js").read_text(), "// new")
             (site / "_viewer/vendor/LICENSE-mermaid").unlink()
             with self.assertRaises(SystemExit):
                 demo.publish_mermaid(site, out)
+            (site / "_viewer/vendor/LICENSE-mermaid").write_text("MIT")
+            (site / "_viewer/vendor/THIRD_PARTY_NOTICES-mermaid").unlink()
+            with self.assertRaises(SystemExit):
+                demo.publish_mermaid(site, out)
             # A site with no diagram has no library, and the demo then publishes none.
             (site / "_viewer/vendor/mermaid-2.0.0.tiny.js").unlink()
+            (site / "_viewer/vendor/LICENSE-mermaid").unlink()
             self.assertEqual(demo.publish_mermaid(site, out), [])
             self.assertEqual(sorted(p.name for p in stale.iterdir()), ["keep.txt"])
 
@@ -956,6 +962,21 @@ class PassageScanTests(unittest.TestCase):
             "```mermaid\ngraph TD\n```\n")
         self.assertEqual((heads, links, mermaid), (["Top", "Later heading"], ["guide.md"], True))
         self.assertEqual(passages, ["See the guide here."])
+
+    def test_indented_code_inside_a_quote_holds_no_link_and_no_passage(self):
+        # marked 18.3.0 renders the quoted, indented lines as literal code. Each case was rendered to check it:
+        # the indent is counted from inside the quote, and a bare ">" ends the paragraph.
+        for text in (
+            "> - Run this\n>       wrapping\n>\n>       [manual](guide.md)\n",  # code in a quoted list item
+            "> > - Run this\n> >\n> >       [manual](guide.md)\n",  # the same, two quotes deep
+            "> Note\n>\n>     [manual](guide.md)\n",  # code in a quote with no list
+        ):
+            _, links, _, passages = self.scan(text)
+            self.assertEqual(links, [], text)
+            self.assertFalse(any("manual" in p for p in passages), text)
+        # Three spaces past the marker is still the item's own paragraph, and it keeps its link.
+        _, links, _, passages = self.scan("> - Run this\n>\n>   [real](guide.md)\n")
+        self.assertEqual((links, passages), (["guide.md"], ["Run this", "real"]))
 
     def test_an_unclosed_fence_on_a_list_marker_line_ends_with_the_item(self):
         heads, _, _, passages = self.scan("- ```\n  markerlinecode\n\n# Heading after\n\nText after.\n")
@@ -1544,12 +1565,14 @@ class MermaidCopyTests(BuildTests):
 
     LIBRARY = "_viewer/vendor/mermaid-1.0.0.tiny.js"
     LICENSE = "_viewer/vendor/LICENSE-mermaid"
+    NOTICES = "_viewer/vendor/THIRD_PARTY_NOTICES-mermaid"
     DIAGRAM = "```mermaid\ngraph TD\n  A --> B\n```\n"
 
     def setUp(self):
         super().setUp()
         (self.repo / ".github/site/vendor/mermaid-1.0.0.tiny.js").write_text("// mermaid")
         (self.repo / ".github/site/vendor/LICENSE-mermaid").write_text("MIT")
+        (self.repo / ".github/site/vendor/THIRD_PARTY_NOTICES-mermaid").write_text("notices")
 
     def build_with_stats(self):
         out = Path(self.tmp.name) / "site"
@@ -1562,6 +1585,7 @@ class MermaidCopyTests(BuildTests):
         self.assertEqual(stats["mermaid"], {"files": files, "library": True, "copied": True})
         self.assertTrue((out / self.LIBRARY).exists())
         self.assertTrue((out / self.LICENSE).exists())  # the license travels with the library
+        self.assertTrue((out / self.NOTICES).exists())  # and so does the upstream notice for the code it bundles
         self.assertTrue((out / "_viewer/vendor/lib.js").exists())
         noun = "file holds" if files == 1 else "files hold"
         self.assertIn(f"Mermaid library copied: {files} published Markdown {noun} diagrams.",
@@ -1573,6 +1597,7 @@ class MermaidCopyTests(BuildTests):
         self.assertEqual(stats["mermaid"], {"files": 0, "library": True, "copied": False})
         self.assertFalse((out / self.LIBRARY).exists())
         self.assertFalse((out / self.LICENSE).exists())
+        self.assertFalse((out / self.NOTICES).exists())
         self.assertTrue((out / "_viewer/vendor/lib.js").exists())  # the other libraries are still copied
         self.assertIn("Mermaid library not copied: no diagrams.", module.summary(data, mermaid=stats["mermaid"]))
         return out
@@ -1652,7 +1677,7 @@ class MermaidCopyTests(BuildTests):
         self.assert_not_copied()
 
     def test_a_viewer_without_mermaid_says_nothing(self):
-        for name in ("mermaid-1.0.0.tiny.js", "LICENSE-mermaid"):
+        for name in ("mermaid-1.0.0.tiny.js", "LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid"):
             (self.repo / ".github/site/vendor" / name).unlink()
         self.write("a.md", self.DIAGRAM)
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")

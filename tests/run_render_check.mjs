@@ -270,7 +270,7 @@ function buildFixture(files, withoutLibrary) {
   if (withoutLibrary) {
     viewer = join(work, "viewer");
     cpSync(join(REPO, "viewer"), viewer, { recursive: true });
-    for (const n of readdirSync(join(viewer, "vendor"))) if (/^mermaid-|^LICENSE-mermaid$/.test(n)) rmSync(join(viewer, "vendor", n));
+    for (const n of readdirSync(join(viewer, "vendor"))) if (/^mermaid-|^LICENSE-mermaid$|^THIRD_PARTY_NOTICES-mermaid$/.test(n)) rmSync(join(viewer, "vendor", n));
   }
   if (!python) throw new Error("no Python found to build the fixtures (set RP_PYTHON)");
   const out = join(work, "site");

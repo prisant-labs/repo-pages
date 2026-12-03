@@ -10,9 +10,9 @@ Third-party scripts the site viewer loads from the site itself instead of a CDN.
 
 The viewer (`../index.html`) loads `marked` and DOMPurify on the first Markdown render and passes every `marked.parse` result through `DOMPurify.sanitize` before it reaches the page. If either file fails to load, Markdown shows as plain text.
 
-`mermaid-12.4.0.tiny.js` is one script of 3,066,718 bytes that sets the global `mermaid`. It came from the tarball `mermaid-js-tiny-12.4.0.tgz`, whose SHA-256 is `3cdf7c097d6c27ff134023e2ee41289663f35382a1b5591295d82df43bcce97b`. Because the file is large, the generator copies it, with `LICENSE-mermaid`, only into a site where a published Markdown file holds a Mermaid fence. The run summary says which way each build went. The viewer reads the file's text on the first page that has a diagram and runs it only inside a sandboxed frame. The demo publishes the file and its license beside its page at the same `_viewer/vendor/` path, and fetches it the same way. The file carries its own copy of DOMPurify 3.4.17 and other libraries, and `../../THIRD-PARTY-NOTICES.md` lists them.
+`mermaid-12.4.0.tiny.js` is one script of 3,066,718 bytes that sets the global `mermaid`. It came from the tarball `mermaid-js-tiny-12.4.0.tgz`, whose SHA-256 is `3cdf7c097d6c27ff134023e2ee41289663f35382a1b5591295d82df43bcce97b`. Because the file is large, the generator copies it, with `LICENSE-mermaid` and `THIRD_PARTY_NOTICES-mermaid`, only into a site where a published Markdown file holds a Mermaid fence. The run summary says which way each build went. The viewer reads the file's text on the first page that has a diagram and runs it only inside a sandboxed frame. The demo publishes the file and both notices beside its page at the same `_viewer/vendor/` path, and fetches it the same way. The file carries its own copy of DOMPurify 3.4.17 and other libraries, and `../../THIRD-PARTY-NOTICES.md` lists them.
 
-`LICENSE-marked`, `LICENSE-dompurify-apache`, `LICENSE-dompurify-mpl` and `LICENSE-mermaid` are the packages' `LICENSE` and `LICENSE-MPL` files, copied byte for byte.
+`LICENSE-marked`, `LICENSE-dompurify-apache`, `LICENSE-dompurify-mpl` and `LICENSE-mermaid` are the packages' `LICENSE` and `LICENSE-MPL` files, copied byte for byte. `THIRD_PARTY_NOTICES-mermaid` is the `@mermaid-js/tiny` tarball's `THIRD_PARTY_NOTICES` file, copied byte for byte. It carries the Pele copyright and MIT permission notice for the `layered` layout engine, and Pele's license requires that notice to travel with the code.
 
 ## Knowing when to update
 
@@ -23,6 +23,6 @@ The viewer (`../index.html`) loads `marked` and DOMPurify on the first Markdown 
 1. In a temporary folder, run `npm pack marked@<version>` (or `dompurify@<version>` or `@mermaid-js/tiny@<version>`) and unpack the tarball.
 2. Copy the file named above into this folder with the new version in its name, and delete the old one.
 3. Run `shasum -a 256 <file>` and update the file name and hash here and the `MARKED_SRC`, `PURIFY_SRC` or `MERMAID_SRC` constant in `../index.html`. For Mermaid, also record the tarball's own hash.
-4. Copy the package's license files over the matching `LICENSE-*` files here.
+4. Copy the package's license files over the matching `LICENSE-*` files here. For Mermaid, also copy the tarball's `THIRD_PARTY_NOTICES` file over `THIRD_PARTY_NOTICES-mermaid`, and read it for any new library or copyright holder.
 5. Update the version in `tests/vendor-watch/package.json` and `THIRD-PARTY-NOTICES.md`. For Mermaid, read the "Bundled license information" comment at the end of the file again, and update the bundled list in `THIRD-PARTY-NOTICES.md` to match.
 6. Build the site locally and open a few Markdown files. `node tests/run_render_check.mjs <site>` checks one of them automatically, and CI runs it on every pull request.

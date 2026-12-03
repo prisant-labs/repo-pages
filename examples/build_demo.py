@@ -6,7 +6,7 @@ Replays a commit script over a sample corpus into a temporary git repo, runs
 the real site generator on it, then folds the viewer, marked, DOMPurify,
 site-data.json and every published file into a single page. The sample has a
 diagram, so the generator also copied Mermaid. That 3.07 MB library is not
-folded in. It is written, with LICENSE-mermaid, to _viewer/vendor/ beside the
+folded in. It is written, with LICENSE-mermaid and THIRD_PARTY_NOTICES-mermaid, to _viewer/vendor/ beside the
 page, the same fixed URL an ordinary build serves it from, and the viewer
 fetches it only on the first page that has a diagram.
 
@@ -74,7 +74,7 @@ SWAPS = [
 ]
 
 # The Mermaid library and its license. The demo publishes them as files beside the page instead of inlining them.
-MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid)$")
+MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid|THIRD_PARTY_NOTICES-mermaid)$")
 
 # Serves site-data.json and every file from inside the page. Blob URLs are
 # made on first use, so the iframe, images, PDF, Raw and New tab all work.
@@ -219,8 +219,10 @@ def publish_mermaid(site: Path, out: Path) -> list[Path]:
             if MERMAID_FILES.match(old.name):
                 old.unlink()
     files = sorted(p for p in src.iterdir() if MERMAID_FILES.match(p.name)) if src.is_dir() else []
-    if any(p.suffix == ".js" for p in files) and not (src / "LICENSE-mermaid").is_file():
-        raise SystemExit("The site has the Mermaid library without LICENSE-mermaid; a site gets both or neither")
+    if any(p.suffix == ".js" for p in files):
+        for notice in ("LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid"):
+            if not (src / notice).is_file():
+                raise SystemExit(f"The site has the Mermaid library without {notice}; a site gets all three or none")
     written = []
     for p in files:
         dest.mkdir(parents=True, exist_ok=True)

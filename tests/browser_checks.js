@@ -2238,13 +2238,14 @@ window.rpChecks = async function rpChecks() {
           // license is served beside it. The runner records each response for it, and what the first page, with no diagram, had asked.
           const url = new URL(MERMAID_SRC, location.href).href;
           const lic = await fetch(new URL("_viewer/vendor/LICENSE-mermaid", location.href)).then(r => r.ok ? r.text() : "", () => "");
+          const notice = await fetch(new URL("_viewer/vendor/THIRD_PARTY_NOTICES-mermaid", location.href)).then(r => r.ok ? r.text() : "", () => "");
           const inPage = typeof MERMAID_INLINE !== "undefined" || !!document.querySelector('script[type="text/plain"]');
           let got, boot = window.rpMermaidAtBoot;
           if (typeof window.rpMermaidResponses === "function") got = (await window.rpMermaidResponses()).filter(r => r.url === url).map(r => r.status);
           else got = performance.getEntriesByType("resource").filter(e => e.name === url).map(() => 200);
           const quietAtBoot = !boot || boot.diagrams > 0 || boot.requests === 0;
-          return (!inPage && got.includes(200) && quietAtBoot && /Copyright \(c\) 2014 - 2022 Knut Sveidqvist/.test(lic) && typeof window.mermaid === "undefined")
-            || JSON.stringify({ inPage, got, boot, license: lic.length, mermaid: typeof window.mermaid });
+          return (!inPage && got.includes(200) && quietAtBoot && /Copyright \(c\) 2014 - 2022 Knut Sveidqvist/.test(lic) && /Pele/.test(notice) && /kepano/.test(notice) && typeof window.mermaid === "undefined")
+            || JSON.stringify({ inPage, got, boot, license: lic.length, notice: notice.length, mermaid: typeof window.mermaid });
         });
       } else skip("diagrams: this site has no org chart sample");
       boxes.forEach(b => b.remove()); hosts.forEach(h => h.remove());

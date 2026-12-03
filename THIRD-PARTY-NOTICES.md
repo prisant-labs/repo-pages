@@ -23,7 +23,9 @@ Each library's own file also starts with its copyright notice, so the self-conta
 
 ## Mermaid
 
-Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), copied byte for byte from the `@mermaid-js/tiny` tarball. It travels with the library, so a site gets both or neither. The demo publishes both files beside its page, at the same `_viewer/vendor/` path as an ordinary site.
+Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), and the upstream notice for code it bundles is [THIRD_PARTY_NOTICES-mermaid](viewer/vendor/THIRD_PARTY_NOTICES-mermaid). Both are copied byte for byte from the `@mermaid-js/tiny` tarball, where the second is named `THIRD_PARTY_NOTICES`. They travel with the library, so a site gets all three files or none. The demo publishes them beside its page, at the same `_viewer/vendor/` path as an ordinary site.
+
+Since 12.4.0 the notice covers the `layered` layout engine, which Mermaid ported from Pele (MIT, Copyright (c) 2026 kepano). Pele's license requires its copyright and permission notices to accompany copies of the code, and the tiny build includes that code, so the notice file ships with every site that carries the library.
 
 `mermaid-12.4.0.tiny.js` is one esbuild bundle. It holds Mermaid's own code and the libraries Mermaid depends on, including a second copy of DOMPurify that is separate from the viewer's. The file ends with a "Bundled license information" comment, so every site that carries the file carries that comment.
 
@@ -31,6 +33,7 @@ These libraries are named in that comment, with the versions it states:
 
 | Library | License |
 |---|---|
+| Pele, Copyright (c) 2026 kepano, the source of the `layered` layout engine. The notice is named in [THIRD_PARTY_NOTICES-mermaid](viewer/vendor/THIRD_PARTY_NOTICES-mermaid) rather than in the bundle's comment | MIT |
 | DOMPurify 3.4.17, (c) Cure53 and other contributors | Apache-2.0 or MPL-2.0. The texts are [LICENSE-dompurify-apache](viewer/vendor/LICENSE-dompurify-apache) and [LICENSE-dompurify-mpl](viewer/vendor/LICENSE-dompurify-mpl) |
 | regenerator-runtime, Copyright (c) 2014-present, Facebook, Inc. | MIT |
 | Lodash 4.18.1 custom build, Copyright OpenJS Foundation and other contributors | MIT |

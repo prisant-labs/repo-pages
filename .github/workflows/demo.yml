@@ -77,6 +77,7 @@ jobs:
           test -f _site/index.html
           ls _site/_viewer/vendor/mermaid-*.js
           test -f _site/_viewer/vendor/LICENSE-mermaid
+          test -f _site/_viewer/vendor/THIRD_PARTY_NOTICES-mermaid
 
       - name: Install Playwright and Chromium
         run: |

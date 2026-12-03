@@ -870,18 +870,27 @@ def scan_markdown(text: str) -> dict:
                 saved_cols = (list_col, item_col)
                 continue
             code = code or in_true
-        if not line.strip():
-            flush()
+        # Indentation is counted from inside any block quote, as marked counts it: five spaces after "> " are
+        # indented code, and a list item in a quote has its own content column.
+        body = line
+        for _ in range(6):
+            quote = QUOTE_AT.match(body)
+            if not quote or quote.end() == 0:
+                break
+            body = body[quote.end():]
+        if not body.strip():
+            flush()  # a bare ">" is an empty line inside the quote
             continue
-        expanded = line.expandtabs(4)
+        expanded = body.expandtabs(4)
         indent = len(expanded) - len(expanded.lstrip(" "))
         item = LIST_ITEM.match(line)
-        if not block and not item and indent < list_col:
+        body_item = LIST_ITEM.match(body)
+        if not block and not body_item and indent < list_col:
             list_col = item_col = 0  # a new block outside the list item ends it
         if not block and indent >= list_col + 4:
             continue  # indented code: no heading and no link, as marked reads it
-        if item:
-            list_col, item_col = len(line[:item.end()].expandtabs(4)), content_col(expanded)
+        if body_item:
+            list_col, item_col = len(body[:body_item.end()].expandtabs(4)), content_col(expanded)
         inner = unwrap(line)
         h = ATX.match(inner)
         if h:
@@ -1545,7 +1554,7 @@ def load_config(repo: Path) -> dict:
 # The vendored Mermaid file is about 3.07 MB, so the build copies it, and its license file,
 # only into a site where a published Markdown file holds a Mermaid fence.
 
-MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid)$")
+MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid|THIRD_PARTY_NOTICES-mermaid)$")
 # Deliberately looser than the scan, and independent of its fence state: a line that may open a
 # Mermaid fence anywhere, after any indent, list marker or block quote marker. A false yes costs
 # only the library's bytes, and a missed copy still shows the diagram's source.
