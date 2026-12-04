@@ -495,6 +495,17 @@ def strip_markers(line: str) -> str:
         pos = m.end()
 
 
+def quote_depth(x: str) -> int:
+    """How many block quote markers open the line x, among any list markers that also open it."""
+    pos = depth = 0
+    while True:
+        m = MARKER_AT.match(x, pos)
+        if not m or m.end() == pos:
+            return depth
+        depth += m.group(0).lstrip(" ").startswith(">")
+        pos = m.end()
+
+
 def fence_containers(x: str, item_col: int) -> tuple[list[tuple[str, int]], str]:
     """The block quote and list markers that open the tab-expanded line x, and the text after them.
 
@@ -721,6 +732,9 @@ def mermaid_fence(line: str, list_col: int) -> bool:
     return indent <= (3 if inner != line else list_col + 3)
 
 
+INTERRUPTING_ITEM = re.compile(r"^\s*(?:[-*+]|1[.)])(?:\s|$)")
+
+
 def setext_title(block: list[str], line: str, list_col: int) -> tuple[int, str] | None:
     """(level, text) when line underlines the paragraph in block, else None.
 
@@ -748,10 +762,13 @@ def setext_title(block: list[str], line: str, list_col: int) -> tuple[int, str] 
         lines = [b[QUOTE.match(b).end():] if QUOTE.match(b) else None for b in block]
         if not u or None in lines or LIST_ITEM.match(lines[0]) or HTML_BLOCK.match(lines[0]) or QUOTE.match(lines[0]):
             return None
+        # A thematic break is not a paragraph, and a bullet or a "1." line starts a list that ends the paragraph.
+        if THEMATIC.match(lines[0]) or any(INTERRUPTING_ITEM.match(b) for b in lines[1:]):
+            return None
         return (1 if u.group(1)[0] == "=" else 2), " ".join(lines)
     u = SETEXT.match(line)
-    if not u or HTML_BLOCK.match(first):
-        return None
+    if not u or HTML_BLOCK.match(first) or any(QUOTE.match(b) for b in block[1:]):
+        return None  # a block quote ends the paragraph above it
     return (1 if u.group(1)[0] == "=" else 2), " ".join(block)
 
 
@@ -796,9 +813,16 @@ def scan_markdown(text: str) -> dict:
     # scan skips is read as well, for search and for any heading or link in it, and a line it reads is marked as
     # code. Neither changes what the scan finds on the lines it reads, so it finds at least what it always found.
     true_fence: str | None = None
-    saved_cols = (0, 0)  # list_col and item_col when the scan's fence opened, which reading inside it must not change
+    saved_cols = (0, 0, 0)  # list_col, item_col and list_qd when the scan's fence opened, which reading inside it must not change
+    list_qd = 0  # how many block quotes the latest list item sits inside; a line with fewer is outside that item
+    block_qd = 0  # the quote depth of the paragraph being read, so a quote that opens inside it can end it
+    qd = 0  # the quote depth of the line being read
+    hold = 0  # the item column kept for a paragraph that follows a quote the item holds, at a smaller indent
+    gap = False  # the line before was a bare ">" inside a quote that a list item holds
 
     def flush(kind: str | None = "p") -> None:
+        nonlocal hold
+        hold = 0
         if block:
             raw = "\n".join(block)[:SCAN_BLOCK_CHARS]
             if kind:
@@ -828,9 +852,12 @@ def scan_markdown(text: str) -> dict:
             block_ns.clear()
 
     def add(text: str, n: int, code: bool) -> None:
-        nonlocal block_line
+        nonlocal block_line, block_qd
         if not block:
             block_line = n
+            block_qd = qd
+        else:
+            block_qd = max(block_qd, qd)  # a quote that opens in the paragraph holds the lines after it
         block.append(text)
         block_code.append(code)
         block_ns.append(n)
@@ -857,7 +884,7 @@ def scan_markdown(text: str) -> dict:
             if closes_fence(line.strip(), fence):
                 fence = None
                 flush()
-                list_col, item_col = saved_cols
+                list_col, item_col, list_qd = saved_cols
                 continue
             if in_true or closing:
                 continue
@@ -867,21 +894,42 @@ def scan_markdown(text: str) -> dict:
             if opens:
                 flush()
                 fence = f.group(1)
-                saved_cols = (list_col, item_col)
+                saved_cols = (list_col, item_col, list_qd)
                 continue
             code = code or in_true
-        if not line.strip():
-            flush()
+        # Indentation is counted from inside any block quote, as marked counts it: five spaces after "> " are
+        # indented code, and a list item in a quote has its own content column. Tabs are expanded first, because
+        # a tab after the marker stops at a column that depends on the marker.
+        body = line.expandtabs(4)
+        lead = pos = 0
+        while True:
+            quote = QUOTE_AT.match(body, pos)
+            if not quote or quote.end() == pos:
+                break
+            pos = quote.end()
+            lead += 1
+        body = body[pos:]
+        if not body.strip():
+            flush()  # a bare ">" is an empty line inside the quote
+            gap = list_col > 0 and lead > list_qd
             continue
-        expanded = line.expandtabs(4)
-        indent = len(expanded) - len(expanded.lstrip(" "))
+        was_gap, gap = gap, False
+        qd = quote_depth(line.expandtabs(4))
+        indent = len(body) - len(body.lstrip(" "))
+        if block and lead and qd > block_qd and indent >= 4:
+            flush()  # a block quote can interrupt a paragraph, and five spaces after its marker are code
+            continue
         item = LIST_ITEM.match(line)
-        if not block and not item and indent < list_col:
-            list_col = item_col = 0  # a new block outside the list item ends it
+        body_item = LIST_ITEM.match(body)
+        if not block and not body_item and (indent < list_col or lead < list_qd):
+            if was_gap and lead >= list_qd and not hold:
+                hold = list_col  # marked keeps the text after a quote's bare ">" in the item, however little it is indented
+            else:
+                list_col = item_col = list_qd = 0  # a new block outside the list item ends it
         if not block and indent >= list_col + 4:
             continue  # indented code: no heading and no link, as marked reads it
-        if item:
-            list_col, item_col = len(line[:item.end()].expandtabs(4)), content_col(expanded)
+        if body_item:
+            list_col, item_col, list_qd = len(body[:body_item.end()]), content_col(body), lead
         inner = unwrap(line)
         h = ATX.match(inner)
         if h:
@@ -890,7 +938,8 @@ def scan_markdown(text: str) -> dict:
             add(h.group(2) or "", n, code)
             flush(None)
             continue
-        title = setext_title(block, line, list_col)
+        # A "---" under a paragraph that sits left of its item's content is a thematic break, as marked reads it.
+        title = None if hold and indent < hold and THEMATIC.match(line) else setext_title(block, line, list_col)
         if title is not None:
             # An underline turns the paragraph above it into a heading, as marked reads it.
             heading(title[0], title[1][:SCAN_BLOCK_CHARS], block_line, code or any(block_code))
@@ -1542,10 +1591,10 @@ def load_config(repo: Path) -> dict:
 
 # ── Mermaid library ──
 #
-# The vendored Mermaid file is about 2.85 MB, so the build copies it, and its license file,
-# only into a site where a published Markdown file holds a Mermaid fence.
+# The vendored Mermaid file is about 3.07 MB, so the build copies it, and its license and notice
+# files, only into a site where a published Markdown file appears to hold a Mermaid fence.
 
-MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid)$")
+MERMAID_FILES = re.compile(r"^(?:mermaid-[^/]*\.js|LICENSE-mermaid|THIRD_PARTY_NOTICES-mermaid)$")
 # Deliberately looser than the scan, and independent of its fence state: a line that may open a
 # Mermaid fence anywhere, after any indent, list marker or block quote marker. A false yes costs
 # only the library's bytes, and a missed copy still shows the diagram's source.
@@ -1571,6 +1620,10 @@ def copy_vendor(viewer: Path, out: Path, diagrams: int) -> dict:
     if not vendor.is_dir():
         return {"files": diagrams, "library": False, "copied": False}
     library = any(MERMAID_FILES.match(p.name) and p.suffix == ".js" for p in vendor.iterdir())
+    if library and diagrams:
+        for notice in ("LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid"):
+            if not (vendor / notice).is_file():
+                raise SystemExit(f"The viewer has the Mermaid library without {vendor / notice}; a site gets all three files or none.")
 
     def skip(folder: str, names: list[str]) -> list[str]:
         return [n for n in names if MERMAID_FILES.match(n)] if not diagrams and Path(folder) == vendor else []

@@ -613,7 +613,7 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("Intro\n\n---\ntext\n---\nafter\n"), [(2, "text", 4)])
 
     def test_an_underline_below_html_or_a_link_definition_makes_no_heading(self):
-        # marked 18.2.1 renders none of these as a heading, so counting one would shift every ordinal below it.
+        # marked 18.3.0 renders none of these as a heading, so counting one would shift every ordinal below it.
         for text in ("<div>\n---\n", "<!-- c -->\n---\n", "<div>\nfoo\n---\n", "Intro\n\n<div>\n---\n", "[ref]: http://x.com\n---\n"):
             self.assertEqual(self.heads(text), [], text)
         self.assertEqual(self.heads("<b>Bold</b> title\n---\n"), [(2, "Bold title", 1)])
@@ -631,7 +631,7 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("﻿---\na: b\n---\n# T\n"), [(1, "T", 4)])
 
     def test_setext_matches_marked(self):
-        # Reference results from marked 18.2.1, which the browser checks compare against.
+        # Reference results from marked 18.3.0, which the browser checks compare against.
         self.assertEqual(self.heads("Foo\n---\nBar\n===\n"), [(2, "Foo", 1), (1, "Bar", 3)])
         self.assertEqual(self.heads("Foo\n--\n"), [(2, "Foo", 1)])
         self.assertEqual(self.heads("   Foo\n   ===\n"), [(1, "Foo", 1)])
@@ -903,7 +903,7 @@ class DemoEmbedTests(unittest.TestCase):
         demo = importlib.util.module_from_spec(demo_spec)
         demo_spec.loader.exec_module(demo)
         vendor = SCRIPT.parent.parent / "viewer/vendor"
-        # The 2.85 MB library stays out of the page, so a visitor downloads it only for a page with a diagram.
+        # The 3.07 MB library stays out of the page, so a visitor downloads it only for a page with a diagram.
         with self.assertRaises(SystemExit):
             demo.vendor_script(next(vendor.glob("mermaid-*.js")))
         self.assertTrue(demo.vendor_script(next(vendor.glob("marked-*.js"))).startswith("<script>\n"))
@@ -912,6 +912,7 @@ class DemoEmbedTests(unittest.TestCase):
             (site / "_viewer/vendor").mkdir(parents=True)
             (site / "_viewer/vendor/mermaid-2.0.0.tiny.js").write_text("// new")
             (site / "_viewer/vendor/LICENSE-mermaid").write_text("MIT")
+            (site / "_viewer/vendor/THIRD_PARTY_NOTICES-mermaid").write_text("notices")
             (site / "_viewer/vendor/marked-1.0.0.min.js").write_text("// marked")
             stale = out.parent / "_viewer/vendor"
             stale.mkdir(parents=True)
@@ -919,14 +920,25 @@ class DemoEmbedTests(unittest.TestCase):
             (stale / "keep.txt").write_text("not ours")
             written = demo.publish_mermaid(site, out)
             # The same fixed URL an ordinary build serves, with its license beside it: a site gets both or neither.
-            self.assertEqual(sorted(p.name for p in written), ["LICENSE-mermaid", "mermaid-2.0.0.tiny.js"])
-            self.assertEqual(sorted(p.name for p in stale.iterdir()), ["LICENSE-mermaid", "keep.txt", "mermaid-2.0.0.tiny.js"])
+            self.assertEqual(sorted(p.name for p in written), ["LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid", "mermaid-2.0.0.tiny.js"])
+            self.assertEqual(sorted(p.name for p in stale.iterdir()), ["LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid", "keep.txt", "mermaid-2.0.0.tiny.js"])
             self.assertEqual((stale / "mermaid-2.0.0.tiny.js").read_text(), "// new")
             (site / "_viewer/vendor/LICENSE-mermaid").unlink()
             with self.assertRaises(SystemExit):
                 demo.publish_mermaid(site, out)
+            (site / "_viewer/vendor/LICENSE-mermaid").write_text("MIT")
+            (site / "_viewer/vendor/THIRD_PARTY_NOTICES-mermaid").unlink()
+            before = sorted(p.name for p in stale.iterdir())
+            with self.assertRaises(SystemExit):
+                demo.publish_mermaid(site, out)
+            # A failed rebuild leaves the last good copy in place instead of removing it first.
+            self.assertEqual(sorted(p.name for p in stale.iterdir()), before)
+            self.assertEqual((stale / "mermaid-2.0.0.tiny.js").read_text(), "// new")
+            with self.assertRaises(SystemExit):
+                demo.mermaid_files(site)
             # A site with no diagram has no library, and the demo then publishes none.
             (site / "_viewer/vendor/mermaid-2.0.0.tiny.js").unlink()
+            (site / "_viewer/vendor/LICENSE-mermaid").unlink()
             self.assertEqual(demo.publish_mermaid(site, out), [])
             self.assertEqual(sorted(p.name for p in stale.iterdir()), ["keep.txt"])
 
@@ -941,7 +953,7 @@ class DemoEmbedTests(unittest.TestCase):
 
 
 class PassageScanTests(unittest.TestCase):
-    """The search scan against what marked 18.2.1 shows. Each expected result was checked by rendering the input with
+    """The search scan against what marked 18.3.0 shows. Each expected result was checked by rendering the input with
     the vendored marked, and each test failed on the scan it guards against."""
 
     def scan(self, text):
@@ -956,6 +968,59 @@ class PassageScanTests(unittest.TestCase):
             "```mermaid\ngraph TD\n```\n")
         self.assertEqual((heads, links, mermaid), (["Top", "Later heading"], ["guide.md"], True))
         self.assertEqual(passages, ["See the guide here."])
+
+    def test_indented_code_inside_a_quote_holds_no_link_and_no_passage(self):
+        # marked 18.3.0 renders the quoted, indented lines as literal code. Each case was rendered to check it:
+        # the indent is counted from inside the quote, and a bare ">" ends the paragraph.
+        for text in (
+            "> - Run this\n>       wrapping\n>\n>       [manual](guide.md)\n",  # code in a quoted list item
+            "> > - Run this\n> >\n> >       [manual](guide.md)\n",  # the same, two quotes deep
+            "> Note\n>\n>     [manual](guide.md)\n",  # code in a quote with no list
+        ):
+            _, links, _, passages = self.scan(text)
+            self.assertEqual(links, [], text)
+            self.assertFalse(any("manual" in p for p in passages), text)
+        # Three spaces past the marker is still the item's own paragraph, and it keeps its link.
+        _, links, _, passages = self.scan("> - Run this\n>\n>   [real](guide.md)\n")
+        self.assertEqual((links, passages), (["guide.md"], ["Run this", "real"]))
+
+    def test_a_tab_after_the_quote_marker_stops_at_the_column_marked_gives_it(self):
+        # ">" then a tab leaves two spaces after the optional one, so the link is ordinary text, not code.
+        for text in ("> \t[probe](missing.md)\n", ">\t[probe](missing.md)\n"):
+            _, links, _, passages = self.scan(text)
+            self.assertEqual(links, ["missing.md"], text)
+            self.assertEqual(passages, ["probe"], text)
+
+    def test_a_quoted_list_s_indent_ends_with_the_quote(self):
+        # The last line follows a blank line and has no marker, so it is outside the quote and four spaces make it code.
+        _, links, _, passages = self.scan("> - item\n\n    [probe](missing.md)\n")
+        self.assertEqual((links, passages), ([], ["item"]))
+        # Lazy text of the quoted item keeps its place, and so does a line that is still inside the quote.
+        _, links, _, _ = self.scan("> - item\n    [real](guide.md)\n")
+        self.assertEqual(links, ["guide.md"])
+
+    def test_text_after_a_bare_quote_line_in_a_list_item_is_not_a_setext_heading(self):
+        # marked keeps "b" in the list item and shows "---" as a thematic break. "===" still makes a heading.
+        heads, _, _, passages = self.scan("- > a\n  >\nb\n---\n")
+        self.assertEqual((heads, passages), ([], ["a", "b"]))
+        heads, _, _, _ = self.scan("- > a\n  >\nb\n===\n")
+        self.assertEqual(heads, ["b"])
+        # The text still counts as part of the item, so a 4-space line after a blank line is a paragraph there.
+        _, links, _, _ = self.scan("- > a\n  >\nb\n\n    [l](x.md)\n")
+        self.assertEqual(links, ["x.md"])
+
+    def test_a_quote_opening_under_a_paragraph_ends_it_and_holds_code(self):
+        for text in (
+            "Intro\n>     [probe](missing.md)\n",
+            "Intro\n" + "> " * 7 + "    [probe](missing.md)\n",  # more than six markers deep
+            "> " * 8 + "    [probe](missing.md)\n",
+        ):
+            _, links, _, passages = self.scan(text)
+            self.assertEqual(links, [], text)
+            self.assertFalse(any("probe" in p for p in passages), text)
+        # Inside a quote that is already open, the next line is the same paragraph.
+        _, links, _, _ = self.scan("Intro\n> a\n>       [real](guide.md)\n")
+        self.assertEqual(links, ["guide.md"])
 
     def test_an_unclosed_fence_on_a_list_marker_line_ends_with_the_item(self):
         heads, _, _, passages = self.scan("- ```\n  markerlinecode\n\n# Heading after\n\nText after.\n")
@@ -1540,16 +1605,18 @@ class SearchTests(BuildTests):
 
 
 class MermaidCopyTests(BuildTests):
-    """The 2.85 MB Mermaid library and its license go only into a site with a published diagram."""
+    """The 3.07 MB Mermaid library and its license go only into a site with a published diagram."""
 
     LIBRARY = "_viewer/vendor/mermaid-1.0.0.tiny.js"
     LICENSE = "_viewer/vendor/LICENSE-mermaid"
+    NOTICES = "_viewer/vendor/THIRD_PARTY_NOTICES-mermaid"
     DIAGRAM = "```mermaid\ngraph TD\n  A --> B\n```\n"
 
     def setUp(self):
         super().setUp()
         (self.repo / ".github/site/vendor/mermaid-1.0.0.tiny.js").write_text("// mermaid")
         (self.repo / ".github/site/vendor/LICENSE-mermaid").write_text("MIT")
+        (self.repo / ".github/site/vendor/THIRD_PARTY_NOTICES-mermaid").write_text("notices")
 
     def build_with_stats(self):
         out = Path(self.tmp.name) / "site"
@@ -1562,6 +1629,7 @@ class MermaidCopyTests(BuildTests):
         self.assertEqual(stats["mermaid"], {"files": files, "library": True, "copied": True})
         self.assertTrue((out / self.LIBRARY).exists())
         self.assertTrue((out / self.LICENSE).exists())  # the license travels with the library
+        self.assertTrue((out / self.NOTICES).exists())  # and so does the upstream notice for the code it bundles
         self.assertTrue((out / "_viewer/vendor/lib.js").exists())
         noun = "file holds" if files == 1 else "files hold"
         self.assertIn(f"Mermaid library copied: {files} published Markdown {noun} diagrams.",
@@ -1573,6 +1641,7 @@ class MermaidCopyTests(BuildTests):
         self.assertEqual(stats["mermaid"], {"files": 0, "library": True, "copied": False})
         self.assertFalse((out / self.LIBRARY).exists())
         self.assertFalse((out / self.LICENSE).exists())
+        self.assertFalse((out / self.NOTICES).exists())
         self.assertTrue((out / "_viewer/vendor/lib.js").exists())  # the other libraries are still copied
         self.assertIn("Mermaid library not copied: no diagrams.", module.summary(data, mermaid=stats["mermaid"]))
         return out
@@ -1605,6 +1674,19 @@ class MermaidCopyTests(BuildTests):
         self.write("chart.mmd", "graph TD\n  A --> B\n")  # only Markdown files are drawn
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
         self.assert_not_copied()
+
+    def test_a_viewer_with_the_library_but_a_missing_notice_stops_the_build(self):
+        # A site gets all three files or none, so a diagram with an incomplete viewer is an error, not a half copy.
+        self.write("a.md", self.DIAGRAM)
+        commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")
+        for name in ("LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid"):
+            vendor_file = self.repo / ".github/site/vendor" / name
+            kept = vendor_file.read_text()
+            vendor_file.unlink()
+            with self.subTest(missing=name), self.assertRaises(SystemExit) as caught:
+                self.build_with_stats()
+            self.assertIn(name, str(caught.exception))
+            vendor_file.write_text(kept)
 
     def test_a_fence_indented_four_spaces_still_copies(self):
         # It is code to marked, but the copy test is loose on purpose: a false yes costs only bytes.
@@ -1652,7 +1734,7 @@ class MermaidCopyTests(BuildTests):
         self.assert_not_copied()
 
     def test_a_viewer_without_mermaid_says_nothing(self):
-        for name in ("mermaid-1.0.0.tiny.js", "LICENSE-mermaid"):
+        for name in ("mermaid-1.0.0.tiny.js", "LICENSE-mermaid", "THIRD_PARTY_NOTICES-mermaid"):
             (self.repo / ".github/site/vendor" / name).unlink()
         self.write("a.md", self.DIAGRAM)
         commit(self.repo, "Add", "Ann", "2026-01-01T10:00:00Z")

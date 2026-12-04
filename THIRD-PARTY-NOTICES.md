@@ -4,9 +4,9 @@ The viewer ships three vendored libraries and uses icon shapes from a fourth pro
 
 | Component | Used for | License | Details |
 |---|---|---|---|
-| `marked` 18.2.1 | Rendering Markdown | MIT | [viewer/vendor/README.md](viewer/vendor/README.md) |
+| `marked` 18.3.0 | Rendering Markdown | MIT | [viewer/vendor/README.md](viewer/vendor/README.md) |
 | DOMPurify 3.5.0 | Sanitizing rendered Markdown | Apache-2.0 or MPL-2.0 | [viewer/vendor/README.md](viewer/vendor/README.md) |
-| `@mermaid-js/tiny` 12.3.0 | Mermaid diagrams. A build copies it only into a site whose published Markdown holds a diagram | MIT, and the bundled licenses below | [viewer/vendor/README.md](viewer/vendor/README.md) |
+| `@mermaid-js/tiny` 12.4.0 | Mermaid diagrams. A build copies it only into a site whose published Markdown holds a diagram | MIT, and the bundled licenses below | [viewer/vendor/README.md](viewer/vendor/README.md) |
 | [Lucide](https://lucide.dev) | The outline folder icons in the tree, and the link icon on the Referenced by button | ISC | The notice below |
 
 ## marked and DOMPurify
@@ -23,14 +23,17 @@ Each library's own file also starts with its copyright notice, so the self-conta
 
 ## Mermaid
 
-Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), copied byte for byte from the `@mermaid-js/tiny` tarball. It travels with the library, so a site gets both or neither. The demo publishes both files beside its page, at the same `_viewer/vendor/` path as an ordinary site.
+Mermaid's license text is [LICENSE-mermaid](viewer/vendor/LICENSE-mermaid), and the upstream notice for code it bundles is [THIRD_PARTY_NOTICES-mermaid](viewer/vendor/THIRD_PARTY_NOTICES-mermaid). Both are copied byte for byte from the `@mermaid-js/tiny` tarball, where the second is named `THIRD_PARTY_NOTICES`. They travel with the library, so a site gets all three files or none. The demo publishes them beside its page, at the same `_viewer/vendor/` path as an ordinary site.
 
-`mermaid-12.3.0.tiny.js` is one esbuild bundle. It holds Mermaid's own code and the libraries Mermaid depends on, including a second copy of DOMPurify that is separate from the viewer's. The file ends with a "Bundled license information" comment, so every site that carries the file carries that comment.
+Since 12.4.0 the notice covers the `layered` layout engine, which Mermaid ported from Pele (MIT, Copyright (c) 2026 kepano). Pele's license requires its copyright and permission notices to accompany copies of the code, and the tiny build includes that code, so the notice file ships with every site that carries the library.
+
+`mermaid-12.4.0.tiny.js` is one esbuild bundle. It holds Mermaid's own code and the libraries Mermaid depends on, including a second copy of DOMPurify that is separate from the viewer's. The file ends with a "Bundled license information" comment, so every site that carries the file carries that comment.
 
 These libraries are named in that comment, with the versions it states:
 
 | Library | License |
 |---|---|
+| Pele, Copyright (c) 2026 kepano, the source of the `layered` layout engine. The notice is named in [THIRD_PARTY_NOTICES-mermaid](viewer/vendor/THIRD_PARTY_NOTICES-mermaid) rather than in the bundle's comment | MIT |
 | DOMPurify 3.4.17, (c) Cure53 and other contributors | Apache-2.0 or MPL-2.0. The texts are [LICENSE-dompurify-apache](viewer/vendor/LICENSE-dompurify-apache) and [LICENSE-dompurify-mpl](viewer/vendor/LICENSE-dompurify-mpl) |
 | regenerator-runtime, Copyright (c) 2014-present, Facebook, Inc. | MIT |
 | Lodash 4.18.1 custom build, Copyright OpenJS Foundation and other contributors | MIT |
@@ -50,7 +53,7 @@ These libraries are not named in the comment, but the file holds their code, whi
 | `js-yaml` | MIT |
 | `internmap`, part of D3 | ISC |
 
-Mermaid 12.3.0 also declares these runtime dependencies, which the tiny build likely bundles but whose presence the minified file cannot confirm:
+Mermaid 12.4.0 also declares these runtime dependencies, which the tiny build likely bundles but whose presence the minified file cannot confirm:
 
 | Library | License |
 |---|---|
@@ -65,7 +68,7 @@ Mermaid 12.3.0 also declares these runtime dependencies, which the tiny build li
 | `ts-dedent` | MIT |
 | `khroma` | Not stated in its npm metadata, and not verified |
 
-The tiny build's own README says it leaves out mindmap diagrams, architecture diagrams and KaTeX rendering. Mermaid 12.3.0 also declares `cytoscape`, its two layout packages, `katex` and `elkjs`. A search of the file found no Cytoscape or ELK code, and the file's own warning says that the ELK flowchart layout moved to an external package.
+The tiny build's own README says it leaves out mindmap diagrams, architecture diagrams and KaTeX rendering. Mermaid 12.4.0 also declares `cytoscape`, its two layout packages, `katex` and `elkjs`. A search of the file found no Cytoscape or ELK code, and the file's own warning says that the ELK flowchart layout moved to an external package.
 
 ## Lucide
 
