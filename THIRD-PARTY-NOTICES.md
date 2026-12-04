@@ -4,7 +4,7 @@ The viewer ships three vendored libraries and uses icon shapes from a fourth pro
 
 | Component | Used for | License | Details |
 |---|---|---|---|
-| `marked` 18.3.0 | Rendering Markdown | MIT | [viewer/vendor/README.md](viewer/vendor/README.md) |
+| `marked` 18.4.0 | Rendering Markdown | MIT | [viewer/vendor/README.md](viewer/vendor/README.md) |
 | DOMPurify 3.5.0 | Sanitizing rendered Markdown | Apache-2.0 or MPL-2.0 | [viewer/vendor/README.md](viewer/vendor/README.md) |
 | `@mermaid-js/tiny` 12.4.0 | Mermaid diagrams. A build copies it only into a site whose published Markdown holds a diagram | MIT, and the bundled licenses below | [viewer/vendor/README.md](viewer/vendor/README.md) |
 | [Lucide](https://lucide.dev) | The outline folder icons in the tree, and the link icon on the Referenced by button | ISC | The notice below |
