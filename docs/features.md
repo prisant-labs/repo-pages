@@ -93,7 +93,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 - A generator with its own tests, and a rename map that makes links in docs and old `#/p/` links follow renames.
 - Hash routes in the form `#/p/path`, `#/f/folder` and `#/search?q=`. Each path segment is percent-encoded, so a name with `#`, `%`, `?` or a space opens. A heading link looks like `#/p/path#h-slug?n=1&hl=words`, where `n` says which of the file's same-text headings it is, counted from 0, and `hl` is the words to mark. A heading inside a closed `<details>` opens it.
 - A one-page demo built from the real viewer and generator.
-- Browser checks for settings behavior and Referenced by, which the runner counts on every run. One of them renders every Markdown file with `marked` and fails if the generator's links differ from the rendered ones.
+- Browser checks for settings behavior, Referenced by, the search index, the map, the CSV chart and Mermaid diagrams, which the runner counts on every run. One of them renders every Markdown file with `marked` and fails if the generator's links differ from the rendered ones.
 - A workflow that runs the tests and checks on every relevant change, and publishes the demo from `main`.
 
 ## Not built yet

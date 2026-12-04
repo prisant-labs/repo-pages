@@ -110,6 +110,18 @@ try {
   }
   await page.evaluate(() => window.__setup.reset());
 
+  // A file a browser opens as a document runs on the site's origin at its own address, so the page flags it whatever sandboxHtml says.
+  const docFlags = await page.evaluate(() => {
+    const H = window.__setup;
+    H.reset();
+    H.set({ sandboxHtml: true });
+    const rows = H.classify("a.html\nb.svg\nc.xml\nd.xhtml\ne.xht\nf.shtml\ng.htm\nh.txt");
+    H.reset();
+    return rows.map(r => r[0] + ":" + r[1]).join(" ");
+  });
+  const wantFlags = "a.html:flag b.svg:flag c.xml:pub d.xhtml:flag e.xht:flag f.shtml:flag g.htm:flag h.txt:pub";
+  if (docFlags !== wantFlags) problems.push(`With sandboxHtml on, the page classified ${docFlags}, not ${wantFlags}`);
+
   // No sideways scroll at phone width.
   await page.setViewportSize({ width: 375, height: 800 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

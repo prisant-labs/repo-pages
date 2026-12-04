@@ -36,7 +36,7 @@ repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tabl
 
 - [What this is](#-what-this-is)
 - [Quick start](#-quick-start)
-  - [Try the demo](#try-the-demo) · [Publish in four commands](#publish-in-four-commands) · [Publish with a coding agent](#publish-with-a-coding-agent) · [Configure it](#configure-it) · [Get updates](#get-updates)
+  - [Try the demo](#try-the-demo) · [Do not use it if](#do-not-use-it-if) · [Publish in four commands](#publish-in-four-commands) · [Publish with a coding agent](#publish-with-a-coding-agent) · [Configure it](#configure-it) · [Get updates](#get-updates)
 - [What makes it different](#-what-makes-it-different)
 - [What a reader gets](#-what-a-reader-gets)
 - [FAQ](#-faq)
@@ -99,14 +99,40 @@ Things to try:
 3. Open `projects/y2k-remediation/notes/standups/day-03.md` and press `?` to open the jump list.
 4. Open `data/tps-reports-filed.csv` and sort a column.
 
-To build the same page yourself:
+To build the same page yourself, run these commands in a terminal. They clone this repository and build the page inside the clone. They need `git` and Python 3.10 or later, and nothing else.
 
 ```bash
+git clone https://github.com/prisant-labs/repo-pages
+cd repo-pages
 python3 examples/build_demo.py --viewer viewer --generator generator/build_site.py
 python3 -m http.server 8000 --directory _site
 ```
 
 Then open `http://localhost:8000`. On Windows, use `python` if `python3` is not found.
+
+A successful build prints these lines and exits with no error. The first four come from the generator, and the last two from the demo script. The counts depend on the sample. The two `Wrote` lines print the full absolute path of `_site` on your machine, which these examples shorten:
+
+```text
+Built 88 files, 41 commits, 1 renames into <temporary folder>/_site/
+Mermaid library copied: 1 published Markdown file holds diagrams.
+Search index: 156 headings and 456 passages from 53 Markdown files, 1 shard, 37.8 KB under _viewer/search/.
+Search index: 1 repeated passages left out as boilerplate.
+Replayed 41 commits. Wrote _site/index.html (88 files, 41 commits, 532 KB)
+Wrote _site/_viewer/vendor/mermaid-12.3.0.tiny.js beside it (2786 KB, fetched only for a page with a diagram)
+```
+
+The result is `_site/index.html` and the Mermaid library with its license under `_site/_viewer/vendor/`. Do not commit `_site/`.
+
+### Do not use it if
+
+repo-pages suits a repository whose files you want anyone to read. Choose another tool in these cases:
+
+- **The repository is private and your plan has no private Pages sites.** A GitHub Pages site is public on the internet unless your plan supports private sites, so the site of a private repository would be public. The action refuses to publish it unless you set `allow-private-repository`. If your plan does have private sites, set `require-private-site` to `true` so the action publishes only when the site is private.
+- **The repository holds files that must never be public.** The generator publishes every tracked file except `.github/**`, hidden files, symlinks, submodules and your `exclude` patterns, and it cannot tell a secret from a document. Do not publish a repository with a committed secret, because the secret stays in the history even after you remove the file. Otherwise list the files in `exclude`, and use `require-private-site` if only a private audience should read the site.
+- **You need access control.** The site has none of its own. Anyone who can open the site can read every page.
+- **You cannot show commit author names and subjects.** The site publishes both, and it cannot hide them.
+- **You want curated documentation.** repo-pages shows the whole repository, and the navigation comes from its folders and commits, not from a list you write.
+- **Your runner lacks `python3` 3.10 or later, or lacks `bash`.** The action needs both.
 
 ### Publish in four commands
 
@@ -122,9 +148,15 @@ gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow
 git add .github/workflows/repo-pages.yml && git commit -m "Publish with repo-pages" && git push
 ```
 
-That is the whole install. The [workflow](templates/repo-pages.yml) is one small file, and the viewer and generator come from the action. If your default branch is not `main`, change the branch name in the workflow. Each run's summary page lists every file it published, so you can check what went public. It also lists any links in your Markdown that point at missing files.
+That is the whole install. The [workflow](templates/repo-pages.yml) is one small file, and the viewer and generator come from the action. If your default branch is not `main`, change the branch name in the workflow. Each run's summary page lists the files it published, up to 1,000 paths, so you can check what went public. It also lists any links in your Markdown that point at missing files.
 
-To choose options first, use the **[setup page](https://projects.prisantlabs.com/repo-pages/setup/)**. It writes the workflow, a `repo-pages.json` when you change a default, and a Dependabot file when you pin a commit. It predicts what the action's preflight will say, and it shows which files would publish when you paste `git ls-files -s`. The page runs in your browser and sends nothing anywhere. It follows the latest release, which it names at the top.
+To choose options first, use the **[setup page](https://projects.prisantlabs.com/repo-pages/setup/)**. It writes the workflow, a `repo-pages.json` when you change a default, and a Dependabot file when you pin a commit. It predicts what the action's preflight will say, and it shows which files would publish when you paste `git ls-files -s`. The page runs in your browser and sends nothing anywhere. It remembers only its theme and its open tab, and it keeps pasted file lists and imported configs in memory. It follows the latest release, which it names at the top.
+
+After the workflow runs, a successful publish looks like this:
+
+- The run's log shows the generator's lines, which start with `Built N files, M commits, K renames into` and name the output folder.
+- The run's summary page shows the heading "Repo Pages published N files", a table of files per top-level folder, the commit author names the site will show, and a list of the published files, capped at 1,000 paths with a count of the rest. It also reports the Mermaid library, the search index and any broken links.
+- The run page links the site's URL beside the `github-pages` environment. The action returns the same URL as its `page_url` output.
 
 ### Publish with a coding agent
 
@@ -148,8 +180,10 @@ Work on a new branch, and do not push to the default branch.
    - Run `git ls-files`. repo-pages publishes every tracked file, except `.github/**`,
      hidden files, symlinks and submodules.
    - Point out anything that looks like a secret, personal data or a private note.
-   - Point out a top-level `index.html` or `site-data.json`. These collide with the
-     viewer, so they must be excluded or renamed.
+   - Point out HTML, XHTML, SVG or XML files and ask whether I trust them, because their
+     own addresses run on the site's origin even with `sandboxHtml`.
+   - Point out a top-level `index.html` or `site-data.json`, or any file under `_viewer/`.
+     These collide with the viewer, so they must be excluded or renamed.
    - Remind me that the site shows commit author names and commit subjects.
    - STOP. Ask me to approve publishing, to name anything to exclude, and whether I
      want a site title.
@@ -161,8 +195,9 @@ Work on a new branch, and do not push to the default branch.
    - If I chose `require-private-site`, add it under `with:` as the workflow's
      comment shows.
    - If I named exclusions or a title, write `.github/repo-pages.json` with the keys
-     `title` and `exclude`. If this repository holds HTML I may not fully trust, add
-     `"sandboxHtml": true` and tell me. If I do not want a search index of Markdown text
+     `title` and `exclude`. If I said I do not fully trust the HTML in this repository,
+     add `"sandboxHtml": true`, which contains HTML only inside the viewer, and also
+     exclude every HTML, XHTML, SVG or XML file I named. If I do not want a search index of Markdown text
      published, add `"search": false`.
    - If I made the files with the setup page at
      https://projects.prisantlabs.com/repo-pages/setup/, use mine instead, and still show me what they change.
@@ -177,7 +212,7 @@ Work on a new branch, and do not push to the default branch.
 
 5. STOP. Ask me to merge the pull request. After the merge, confirm that the
    "Repo Pages" workflow succeeded, give me the site's URL, and point me to the run's
-   summary page, which lists every published file.
+   summary page, which lists the published files, up to 1,000 paths.
 ```
 
 ### Configure it
@@ -195,7 +230,7 @@ Everything is optional. To change a default, add `.github/repo-pages.json`, whic
 }
 ```
 
-The title defaults to the repository's name. `includeHidden`, `sandboxHtml` and `search` take `true` or `false` without quotes: a quoted `"false"` stops the build with an error rather than being read as on. Set `search` to `false` to publish no search index, so that Find matches file names, paths, descriptions and tags only. The action also takes these inputs:
+The title defaults to the repository's name. `exclude` is the only list of patterns, and the generator has no include key. Each pattern is matched against the whole path from the repository root, written with forward slashes. `*` and `?` stay inside one folder name, `**` spans any number of folders, and `**/` also matches no folder at all. So `drafts/**` hides a folder, `*.pem` hides only top-level files with that ending, and `**/*.pem` hides them everywhere. A pattern has no negation and no character classes. The generator already excludes `.github/**`, `**/.DS_Store` and `**/.gitkeep`. `includeHidden`, `sandboxHtml` and `search` take `true` or `false` without quotes: a quoted `"false"` stops the build with an error rather than being read as on. Set `search` to `false` to publish no search index, so that Find matches file names, paths, descriptions and tags only. The action also takes these inputs:
 
 | Input | Default | What it does |
 |---|---|---|
@@ -247,7 +282,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 - **Fixes reach you.** A site that follows `@v1` picks up each release on its next rebuild, and a pinned site can take them as pull requests.
 - **It checks before it publishes.** The action refuses a private repository whose site is public, and it names the exact setting when something is missing.
 - **The demo cannot drift.** Each build uses the viewer and generator from the same commit. It publishes only if the generator tests, the render check, the browser and keyboard checks and the setup page check pass.
-- **Untrusted content is treated as data.** Rendered Markdown and diagrams pass through DOMPurify, and `sandboxHtml` isolates HTML pages you do not fully trust. [SECURITY.md](SECURITY.md) has the details.
+- **Untrusted content is treated as data.** Rendered Markdown and diagrams pass through DOMPurify, and `sandboxHtml` contains HTML pages inside the viewer, but exclude HTML, XHTML, SVG and XML files you do not trust, because their own addresses run unsandboxed. [SECURITY.md](SECURITY.md) has the details.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -292,7 +327,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 
 **Are Mermaid diagrams drawn?** Yes. A `mermaid` code block becomes a diagram in the page's theme, with its source behind a Source toggle. The library is 3.07 MB, so the build copies it only into a site whose Markdown has a diagram, and a reader's browser loads it only on a page that has one. Mindmap, architecture and zenuml diagrams show their source. Mermaid runs in a sandboxed frame whose policy blocks every load, and the drawing is shown as an image, so a diagram that names an image or style at another address does not fetch it, and an image shape shows its source. That was tested against the known cases in Edge only. A wide diagram keeps its size and scrolls sideways. An image in Markdown is different: one with a full URL loads from that host.
 
-**Do HTML files run?** Yes, on the site's own origin by default. Set `sandboxHtml` to `true` if you publish HTML you do not fully trust. [SECURITY.md](SECURITY.md) explains why.
+**Do HTML files run?** Yes, on the site's own origin by default. Set `sandboxHtml` to `true` to contain HTML inside the viewer. It does not cover New tab, Raw or a file's own address, so exclude HTML, XHTML, SVG and XML files you do not trust. [SECURITY.md](SECURITY.md) explains why.
 
 **Is the site private?** Only if your GitHub plan has private sites. A GitHub Pages site is public on the internet, even when its repository is private, except on GitHub Enterprise Cloud. There, an organization can make a repository's site private when the repository is private or has internal visibility. Only people with read access to the repository can then open it. A private site gets a different URL, unless it uses a custom domain. repo-pages publishes a private site with no extra setting.
 
@@ -317,7 +352,7 @@ To keep the site private, add `require-private-site: 'true'` under `with:` in th
 - A private repository's site is public, or GitHub does not say whether it is.
 - `require-private-site` is on and the site is not private.
 
-A missing `pages: write` fails at deployment, and GitHub's message names it. A top-level `index.html` or `site-data.json` collides with the viewer, so exclude or rename it.
+A missing `pages: write` fails at deployment, and GitHub's message names it. The names `index.html` and `site-data.json` at the top level, and everything under `_viewer/`, belong to the viewer. A tracked file with one of those paths stops the build, so exclude or rename it.
 
 **Why did a bot's commit not update the site?** A commit pushed by a workflow with `GITHUB_TOKEN` does not start other workflows. So a bot that commits to `main`, such as a changelog generator, does not rebuild the site. Add a `workflow_run` trigger for the bot's workflow to `.github/workflows/repo-pages.yml`. Use the `name:` from the top of the bot's workflow file:
 
