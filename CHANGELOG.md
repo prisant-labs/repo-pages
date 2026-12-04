@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-04
+
+This release updates the vendored `marked` to 18.3.0 and Mermaid to 12.4.0. It also stops a false broken-link report for indented code inside a block quote, and it corrects what the docs say `sandboxHtml` protects. It changes no action input or config key. The only new file in a built site is Mermaid's third-party notice, which ships beside its license on a site with a diagram, so this is a patch release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.5.2` tag points to.
+
 ### Changed
 
 - **`marked` is now 18.3.0 and Mermaid is now 12.4.0.** The vendored Markdown library moves up from 18.2.1. Upstream removes a quadratic scan on runs of adjacent inline links, so a file with many of them renders faster, and it now checks own properties on renderer extensions. The vendored Mermaid tiny build moves up from 12.3.0. It fixes layout bugs and registers two new layout engines, `grid` and `layered`, beside the `dagre` and `swimlane` layouts it already had. The `layered` engine is code ported from Pele and carries its own MIT notice, so the build now ships that notice as `THIRD_PARTY_NOTICES-mermaid` beside `LICENSE-mermaid`, copied byte for byte from the tarball. A site gets the library with both files or with none. The generator stops when its viewer has the library without either file and the site has a diagram, the demo build checks before it writes anything, and the demo workflow and the browser checks fail if the notice is missing. The Mermaid file grows from 2.85 MB to 3.07 MB, which a site downloads only when a page has a diagram. The 71 Markdown files tracked in this repository produce the same `marked` HTML as before.
