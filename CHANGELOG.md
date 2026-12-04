@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- **`marked` is now 18.4.0.** The vendored Markdown library moves up from 18.3.0. Upstream fixes 17 parsing edge cases. A line after a list item whose marker is followed by four spaces now continues the item. A zero-padded ordered list such as `01.` can now interrupt a paragraph. Bold text that holds emphasis after a word, as in `word**bold *em* text**`, now renders as bold. A tilde fence now strips its own indentation from the code inside it. The generator's link and heading scan needs no change: it already reads all of these cases as 18.4.0 does, and the 212 Markdown inputs in the generator tests render the same HTML under both versions. The 71 Markdown files tracked in this repository also render the same HTML as before.
+
 ## [1.5.2] - 2026-12-04
 
 This release updates the vendored `marked` to 18.3.0 and Mermaid to 12.4.0. It also stops a false broken-link report for indented code inside a block quote, and it corrects what the docs say `sandboxHtml` protects. It changes no action input or config key. The only new file in a built site is Mermaid's third-party notice, which ships beside its license on a site with a diagram, so this is a patch release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.5.2` tag points to.
