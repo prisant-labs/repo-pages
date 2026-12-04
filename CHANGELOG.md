@@ -6,7 +6,11 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Changed
 
-- **`marked` is now 18.4.0.** The vendored Markdown library moves up from 18.3.0. Upstream fixes 17 parsing edge cases. A line after a list item whose marker is followed by four spaces now continues the item. A zero-padded ordered list such as `01.` can now interrupt a paragraph. Bold text that holds emphasis after a word, as in `word**bold *em* text**`, now renders as bold. A tilde fence now strips its own indentation from the code inside it. The generator's link and heading scan needs no change: it already reads all of these cases as 18.4.0 does, and the 212 Markdown inputs in the generator tests render the same HTML under both versions. The 71 Markdown files tracked in this repository also render the same HTML as before.
+- **`marked` is now 18.4.0.** The vendored Markdown library moves up from 18.3.0. Upstream fixes 14 parsing edge cases and three problems outside parsing. Lists and fences follow CommonMark more closely: a line after a list item whose marker is followed by four spaces now continues the item, a zero-padded ordered list such as `01.` can interrupt a paragraph, a backtick fence whose info string holds a backtick is no longer a fence, and a tilde fence strips its own indentation from the code inside it. Emphasis also pairs differently in a few places. Bold text that holds emphasis after a word, as in `word**bold *em* text**`, now renders as bold, and runs of `*` inside prose can pair differently. The generator needs no change. Across 6,843 Markdown files, none gains, loses or changes a link or heading, and the 71 files in this repository render the same HTML as before. The 212 inputs in the generator tests also render the same HTML under both versions. On upstream's own test files for these fixes, the generator's link and heading scan never matches 18.3.0 where it misses 18.4.0.
+
+### Fixed
+
+- **A Markdown file that stopped its page now renders.** `marked` 18.2.1 and 18.3.0 threw an error on a list item holding a quoted list that starts at a number other than 1, or an empty quoted item, when an unquoted line follows it, as in `- a`, `  > 2. b`, `c`. The viewer does not catch that error, so the file's page did not render. `marked` 18.4.0 renders it.
 
 ## [1.5.2] - 2026-12-04
 
