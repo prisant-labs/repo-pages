@@ -1,0 +1,210 @@
+---
+id: S-01
+title: Settings groundwork
+type: spec
+status: draft
+created: 2026-12-04
+updated: 2026-12-04
+linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
+linked-plan: null
+ac-count: 10
+source-count: 5
+requires-human-review: true
+priority: P2
+---
+
+# Spec: Settings groundwork
+
+## Task Summary
+
+**Status:** draft
+**Last updated:** 2026-12-05 03:17 (UTC) by plab-spec
+**Linked plan:** not yet planned
+**Open questions:** 1
+**Revisions:** 0
+
+### Acceptance Criteria Fulfillment
+
+- [ ] **AC-1** - A pointer press on a settings or doc footer control leaves focus on it with no focus ring
+- [ ] **AC-2** - The next key press after a pointer press shows the standard focus ring
+- [ ] **AC-3** - The doc footer's Text group reads A−, A+, then the percent
+- [ ] **AC-4** - The Settings Documents text row is an A−, A+, percent stepper over the same four steps
+- [ ] **AC-5** - At an end of the steps in Settings, focus moves to the other button
+- [ ] **AC-6** - The three document settings are registry entries
+- [ ] **AC-7** - Reset and every default read the document defaults from the registry alone
+- [ ] **AC-8** - The outline hides when the page area is narrow, whatever the window width
+- [ ] **AC-9** - At the default panel width, the outline shows and hides as it does today
+- [ ] **AC-10** - A file row's content starts under the chevron of a folder at the same depth
+
+### Currently In Progress
+
+None.
+
+---
+
+## Purpose
+
+This spec collects the changes that the docked settings panel in [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) depends on. Each change also improves today's viewer, so each can ship on its own before the panel does. The maintainer asked for the focus fix, the text control order and the tree geometry during the settings panel design review [S1]. The settings spec parked the registry move "until the settings redesign" [S2]. The outline rule comes from a measurement in the prototypes, and it is an inference, not a maintainer decision [model-inference].
+
+## Scope
+
+### In Scope
+
+- Hide the focus ring that appears after a pointer press on a control the viewer redraws, in the Settings popover and the doc footer.
+- Reorder the doc footer's Text group to A−, A+, then the percent.
+- Change the Settings popover's document Text size row from S, M, L and XL buttons to the same A−, A+ and percent stepper.
+- Move the three document settings, Text size, Width and Doc theme, into the settings registry.
+- Make the "On this page" outline hide on the width of the page area, not the width of the window.
+- Start a file row's content under the chevron of a folder at the same depth.
+- Update the docs that the `AGENTS.md` table names for each change.
+
+### Non-Goals
+
+- The docked settings panel, its tabs, groups and resets. [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) covers them.
+- A stepper for Interface text or Tree text. The settings spec rejects it [S2].
+- Other width rules that follow the window, such as the file toolbar. Only the outline is in scope here.
+- Any change to how focus moves after a redraw. Focus still returns to the pressed control [S2].
+
+## Users / Actors
+
+| Actor | Role | Interaction |
+|-------|------|-------------|
+| Mouse or touch reader | Changes settings and reads documents | Clicks or taps controls in Settings and the doc footer |
+| Keyboard reader | Same, without a pointer | Tabs to controls and presses Enter or Space |
+| Reader on a narrow page area | Reads with a wide file panel or in a small window | Sees the document column with or without the outline |
+
+## Requirements
+
+### Focus after a pointer press
+
+1. After a pointer press, the viewer redraws the Settings popover or the doc footer and returns focus to the pressed button. That rule stays [S2]. Chromium then draws the global `:focus-visible` ring around a button that already shows its selected style, so the reader sees two highlights [S5]. The maintainer found this "a bit much" [S1].
+2. The ring must stay for keyboard readers. The ring hides only until the reader presses a key, and the focus ring rules in `design.md` are unchanged for keyboard use [S3, S4].
+
+### Document text controls
+
+3. The doc footer's Text group shows A− and A+ side by side, with the percent after them [S1]. Today it shows A−, the percent, then A+ [S2].
+4. The Settings popover's document Text size row uses the same order and the same four steps, 80, 100, 120 and 150 percent, in place of S, M, L and XL [S1]. The settings spec rejects a stepper only for Interface text and Tree text, so this reverses no recorded decision [S2].
+5. In both places, A− and A+ are disabled at the ends of the steps, and focus moves to the other button when one becomes disabled [S2].
+
+### One registry of settings
+
+6. Text size, Width and Doc theme keep their validators and defaults beside the Markdown reader controls today, and Reset sets their defaults by name [S2]. They move into the registry, so that every setting has one entry with its storage key, validator and default [S2, S4]. The docked panel's per-group reset and changed-setting dots depend on that single list of defaults [model-inference].
+7. The storage keys `rp.md.textScale`, `rp.md.width` and `rp.md.theme`, and the values they hold, do not change [S2]. Readers keep their stored choices.
+
+### Outline width
+
+8. The outline is 280px wide and hides when the window is narrower than 960px [S2, S5]. The file panel can be up to 550px wide [S2]. In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px [model-inference]. The outline hides when the page area, not the window, is narrower than a set width [model-inference]. The width is open decision D1 (outline threshold).
+9. A collapsed file panel gives the page area the whole window. So does a window of 860px or less, where the file panel becomes a drawer [S5]. The outline then follows the page area, so it can show in a window narrower than 960px [model-inference]. D1 (outline threshold) decides how far that goes.
+
+### Tree geometry
+
+10. Today a file row's content starts one chevron width plus a gap to the right of where a folder row at the same depth draws its chevron, so it sits under that folder's icon or name [S5]. The maintainer chose to start it under the chevron instead [S1]. The guide line rule in `AGENTS.md` still holds at every indent mode and Tree text size [S4].
+
+### Docs
+
+11. Each change updates the docs that `AGENTS.md` names: `docs/features.md`, `CHANGELOG.md`, `docs/settings-spec.md` and `docs/design.md` [S4].
+
+## Acceptance Criteria
+
+```
+AC-1: A pointer press on a control in the Settings popover or the doc footer leaves focus on that control with no focus ring drawn. [S1, S2]
+  Given: the Settings popover is open, or a Markdown document with its footer is shown
+  When: the reader clicks an option button, such as Row density Comfortable or the doc footer's A+
+  Then: document.activeElement is the pressed button, and its computed outline-style is none
+
+AC-2: After a pointer press, the next key press that moves focus shows the standard focus ring on the newly focused control. [S3, S4]
+  Given: AC-1 has just happened
+  When: the reader presses Tab
+  Then: the newly focused control draws the ring that design.md describes, measured at 3 to 1 or more by tests/run_keyboard_checks.mjs
+
+AC-3: The doc footer's Text group shows, in order, A−, A+, then the current percent. [S1]
+
+AC-4: The Settings popover's document Text size row shows A−, A+, then the percent, and steps through 80, 100, 120 and 150 percent. [S1, S2]
+
+AC-5: In the Settings popover, when A− or A+ becomes disabled at an end of the steps, focus moves to the other button. [S2]
+
+AC-6: Text size, Width and Doc theme each have a registry entry holding their storage key, validator and default, with the storage keys unchanged. [S2, S4]
+
+AC-7: Changing a document setting's default in its registry entry alone changes the value that Reset restores and the value that an invalid stored value falls back to. [S2]
+
+AC-8: The "On this page" outline is hidden when the page area is narrower than the D1 threshold, whatever the window width. [model-inference]
+  Given: a 1100px window, a 550px file panel, and a full-page Markdown document with h2 headings
+  When: the document renders
+  Then: the outline is not displayed
+
+AC-9: With the default 300px file panel, the outline is displayed in a 1100px window and hidden in a 900px window. [S2]
+
+AC-10: The left edge of a file row's first item is within 2px of the left edge of the chevron that a folder row at the same depth draws, with folder icons on or off, at every indent mode and Tree text size. [S1, S4]
+```
+
+## Behavior / Examples
+
+### Example 1: Mouse, then keyboard (AC-1, AC-2)
+
+A reader clicks Comfortable under Row density. Comfortable shows its selected style, and no ring appears around it. The reader then presses Tab. The ring appears on the next control as usual. A reader who uses only the keyboard sees no change from today.
+
+### Example 2: A wide file panel (AC-8, AC-9)
+
+A reader drags the file panel to 550px in an 1100px window. Today the outline still shows and squeezes the document. After this change the outline hides, and the document takes the page area. When the reader collapses the panel with `[`, the page area becomes the whole window, and the outline returns.
+
+## Non-Functional Requirements
+
+| Category | Requirement | Source |
+|----------|-------------|--------|
+| Accessibility | Focus rings keep 3 to 1 contrast in both themes wherever they still show | [S3, S4] |
+| Accessibility | A keyboard reader can always see which control has focus | [S4] |
+| Compatibility | Stored values from today's viewer stay valid, and the storage keys do not change | [S2] |
+| Testing | Each new check fails against the viewer from before the change | [S4] |
+
+## Revisions
+
+| Date | Author | Type | Description |
+|------|--------|------|-------------|
+| 2026-12-04 | plab-spec | added | Initial draft created |
+
+## Sources & Evidence
+
+- **[S1]** The maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04. It was given against private prototypes, so its substance is summarized here. For this spec it said four things. Two highlights after a click are "a bit much". The doc footer text sizer reads A−, A+, then the percent, and so does the settings row. A file's badge starts under the chevron. The settings redesign goes ahead as a docked panel, which [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) specifies. - class A
+- **[S2]** Settings spec - `docs/settings-spec.md`: Storage (the parked registry move), Settings popover (focus after a change), Markdown reader controls, "On this page" outline, Other remembered state (panel width), Keyboard and screen readers (the doc footer rule), and Deliberately left out - class A
+- **[S3]** Design notes - `docs/design.md`, Focus rings - class A
+- **[S4]** Repository rules - `AGENTS.md`: Respect the registry, Check geometry, Meet contrast in both themes, Prove each new check, and the docs table - class A
+- **[S5]** The viewer - `viewer/index.html`: the global `:focus-visible` rule, the redraw that refocuses the pressed control, the outline's `max-width: 960px` rule, and the `.tree-file` left padding - class A
+
+### Unverified Claims
+
+- "The outline rule comes from a measurement in the prototypes" - appears in Purpose
+- "The docked panel's per-group reset and changed-setting dots depend on that single list of defaults" - appears in Requirements 6
+- "In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px" - appears in Requirements 8. It is arithmetic from [S2], not a measurement in the shipped viewer
+- "The outline hides when the page area, not the window, is narrower than a set width" - appears in Requirements 8 and AC-8
+- "The outline then follows the page area, so it can show in a window narrower than 960px" - appears in Requirements 9
+
+## Open Questions / Decisions
+
+| ID | Title | Resolution | Status | Updated |
+|----|-------|------------|--------|---------|
+| D1 | Outline threshold | (none) | Open | (none) |
+
+### D1: Outline threshold (Open)
+
+**Summary.** Below what page-area width should the outline hide?
+
+**Context.** Today the outline hides below a 960px window [S2]. Between 861px and 960px the file panel is docked, so with the default 300px panel the outline hides below a page area of about 660px. At 860px or less the file panel is a drawer, and the page area is the whole window [S5]. No single page-area width reproduces both cases, so every option changes something in the drawer range.
+
+**Desired outcome.** The outline never squeezes the document column below a readable width, and the docked default layout behaves as it does today.
+
+**Options / approaches.**
+
+* **Option A:** Hide below a 660px page area. The docked default layout keeps today's behavior. In the drawer range, the outline starts to show in windows from 661px to 860px, such as a 768px tablet, leaving the document about 488px.
+* **Option B:** Hide when the document column would fall below a reading width, such as 480px, beside the 280px outline. That is a 760px page area. The document always gets at least 480px. With the default panel the outline hides below a 1060px window instead of 960px, and it shows in drawer windows from 761px to 860px.
+* **Option C:** Use the page area while the file panel is docked, and keep hiding the outline at 860px or less. Nothing changes in the drawer range, at the cost of two rules.
+
+**Recommendation.** Option A, with medium confidence. It keeps the docked default unchanged, and a 488px document column beside the outline is still readable. Choose C if tablets should keep today's layout exactly.
+
+---
+
+> **Maintainer decision:** _(pending)_
+>
+> * **Status:** Open
+> * **Choice:** (none)
+> * **Reasoning:** (none)
+> * **Decided by / date:** (none)
