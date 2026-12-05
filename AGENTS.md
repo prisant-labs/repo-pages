@@ -20,6 +20,7 @@ repo-pages turns a git repository into a static website where every file is read
 | `tests/heading-cases.json` | Markdown snippets with the headings `marked` renders for each. The generator tests and the browser checks both hold their heading scans to it |
 | `docs/` | Features, settings spec, design notes, architecture and ideas |
 | `docs/internal/decisions/` | Decision records in MADR format, numbered from `0001` |
+| `docs/internal/release-plans/` | Feature specs with numbered acceptance criteria. A spec waits in `_unassigned/` until a release takes it |
 | `_local/` | Gitignored working notes. Never commit it |
 
 ## Commands
