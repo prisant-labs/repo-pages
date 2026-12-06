@@ -257,13 +257,13 @@ These come from the prototypes, not from the maintainer's words. The maintainer 
 
 | ID | Title | Resolution | Status | Updated |
 |----|-------|------------|--------|---------|
-| D1 | Docking width | (none) | Open | (none) |
-| D2 | Dock side remembered | (none) | Open | (none) |
-| D3 | Closed groups remembered | (none) | Open | (none) |
-| D4 | Opening and closing the docked panel | (none) | Open | (none) |
-| D5 | Decision 0004 accepted | (none) | Open | (none) |
+| D1 | Docking width | Option B, 600px page area | Decided | 2026-12-04 |
+| D2 | Dock side remembered | Option A, remembered state | Decided | 2026-12-04 |
+| D3 | Closed groups remembered | Option A, remembered state | Decided | 2026-12-04 |
+| D4 | Opening and closing the docked panel | Option A | Decided | 2026-12-04 |
+| D5 | Decision 0004 accepted | Option A, accepted | Decided | 2026-12-04 |
 
-### D1: Docking width (Open)
+### D1: Docking width (Decided)
 
 **Summary.** Below what width does Settings open as the popover instead of docking?
 
@@ -280,14 +280,15 @@ These come from the prototypes, not from the maintainer's words. The maintainer 
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-04 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option B
+> * **Reasoning:** Chose the recommendation. It measures the page area, which is what breaks, and it matches the outline rule in S-01 (settings groundwork).
+> * **Follow-up:** Write the rule into Requirement 20, AC-1 and AC-17 of this spec, as a clarified revision.
+> * **Decided by / date:** jprisant / 2026-12-04
 
-### D2: Dock side remembered (Open)
+### D2: Dock side remembered (Decided)
 
 **Summary.** Does the viewer remember which side the reader docked the panel on?
 
@@ -305,14 +306,15 @@ These come from the prototypes, not from the maintainer's words. The maintainer 
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-04 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** Chose the recommendation. The dock side is layout, like the sidebar's width, not a reading preference.
+> * **Follow-up:** Add the dock side to Requirement 2 of this spec, and to Other remembered state in docs/settings-spec.md when the panel is built.
+> * **Decided by / date:** jprisant / 2026-12-04
 
-### D3: Closed groups remembered (Open)
+### D3: Closed groups remembered (Decided)
 
 **Summary.** Does the viewer remember which groups the reader closed?
 
@@ -329,14 +331,15 @@ These come from the prototypes, not from the maintainer's words. The maintainer 
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-04 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** Chose the recommendation. It matches open folders, and it keeps a growing panel short for each reader.
+> * **Follow-up:** Add closed groups to Requirement 8 of this spec, and to Other remembered state in docs/settings-spec.md when the panel is built.
+> * **Decided by / date:** jprisant / 2026-12-04
 
-### D4: Opening and closing the docked panel (Open)
+### D4: Opening and closing the docked panel (Decided)
 
 **Summary.** How do the gear, the × button, Esc and a route change behave for a docked panel?
 
@@ -353,14 +356,15 @@ These come from the prototypes, not from the maintainer's words. The maintainer 
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-04 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** Chose the recommendation. Watching settings act on different files is the reason to dock the panel.
+> * **Follow-up:** Add the open, close, focus and route-change rules to this spec as requirements and acceptance criteria.
+> * **Decided by / date:** jprisant / 2026-12-04
 
-### D5: Decision 0004 accepted (Open)
+### D5: Decision 0004 accepted (Decided)
 
 **Summary.** Should decision 0004 (docked settings panel) be accepted?
 
@@ -377,9 +381,10 @@ These come from the prototypes, not from the maintainer's words. The maintainer 
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-04 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** Chose the recommendation, after four rounds of prototypes that chose the docked layout.
+> * **Follow-up:** Set decision 0004's status to accepted, and replace the Full-panel settings sheet row in docs/settings-spec.md with a pointer to it.
+> * **Decided by / date:** jprisant / 2026-12-04

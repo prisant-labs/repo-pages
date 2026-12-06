@@ -182,9 +182,9 @@ A reader drags the file panel to 550px in an 1100px window. Today the outline st
 
 | ID | Title | Resolution | Status | Updated |
 |----|-------|------------|--------|---------|
-| D1 | Outline threshold | (none) | Open | (none) |
+| D1 | Outline threshold | Option A, 660px page area | Decided | 2026-12-04 |
 
-### D1: Outline threshold (Open)
+### D1: Outline threshold (Decided)
 
 **Summary.** Below what page-area width should the outline hide?
 
@@ -202,9 +202,10 @@ A reader drags the file panel to 550px in an 1100px window. Today the outline st
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-04 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** Chose the recommendation. The docked default layout keeps today's behavior, and a 488px column beside the outline is still readable.
+> * **Follow-up:** Set the threshold in Requirement 8 and AC-8 of this spec to a 660px page area, as a clarified revision.
+> * **Decided by / date:** jprisant / 2026-12-04
