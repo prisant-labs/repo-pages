@@ -8,7 +8,7 @@ updated: 2026-12-07
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
 ac-count: 11
-source-count: 6
+source-count: 7
 requires-human-review: true
 priority: P2
 ---
@@ -18,10 +18,10 @@ priority: P2
 ## Task Summary
 
 **Status:** draft
-**Last updated:** 2026-12-07 (UTC) by the walk follow-up
+**Last updated:** 2026-12-07 (UTC) after the maintainer accepted the added rules
 **Linked plan:** not yet planned
 **Open questions:** 0
-**Revisions:** 2
+**Revisions:** 3
 
 ### Acceptance Criteria Fulfillment
 
@@ -95,7 +95,7 @@ This spec collects the changes that the docked settings panel in [S-02 (docked s
 ### Outline width
 
 8. The outline is 280px wide and hides when the window is narrower than 960px [S2, S5]. The file panel can be up to 550px wide [S2]. In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px [model-inference]. The outline hides when the page area, not the window, is narrower than 660px [S6]. With the default 300px file panel, a 660px page area is a 960px window, so the default layout keeps today's behavior [S6].
-9. A collapsed file panel gives the page area the whole window. So does a window of 860px or less, where the file panel becomes a drawer [S5]. The outline then follows the page area, so it shows in windows from 661px to 860px, where it is hidden today [S6]. In a 768px tablet window, the outline leaves the document about 488px [S6]. With the file panel collapsed, it also shows in windows from 861px to 959px, where it is hidden today [model-inference].
+9. A collapsed file panel gives the page area the whole window. So does a window of 860px or less, where the file panel becomes a drawer [S5]. The outline then follows the page area, so it shows in windows from 661px to 860px, where it is hidden today [S6]. In a 768px tablet window, the outline leaves the document about 488px [S6]. With the file panel collapsed, it also shows in windows from 861px to 959px, where it is hidden today [S7].
 
 ### Tree geometry
 
@@ -170,6 +170,7 @@ A reader opens a long document on a 768px tablet. The file panel is a drawer, so
 | 2026-12-04 | plab-spec | added | Initial draft created |
 | 2026-12-07 | walk follow-up | clarified | Set the outline threshold to a 660px page area, as decided under D1 (outline threshold), in Requirements 8 and 9 and AC-8 and AC-9. Pointed the groups and resets at the new S-03 (settings groups and reset) |
 | 2026-12-07 | walk follow-up | added | AC-11 and Example 3, for the tablet range where the outline now shows under D1 |
+| 2026-12-07 | maintainer review | clarified | The maintainer accepted the 861px to 959px range in Requirement 9, which the follow-ups had added without a decision. It now cites [S7] and has left Unverified Claims |
 
 ## Sources & Evidence
 
@@ -179,6 +180,7 @@ A reader opens a long document on a 768px tablet. The file panel is a drawer, so
 - **[S4]** Repository rules - `AGENTS.md`: Respect the registry, Check geometry, Meet contrast in both themes, Prove each new check, and the docs table - class A
 - **[S5]** The viewer - `viewer/index.html`: the global `:focus-visible` rule, the redraw that refocuses the pressed control, the outline's `max-width: 960px` rule, the file panel's `max-width: 860px` drawer rule, and the `.tree-file` left padding - class A
 - **[S6]** The maintainer's decision D1 (outline threshold), 2026-12-04, recorded under Open Questions / Decisions below - class A
+- **[S7]** The maintainer's acceptance, on 2026-12-07, of the rule the walk follow-ups added: with the file panel collapsed, the outline also shows in windows from 861px to 959px - class A
 
 ### Unverified Claims
 
@@ -186,7 +188,6 @@ A reader opens a long document on a 768px tablet. The file panel is a drawer, so
 - "The per-group reset and changed-setting dots in S-03 depend on that single list of defaults" - appears in Requirements 6
 - "In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px" - appears in Requirements 8. It is arithmetic from [S2], not a measurement in the shipped viewer
 - "In a 768px tablet window, the outline leaves the document about 488px" - appears in Requirements 9. It is arithmetic from [S2] and [S5], not a measurement
-- "With the file panel collapsed, it also shows in windows from 861px to 959px" - appears in Requirements 9. It follows from the 660px rule, and D1 does not mention it
 
 ## Open Questions / Decisions
 

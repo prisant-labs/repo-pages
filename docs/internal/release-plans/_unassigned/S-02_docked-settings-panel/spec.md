@@ -8,7 +8,7 @@ updated: 2026-12-07
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
 ac-count: 13
-source-count: 5
+source-count: 6
 requires-human-review: true
 spec-dependencies: [S-01]
 priority: P2
@@ -19,10 +19,10 @@ priority: P2
 ## Task Summary
 
 **Status:** draft
-**Last updated:** 2026-12-07 (UTC) by the walk follow-up
+**Last updated:** 2026-12-07 (UTC) after the maintainer accepted the added rules
 **Linked plan:** not yet planned
 **Open questions:** 0
-**Revisions:** 3
+**Revisions:** 4
 
 ### Acceptance Criteria Fulfillment
 
@@ -84,7 +84,7 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 ### Placement and look
 
 1. Settings opens as a full-height panel to the left of the file panel, 360px wide [S1]. It sits beside the page, not over it, so the page area narrows while the panel is open [S1, S5].
-2. A Dock button moves the panel to the right of the file panel, between the file panel and the page, and back [S1]. The viewer remembers the side under an `rp.` storage key, as remembered state like the sidebar's width [S2, S5]. Reset all does not change it [S5]. A stored value that is not one of the two sides is ignored, and the panel opens on the left [S1, S3, model-inference].
+2. A Dock button moves the panel to the right of the file panel, between the file panel and the page, and back [S1]. The viewer remembers the side under an `rp.` storage key, as remembered state like the sidebar's width [S2, S5]. Reset all does not change it [S5]. A stored value that is not one of the two sides is ignored, and the panel opens on the left [S1, S3, S6].
 3. The panel has a title band with a gear icon and the word "Settings", and no byline under it [S1].
 4. The panel's background is tinted, so it reads as a different panel from the file panel [S1]. Muted text inside the tint still meets the contrast rule [S3].
 
@@ -100,7 +100,7 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 ### Opening and closing
 
 8. The gear toggles the panel [S5]. Opening it moves focus to the selected tab, where today's popover moves focus to the first selected option [S2, S5].
-9. The × button closes the panel and returns focus to the gear, and so does Esc while focus is in the panel [S2, S5, model-inference]. A docked panel has no backdrop, so a click outside it does not close it [S5, model-inference].
+9. The × button closes the panel and returns focus to the gear, and so does Esc while focus is in the panel [S2, S5, S6]. A docked panel has no backdrop, so a click outside it does not close it [S5, S6].
 10. The panel stays open across route changes, so a reader can watch a setting act on different files [S5].
 11. The panel is non-modal. Tab and Shift+Tab can move focus out of it, into the file panel and the page [S5]. Left and Right never step files while focus is in the panel [S2, S3].
 
@@ -108,7 +108,7 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 
 12. Settings docks only while the page area stays at least 600px wide after docking [S5]. The page area is the window's width less the file panel and the 360px panel. With the default 300px file panel, docking needs a window of 1260px or wider [model-inference]. The rule follows the file panel's width, which the reader can drag from 200 to 550px [S2, S5].
 13. Below that, the gear opens the popover, which holds the same tabs [S1, S5]. [S-03 (settings groups and reset)](../S-03_settings-groups-and-reset/spec.md) puts the same groups in both forms.
-14. The viewer checks the rule when the panel opens and whenever the window or the file panel changes width [S5]. When the page area falls below 600px while the panel is docked, the panel closes, and focus moves to the gear if it was inside the panel [model-inference]. The reader's next press of the gear opens the popover.
+14. The viewer checks the rule when the panel opens and whenever the window or the file panel changes width [S5]. When the page area falls below 600px while the panel is docked, the panel closes, and focus moves to the gear if it was inside the panel [S5, S6]. The reader's next press of the gear opens the popover.
 
 ### Docs and decision
 
@@ -137,7 +137,7 @@ AC-7: Each tab's panel begins with its sentence from Requirement 7, a "Changes:"
 
 AC-8: With the panel closed, pressing the gear opens it and moves focus to the selected tab. With the panel open, pressing the gear closes it, and focus stays on the gear. [S5]
 
-AC-9: Pressing the × button, or Esc while focus is in the panel, closes the panel and moves focus to the gear. [S2, S5, model-inference]
+AC-9: Pressing the × button, or Esc while focus is in the panel, closes the panel and moves focus to the gear. [S2, S5, S6]
 
 AC-10: With the panel open, opening another file from the tree keeps the panel open. [S5]
 
@@ -148,7 +148,7 @@ AC-12: In a window where docking would leave a page area under 600px, the gear o
   When: the reader presses the gear
   Then: Settings opens as the popover, because docking would leave a 440px page area
 
-AC-13: When the reader widens the file panel until the page area beside the docked panel falls under 600px, the panel closes, and focus moves to the gear if it was in the panel. [S5, model-inference]
+AC-13: When the reader widens the file panel until the page area beside the docked panel falls under 600px, the panel closes, and focus moves to the gear if it was in the panel. [S5, S6]
 ```
 
 ## Behavior / Examples
@@ -183,6 +183,7 @@ A reader presses the Dock button, and the panel moves between the file panel and
 | 2026-12-07 | walk follow-up | added | Folded decisions D1 to D5 into the requirements and criteria: the 600px page-area docking rule (AC-1, AC-12, AC-13), the remembered dock side (AC-3), the open and close rules (AC-8 to AC-11), and the accepted decision 0004. Closed groups (D3) went to S-03 with the groups |
 | 2026-12-07 | walk follow-up | superseded | Split on the maintainer's decision of 2026-12-04. The draft's AC-7 to AC-16, and the groups half of its AC-17, moved to [S-03 (settings groups and reset)](../S-03_settings-groups-and-reset/spec.md) as its AC-1, AC-2 and AC-4 to AC-11. The draft's AC-1 to AC-6 are now AC-1, AC-2 and AC-4 to AC-7, and the rest of its AC-17 is AC-12. This spec keeps the panel's shell |
 | 2026-12-07 | walk follow-up | clarified | Recorded that the maintainer accepted the prototype details under Unverified Claims as written, on 2026-12-04 |
+| 2026-12-07 | maintainer review | clarified | The maintainer accepted four rules the follow-ups had added without a decision: the left-side fallback, the Esc scope, no close on a click outside, and closing below a 600px page area. Requirements 2, 9 and 14, AC-9 and AC-13 now cite [S6] in place of model inference. The 1260px arithmetic and the toolbar assumption stay unverified |
 
 ## Sources & Evidence
 
@@ -191,6 +192,7 @@ A reader presses the Dock button, and the panel moves between the file panel and
 - **[S3]** Repository rules - `AGENTS.md`: Respect the registry, Follow the keyboard and screen-reader patterns, Meet contrast in both themes, Prove each new check, and the docs table - class A
 - **[S4]** Browser checks - `tests/browser_checks.js` - class A
 - **[S5]** The maintainer's decision walk of 2026-12-04: decisions D1 to D5 under Open Questions / Decisions below, the split of this spec into S-02 and S-03, and acceptance of the prototype details under Unverified Claims as written - class A
+- **[S6]** The maintainer's acceptance, on 2026-12-07, of four rules the walk follow-ups added: the left-side fallback for a stored dock side, Esc only while focus is in the panel, no close on a click outside, and closing the panel when the page area falls below 600px - class A
 
 ### Unverified Claims
 
@@ -201,13 +203,16 @@ The maintainer accepted these as written on 2026-12-04 [S5]. They still come fro
 - The "Changes:" list in each introduction - AC-7
 - "Below that, the gear opens the popover, which holds the same tabs" - Requirement 13 and AC-12
 
-These were added when the decisions were folded in, and the maintainer has not reviewed them:
+These were added when the decisions were folded in. The maintainer accepted them as written on 2026-12-07 [S6], so they are no longer unverified, but the decisions themselves do not state them:
 
-- "A stored value that is not one of the two sides is ignored, and the panel opens on the left" - Requirement 2 and AC-3. Left is the side the maintainer chose, but D2 does not name a fallback
-- "Esc while focus is in the panel" - Requirement 9 and AC-9. D4 says Esc closes the panel without naming where focus is. Because the panel is non-modal, Esc pressed in the tree or the page is left to the controls there
-- "A click outside it does not close it" - Requirement 9. D4's context notes that a docked panel has no backdrop, and its option does not list a click outside as a way to close the panel
+- "A stored value that is not one of the two sides is ignored, and the panel opens on the left" - Requirement 2 and AC-3
+- "Esc while focus is in the panel" - Requirement 9 and AC-9. Because the panel is non-modal, Esc pressed in the tree or the page is left to the controls there
+- "A click outside it does not close it" - Requirement 9
+- "When the page area falls below 600px while the panel is docked, the panel closes, and focus moves to the gear if it was inside the panel" - Requirement 14 and AC-13
+
+These are measurements that nobody has taken yet:
+
 - "With the default 300px file panel, docking needs a window of 1260px or wider" - Requirement 12. It is arithmetic from D1, not a measurement
-- "When the page area falls below 600px while the panel is docked, the panel closes, and focus moves to the gear if it was inside the panel" - Requirement 14 and AC-13. Neither D1 nor the prototype says how the panel leaves the docked form
 - D1 assumes that a 600px page area keeps the file toolbar on screen. The prototype showed the toolbar running off a 440px page area, and nobody has measured it at 600px
 
 ## Open Questions / Decisions
