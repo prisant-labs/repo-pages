@@ -95,7 +95,7 @@ This spec collects the changes that the docked settings panel in [S-02 (docked s
 ### Outline width
 
 8. The outline is 280px wide and hides when the window is narrower than 960px [S2, S5]. The file panel can be up to 550px wide [S2]. In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px [model-inference]. The outline hides when the page area, not the window, is narrower than 660px [S6]. With the default 300px file panel, a 660px page area is a 960px window, so the default layout keeps today's behavior [S6].
-9. A collapsed file panel gives the page area the whole window. So does a window of 860px or less, where the file panel becomes a drawer [S5]. The outline then follows the page area, so it shows in windows from 661px to 860px, where it is hidden today [S6]. In a 768px tablet window, the outline leaves the document about 488px [S6].
+9. A collapsed file panel gives the page area the whole window. So does a window of 860px or less, where the file panel becomes a drawer [S5]. The outline then follows the page area, so it shows in windows from 661px to 860px, where it is hidden today [S6]. In a 768px tablet window, the outline leaves the document about 488px [S6]. With the file panel collapsed, it also shows in windows from 861px to 959px, where it is hidden today [model-inference].
 
 ### Tree geometry
 
@@ -186,6 +186,7 @@ A reader opens a long document on a 768px tablet. The file panel is a drawer, so
 - "The per-group reset and changed-setting dots in S-03 depend on that single list of defaults" - appears in Requirements 6
 - "In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px" - appears in Requirements 8. It is arithmetic from [S2], not a measurement in the shipped viewer
 - "In a 768px tablet window, the outline leaves the document about 488px" - appears in Requirements 9. It is arithmetic from [S2] and [S5], not a measurement
+- "With the file panel collapsed, it also shows in windows from 861px to 959px" - appears in Requirements 9. It follows from the 660px rule, and D1 does not mention it
 
 ## Open Questions / Decisions
 

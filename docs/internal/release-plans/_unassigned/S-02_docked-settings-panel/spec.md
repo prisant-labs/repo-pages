@@ -84,7 +84,7 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 ### Placement and look
 
 1. Settings opens as a full-height panel to the left of the file panel, 360px wide [S1]. It sits beside the page, not over it, so the page area narrows while the panel is open [S1, S5].
-2. A Dock button moves the panel to the right of the file panel, between the file panel and the page, and back [S1]. The viewer remembers the side under an `rp.` storage key, as remembered state like the sidebar's width [S2, S5]. Reset all does not change it [S5]. A stored value that is not one of the two sides is ignored, and the panel opens on the left [S1, S3].
+2. A Dock button moves the panel to the right of the file panel, between the file panel and the page, and back [S1]. The viewer remembers the side under an `rp.` storage key, as remembered state like the sidebar's width [S2, S5]. Reset all does not change it [S5]. A stored value that is not one of the two sides is ignored, and the panel opens on the left [S1, S3, model-inference].
 3. The panel has a title band with a gear icon and the word "Settings", and no byline under it [S1].
 4. The panel's background is tinted, so it reads as a different panel from the file panel [S1]. Muted text inside the tint still meets the contrast rule [S3].
 
@@ -100,7 +100,7 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 ### Opening and closing
 
 8. The gear toggles the panel [S5]. Opening it moves focus to the selected tab, where today's popover moves focus to the first selected option [S2, S5].
-9. The × button and Esc close the panel and return focus to the gear [S2, S5]. A docked panel has no backdrop, so a click outside it does not close it [S5].
+9. The × button closes the panel and returns focus to the gear, and so does Esc while focus is in the panel [S2, S5, model-inference]. A docked panel has no backdrop, so a click outside it does not close it [S5, model-inference].
 10. The panel stays open across route changes, so a reader can watch a setting act on different files [S5].
 11. The panel is non-modal. Tab and Shift+Tab can move focus out of it, into the file panel and the page [S5]. Left and Right never step files while focus is in the panel [S2, S3].
 
@@ -137,7 +137,7 @@ AC-7: Each tab's panel begins with its sentence from Requirement 7, a "Changes:"
 
 AC-8: With the panel closed, pressing the gear opens it and moves focus to the selected tab. With the panel open, pressing the gear closes it, and focus stays on the gear. [S5]
 
-AC-9: Pressing the × button, or Esc while focus is in the panel, closes the panel and moves focus to the gear. [S2, S5]
+AC-9: Pressing the × button, or Esc while focus is in the panel, closes the panel and moves focus to the gear. [S2, S5, model-inference]
 
 AC-10: With the panel open, opening another file from the tree keeps the panel open. [S5]
 
@@ -203,6 +203,9 @@ The maintainer accepted these as written on 2026-12-04 [S5]. They still come fro
 
 These were added when the decisions were folded in, and the maintainer has not reviewed them:
 
+- "A stored value that is not one of the two sides is ignored, and the panel opens on the left" - Requirement 2 and AC-3. Left is the side the maintainer chose, but D2 does not name a fallback
+- "Esc while focus is in the panel" - Requirement 9 and AC-9. D4 says Esc closes the panel without naming where focus is. Because the panel is non-modal, Esc pressed in the tree or the page is left to the controls there
+- "A click outside it does not close it" - Requirement 9. D4's context notes that a docked panel has no backdrop, and its option does not list a click outside as a way to close the panel
 - "With the default 300px file panel, docking needs a window of 1260px or wider" - Requirement 12. It is arithmetic from D1, not a measurement
 - "When the page area falls below 600px while the panel is docked, the panel closes, and focus moves to the gear if it was inside the panel" - Requirement 14 and AC-13. Neither D1 nor the prototype says how the panel leaves the docked form
 - D1 assumes that a 600px page area keeps the file toolbar on screen. The prototype showed the toolbar running off a 440px page area, and nobody has measured it at 600px
