@@ -4,11 +4,11 @@ title: Settings groundwork
 type: spec
 status: draft
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-07
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
-ac-count: 10
-source-count: 5
+ac-count: 11
+source-count: 6
 requires-human-review: true
 priority: P2
 ---
@@ -18,10 +18,10 @@ priority: P2
 ## Task Summary
 
 **Status:** draft
-**Last updated:** 2026-12-05 03:17 (UTC) by plab-spec
+**Last updated:** 2026-12-07 (UTC) by the walk follow-up
 **Linked plan:** not yet planned
-**Open questions:** 1
-**Revisions:** 0
+**Open questions:** 0
+**Revisions:** 2
 
 ### Acceptance Criteria Fulfillment
 
@@ -32,9 +32,10 @@ priority: P2
 - [ ] **AC-5** - At an end of the steps in Settings, focus moves to the other button
 - [ ] **AC-6** - The three document settings are registry entries
 - [ ] **AC-7** - Reset and every default read the document defaults from the registry alone
-- [ ] **AC-8** - The outline hides when the page area is narrow, whatever the window width
+- [ ] **AC-8** - The outline hides when the page area is narrower than 660px, whatever the window width
 - [ ] **AC-9** - At the default panel width, the outline shows and hides as it does today
 - [ ] **AC-10** - A file row's content starts under the chevron of a folder at the same depth
+- [ ] **AC-11** - In a tablet-width window, where the file panel is a drawer, the outline shows
 
 ### Currently In Progress
 
@@ -44,7 +45,7 @@ None.
 
 ## Purpose
 
-This spec collects the changes that the docked settings panel in [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) depends on. Each change also improves today's viewer, so each can ship on its own before the panel does. The maintainer asked for the focus fix, the text control order and the tree geometry during the settings panel design review [S1]. The settings spec parked the registry move "until the settings redesign" [S2]. The outline rule comes from a measurement in the prototypes, and it is an inference, not a maintainer decision [model-inference].
+This spec collects the changes that the docked settings panel in [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) and [S-03 (settings groups and reset)](../S-03_settings-groups-and-reset/spec.md) depends on. Each change also improves today's viewer, so each can ship on its own before the panel does. The maintainer asked for the focus fix, the text control order and the tree geometry during the settings panel design review [S1]. The settings spec parked the registry move "until the settings redesign" [S2]. The outline rule came from a measurement in the prototypes, and the maintainer then chose its threshold, a 660px page area, in decision D1 (outline threshold) [S6].
 
 ## Scope
 
@@ -60,7 +61,7 @@ This spec collects the changes that the docked settings panel in [S-02 (docked s
 
 ### Non-Goals
 
-- The docked settings panel, its tabs, groups and resets. [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) covers them.
+- The docked settings panel and its tabs, which [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) covers, and its groups and resets, which [S-03 (settings groups and reset)](../S-03_settings-groups-and-reset/spec.md) covers.
 - A stepper for Interface text or Tree text. The settings spec rejects it [S2].
 - Other width rules that follow the window, such as the file toolbar. Only the outline is in scope here.
 - Any change to how focus moves after a redraw. Focus still returns to the pressed control [S2].
@@ -88,13 +89,13 @@ This spec collects the changes that the docked settings panel in [S-02 (docked s
 
 ### One registry of settings
 
-6. Text size, Width and Doc theme keep their validators and defaults beside the Markdown reader controls today, and Reset sets their defaults by name [S2]. They move into the registry, so that every setting has one entry with its storage key, validator and default [S2, S4]. The docked panel's per-group reset and changed-setting dots depend on that single list of defaults [model-inference].
+6. Text size, Width and Doc theme keep their validators and defaults beside the Markdown reader controls today, and Reset sets their defaults by name [S2]. They move into the registry, so that every setting has one entry with its storage key, validator and default [S2, S4]. The per-group reset and changed-setting dots in S-03 (settings groups and reset) depend on that single list of defaults [model-inference].
 7. The storage keys `rp.md.textScale`, `rp.md.width` and `rp.md.theme`, and the values they hold, do not change [S2]. Readers keep their stored choices.
 
 ### Outline width
 
-8. The outline is 280px wide and hides when the window is narrower than 960px [S2, S5]. The file panel can be up to 550px wide [S2]. In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px [model-inference]. The outline hides when the page area, not the window, is narrower than a set width [model-inference]. The width is open decision D1 (outline threshold).
-9. A collapsed file panel gives the page area the whole window. So does a window of 860px or less, where the file panel becomes a drawer [S5]. The outline then follows the page area, so it can show in a window narrower than 960px [model-inference]. D1 (outline threshold) decides how far that goes.
+8. The outline is 280px wide and hides when the window is narrower than 960px [S2, S5]. The file panel can be up to 550px wide [S2]. In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px [model-inference]. The outline hides when the page area, not the window, is narrower than 660px [S6]. With the default 300px file panel, a 660px page area is a 960px window, so the default layout keeps today's behavior [S6].
+9. A collapsed file panel gives the page area the whole window. So does a window of 860px or less, where the file panel becomes a drawer [S5]. The outline then follows the page area, so it shows in windows from 661px to 860px, where it is hidden today [S6]. In a 768px tablet window, the outline leaves the document about 488px [S6].
 
 ### Tree geometry
 
@@ -127,14 +128,16 @@ AC-6: Text size, Width and Doc theme each have a registry entry holding their st
 
 AC-7: Changing a document setting's default in its registry entry alone changes the value that Reset restores and the value that an invalid stored value falls back to. [S2]
 
-AC-8: The "On this page" outline is hidden when the page area is narrower than the D1 threshold, whatever the window width. [model-inference]
+AC-8: The "On this page" outline is hidden when the page area is narrower than 660px, whatever the window width. [S6]
   Given: a 1100px window, a 550px file panel, and a full-page Markdown document with h2 headings
   When: the document renders
-  Then: the outline is not displayed
+  Then: the page area is 550px, and the outline is not displayed
 
-AC-9: With the default 300px file panel, the outline is displayed in a 1100px window and hidden in a 900px window. [S2]
+AC-9: With the default 300px file panel, the outline is displayed in a 1100px window and hidden in a 900px window. [S2, S6]
 
 AC-10: The left edge of a file row's first item is within 2px of the left edge of the chevron that a folder row at the same depth draws, with folder icons on or off, at every indent mode and Tree text size. [S1, S4]
+
+AC-11: In a 768px window, where the file panel is a drawer and the page area is the whole window, the outline is displayed beside a full-page Markdown document with h2 headings. [S5, S6]
 ```
 
 ## Behavior / Examples
@@ -146,6 +149,10 @@ A reader clicks Comfortable under Row density. Comfortable shows its selected st
 ### Example 2: A wide file panel (AC-8, AC-9)
 
 A reader drags the file panel to 550px in an 1100px window. Today the outline still shows and squeezes the document. After this change the outline hides, and the document takes the page area. When the reader collapses the panel with `[`, the page area becomes the whole window, and the outline returns.
+
+### Example 3: A tablet (AC-11)
+
+A reader opens a long document on a 768px tablet. The file panel is a drawer, so the page area is the whole 768px. Today the outline is hidden there. After this change the outline shows, and the document column is about 488px wide.
 
 ## Non-Functional Requirements
 
@@ -161,6 +168,8 @@ A reader drags the file panel to 550px in an 1100px window. Today the outline st
 | Date | Author | Type | Description |
 |------|--------|------|-------------|
 | 2026-12-04 | plab-spec | added | Initial draft created |
+| 2026-12-07 | walk follow-up | clarified | Set the outline threshold to a 660px page area, as decided under D1 (outline threshold), in Requirements 8 and 9 and AC-8 and AC-9. Pointed the groups and resets at the new S-03 (settings groups and reset) |
+| 2026-12-07 | walk follow-up | added | AC-11 and Example 3, for the tablet range where the outline now shows under D1 |
 
 ## Sources & Evidence
 
@@ -168,15 +177,15 @@ A reader drags the file panel to 550px in an 1100px window. Today the outline st
 - **[S2]** Settings spec - `docs/settings-spec.md`: Storage (the parked registry move), Settings popover (focus after a change), Markdown reader controls, "On this page" outline, Other remembered state (panel width), Keyboard and screen readers (the doc footer rule), and Deliberately left out - class A
 - **[S3]** Design notes - `docs/design.md`, Focus rings - class A
 - **[S4]** Repository rules - `AGENTS.md`: Respect the registry, Check geometry, Meet contrast in both themes, Prove each new check, and the docs table - class A
-- **[S5]** The viewer - `viewer/index.html`: the global `:focus-visible` rule, the redraw that refocuses the pressed control, the outline's `max-width: 960px` rule, and the `.tree-file` left padding - class A
+- **[S5]** The viewer - `viewer/index.html`: the global `:focus-visible` rule, the redraw that refocuses the pressed control, the outline's `max-width: 960px` rule, the file panel's `max-width: 860px` drawer rule, and the `.tree-file` left padding - class A
+- **[S6]** The maintainer's decision D1 (outline threshold), 2026-12-04, recorded under Open Questions / Decisions below - class A
 
 ### Unverified Claims
 
-- "The outline rule comes from a measurement in the prototypes" - appears in Purpose
-- "The docked panel's per-group reset and changed-setting dots depend on that single list of defaults" - appears in Requirements 6
+- "The outline rule came from a measurement in the prototypes" - appears in Purpose
+- "The per-group reset and changed-setting dots in S-03 depend on that single list of defaults" - appears in Requirements 6
 - "In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px" - appears in Requirements 8. It is arithmetic from [S2], not a measurement in the shipped viewer
-- "The outline hides when the page area, not the window, is narrower than a set width" - appears in Requirements 8 and AC-8
-- "The outline then follows the page area, so it can show in a window narrower than 960px" - appears in Requirements 9
+- "In a 768px tablet window, the outline leaves the document about 488px" - appears in Requirements 9. It is arithmetic from [S2] and [S5], not a measurement
 
 ## Open Questions / Decisions
 
@@ -209,3 +218,4 @@ A reader drags the file panel to 550px in an 1100px window. Today the outline st
 > * **Reasoning:** Chose the recommendation. The docked default layout keeps today's behavior, and a 488px column beside the outline is still readable.
 > * **Follow-up:** Set the threshold in Requirement 8 and AC-8 of this spec to a 660px page area, as a clarified revision.
 > * **Decided by / date:** jprisant / 2026-12-04
+> * **Applied:** 2026-12-07, in Requirements 8 and 9, AC-8, AC-9 and the new AC-11

@@ -321,7 +321,7 @@ These were prototyped or suggested and then rejected. Do not add them without a 
 
 | Option | Decision |
 |---|---|
-| Full-panel settings sheet | Rejected in favor of the popover |
+| Full-panel settings sheet | Reversed by [decision 0004 (docked settings panel)](internal/decisions/0004-docked-settings-panel.md). A panel docked beside the file panel will replace the popover on wide windows. It is specified, not yet built |
 | Stepper or slider for Interface text and Tree text | Rejected in favor of S, M, L, XL |
 | Amber folder icon color | Rejected. Color is Muted or Accent |
 | Merge `.md` and `.html` twins into one row | Rejected |

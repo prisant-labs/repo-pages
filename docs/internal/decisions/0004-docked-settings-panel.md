@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-04
 ---
 
@@ -32,7 +32,7 @@ The maintainer reviewed four rounds of prototypes between 2026-11-06 and 2026-12
 
 ## Decision outcome
 
-Chosen option: **B**, left of the tree, with a Dock button that moves it to position A. It is 360px wide, tinted, and has a title band. It holds three tabs, General, Sidebar and Documents, with collapsible groups inside them. [S-02 (docked settings panel)](../release-plans/_unassigned/S-02_docked-settings-panel/spec.md) specifies it, and [S-01 (settings groundwork)](../release-plans/_unassigned/S-01_settings-groundwork/spec.md) specifies the changes it depends on.
+Chosen option: **B**, left of the tree, with a Dock button that moves it to position A. It is 360px wide, tinted, and has a title band. It holds three tabs, General, Sidebar and Documents, with collapsible groups inside them. It docks only while the page area stays at least 600px wide, and otherwise Settings opens as the popover. [S-02 (docked settings panel)](../release-plans/_unassigned/S-02_docked-settings-panel/spec.md) specifies the panel and its tabs. [S-03 (settings groups and reset)](../release-plans/_unassigned/S-03_settings-groups-and-reset/spec.md) specifies the groups, dots and resets inside them. [S-01 (settings groundwork)](../release-plans/_unassigned/S-01_settings-groundwork/spec.md) specifies the changes both depend on.
 
 The maintainer dropped C and E after the first round, and D after the second. In the prototype, D left the tree about five rows in a 300px file panel. F was not prototyped. It keeps the popover's width, which follows the file panel, so tabs and groups would have less room than in a 360px panel. Below the docking width, and on phones, Settings still opens as the popover, with the same tabs and groups.
 
