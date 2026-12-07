@@ -19,10 +19,10 @@ priority: P2
 ## Task Summary
 
 **Status:** draft
-**Last updated:** 2026-12-07 (UTC) by the walk follow-up
+**Last updated:** 2026-12-07 (UTC) after the desktop review
 **Linked plan:** not yet planned
 **Open questions:** 0
-**Revisions:** 1
+**Revisions:** 2
 
 ### Acceptance Criteria Fulfillment
 
@@ -191,10 +191,11 @@ A reader closes "Text and spacing". Its header now reads "Text and spacing", the
 |------|--------|------|-------------|
 | 2026-12-07 | walk follow-up | added | Split from [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) on the maintainer's decision of 2026-12-04. S-02's draft AC-7 to AC-16 became AC-1, AC-2 and AC-4 to AC-11 here, and AC-1 gained the groups half of S-02's draft AC-17. AC-3 is new, from S-02 decision D3 (closed groups remembered) |
 | 2026-12-07 | walk follow-up | clarified | Recorded that the maintainer accepted the prototype details under Unverified Claims as written, on 2026-12-04 |
+| 2026-12-07 | desktop review | clarified | The maintainer reviewed the v3 prototype on a desktop, in a 1798 by 1143 window in light theme, and kept Card groups, Reset in the group header and icons in options. No requirement or criterion changed. The prototype does not implement the dock rules, so this review did not cover the rules S-02 lists as unreviewed |
 
 ## Sources & Evidence
 
-- **[S1]** The maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04. It was given against private prototypes, so its substance is summarized here. Round 1: tabs consolidate into tabs plus groups with room to grow, and Quick look presets show. Round 2: on/off settings in one column, with no thumbnails. Three tabs with groups that are distinct and collapsible. Words, with subtle icons where they mean something, such as width and light or dark. Dots and a tab reset. No hover preview. Round 3: a tab with one group drops its group header. Round 4: Card groups, Reset in the group header, and icons in options on. [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) carries the full summary - class A
+- **[S1]** The maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04. It was given against private prototypes, so its substance is summarized here. Round 1: tabs consolidate into tabs plus groups with room to grow, and Quick look presets show. Round 2: on/off settings in one column, with no thumbnails. Three tabs with groups that are distinct and collapsible. Words, with subtle icons where they mean something, such as width and light or dark. Dots and a tab reset. No hover preview. Round 3: a tab with one group drops its group header. Round 4: Card groups, Reset in the group header, and icons in options on. A desktop review of the v3 prototype on 2026-12-07, in a 1798 by 1143 window in light theme, kept all three. [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) carries the full summary - class A
 - **[S2]** Settings spec - `docs/settings-spec.md`: Rules for every preference, Storage, Settings popover, Reset to defaults, Other remembered state, and Keyboard and screen readers - class A
 - **[S3]** Repository rules - `AGENTS.md`: Respect the registry, Follow the keyboard and screen-reader patterns, Meet contrast in both themes, Prove each new check, and the docs table - class A
 - **[S4]** The settings registry in the viewer - `viewer/index.html`, `KEYS` and `PREF_SPEC` - class A
