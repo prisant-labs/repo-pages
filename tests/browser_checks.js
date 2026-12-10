@@ -247,6 +247,21 @@ window.rpChecks = async function rpChecks() {
       });
       check("marked renders the headings the generator expects", !off.length, off.slice(0, 2).map(c => JSON.stringify(c.md)).join("; "));
     } else skip("heading cases: run through tests/run_browser_checks.mjs");
+
+    // A parser error shows the file as plain text with a note, instead of stopping the page from rendering.
+    {
+      const realMarked = window.marked;
+      window.marked = Object.assign(Object.create(null), realMarked, { parse: () => { throw new Error("test parser failure"); } });
+      try {
+        const r = await renderMd("# Title\n\n<b>bold</b>", "");
+        const plain = r.node.querySelector(".md-plain"), note = r.node.querySelector(".md-parse-note");
+        check("a Markdown parser error shows the source as plain text with a note",
+          !!plain && plain.textContent === "# Title\n\n<b>bold</b>" && !r.node.querySelector("b, h1") && !!note && /test parser failure/.test(note.textContent) && r.toc.length === 0,
+          r.node.innerHTML.slice(0, 160));
+      } catch (e) {
+        check("a Markdown parser error shows the source as plain text with a note", false, "renderMd threw: " + e.message);
+      } finally { window.marked = realMarked; }
+    }
     if (!OUTPUTS.search || !OUTPUTS.search.length) {
       // A site with Markdown headings and no shards is a broken build, not one with nothing to index.
       let headed = "";

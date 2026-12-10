@@ -18,6 +18,12 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 ### Fixed
 
 - **A Markdown file that stopped its page now renders.** `marked` 18.2.1 and 18.3.0 threw an error on a list item holding a quoted list that starts at a number other than 1, or an empty quoted item, when an unquoted line follows it, as in `- a`, `  > 2. b`, `c`. The viewer does not catch that error, so the file's page did not render. `marked` 18.4.0 renders it.
+- **A Markdown parser error no longer blanks a page.** If `marked` throws on a file, the viewer now shows the file's source as plain text, under a note that names the error, instead of leaving the page empty. Folder READMEs and paired notes get the same fallback. This guards against a later parser bug like the one above.
+
+### Documentation
+
+- Added `docs/README.md`, an index of the documentation grouped by what a reader wants to do.
+- Made each question in the README's FAQ a heading, so every answer has its own link. The FAQ section's own link is unchanged.
 
 ## [1.5.2] - 2026-12-04
 
