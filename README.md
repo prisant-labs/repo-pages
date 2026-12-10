@@ -117,7 +117,7 @@ Built 88 files, 41 commits, 1 renames into <temporary folder>/_site/
 Mermaid library copied: 1 published Markdown file holds diagrams.
 Search index: 156 headings and 456 passages from 53 Markdown files, 1 shard, 37.8 KB under _viewer/search/.
 Search index: 1 repeated passages left out as boilerplate.
-Replayed 41 commits. Wrote _site/index.html (88 files, 41 commits, 532 KB)
+Replayed 41 commits. Wrote _site/index.html (88 files, 41 commits, 541 KB)
 Wrote _site/_viewer/vendor/mermaid-12.3.0.tiny.js beside it (2786 KB, fetched only for a page with a diagram)
 ```
 
