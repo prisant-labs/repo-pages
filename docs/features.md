@@ -85,7 +85,7 @@ The gear opens a popover with four sections. [settings-spec.md](settings-spec.md
 ### Publishing a repository
 
 - A GitHub Action that publishes any repository from one workflow file, with checks before it publishes and a list of what went public. The same summary lists the broken links and images in published Markdown, with file and line, and never fails the build over them.
-- A [setup page](https://projects.prisantlabs.com/repo-pages/setup/) that writes the workflow and config files from a form. It runs in the browser, sends nothing anywhere, and remembers only its theme and tab. A check compares its rules with the code on every pull request.
+- A [setup page](https://projects.prisantlabs.com/repo-pages/setup/) that writes the workflow and config files from a form. It runs in the browser, sends nothing anywhere, and remembers only its theme and tab. A link ending in `#preset=<id>`, such as `setup/#preset=docs`, opens it on one of its presets. A check compares its rules with the code on every pull request.
 - Versioned releases, with a major tag that adopters can follow.
 
 ### Build and checks
