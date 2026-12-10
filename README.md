@@ -317,35 +317,63 @@ The viewer and generator always ship together, so they cannot get out of step. T
 
 ## ❓ FAQ
 
-**Does every tracked file get published?** Yes, apart from `.github/**`, hidden files, symlinks, submodules and your `exclude` patterns. Check what you are publishing before you deploy.
+### Does every tracked file get published?
 
-**Does a site name people?** Yes. It shows commit author names and commit subjects, and the Authors tab lists everyone. It does not publish author email addresses.
+Yes, apart from `.github/**`, hidden files, symlinks, submodules and your `exclude` patterns. Check what you are publishing before you deploy.
 
-**What is `_viewer/refs.json`?** It lists which published Markdown files link to which published files, with about 160 characters of text around each link. The Referenced by button reads it. It repeats only text that is already on the site, and a link to an unpublished file is left out, so it never names one.
+### Does a site name people?
 
-**What is `_viewer/search/`?** It holds the search index: the headings, paragraphs, list items and table rows of your published Markdown files, with each one's line, in a few JSON files. Code blocks and diagrams are left out, and so is a passage that repeats in more than five files, such as a footer. It repeats only text that is already on the site, and a file that is excluded, hidden or not published is never in it. On prose-heavy documentation it is about as large as the Markdown itself before compression and about a third of it compressed, and it is capped at 256 KB per file and 20 MB per site. Find and the search page load it the first time a reader uses them, and match its text beside file names. Set `search` to `false` in `.github/repo-pages.json` and the build writes no index, with Find matching file names, paths, descriptions and tags only.
+Yes. It shows commit author names and commit subjects, and the Authors tab lists everyone. It does not publish author email addresses.
 
-**Are Mermaid diagrams drawn?** Yes. A `mermaid` code block becomes a diagram in the page's theme, with its source behind a Source toggle. The library is 3.07 MB, so the build copies it only into a site whose Markdown has a diagram, and a reader's browser loads it only on a page that has one. Mindmap, architecture and zenuml diagrams show their source. Mermaid runs in a sandboxed frame whose policy blocks every load, and the drawing is shown as an image, so a diagram that names an image or style at another address does not fetch it, and an image shape shows its source. That was tested against the known cases in Edge only. A wide diagram keeps its size and scrolls sideways. An image in Markdown is different: one with a full URL loads from that host.
+### What is `_viewer/refs.json`?
 
-**Do HTML files run?** Yes, on the site's own origin by default. Set `sandboxHtml` to `true` to contain HTML inside the viewer. It does not cover New tab, Raw or a file's own address, so exclude HTML, XHTML, SVG and XML files you do not trust. [SECURITY.md](SECURITY.md) explains why.
+It lists which published Markdown files link to which published files, with about 160 characters of text around each link. The Referenced by button reads it. It repeats only text that is already on the site, and a link to an unpublished file is left out, so it never names one.
 
-**Is the site private?** Only if your GitHub plan has private sites. A GitHub Pages site is public on the internet, even when its repository is private, except on GitHub Enterprise Cloud. There, an organization can make a repository's site private when the repository is private or has internal visibility. Only people with read access to the repository can then open it. A private site gets a different URL, unless it uses a custom domain. repo-pages publishes a private site with no extra setting.
+### What is `_viewer/search/`?
+
+It holds the search index: the headings, paragraphs, list items and table rows of your published Markdown files, with each one's line, in a few JSON files. Code blocks and diagrams are left out, and so is a passage that repeats in more than five files, such as a footer. It repeats only text that is already on the site, and a file that is excluded, hidden or not published is never in it. On prose-heavy documentation it is about as large as the Markdown itself before compression and about a third of it compressed, and it is capped at 256 KB per file and 20 MB per site. Find and the search page load it the first time a reader uses them, and match its text beside file names. Set `search` to `false` in `.github/repo-pages.json` and the build writes no index, with Find matching file names, paths, descriptions and tags only.
+
+### Are Mermaid diagrams drawn?
+
+Yes. A `mermaid` code block becomes a diagram in the page's theme, with its source behind a Source toggle. The library is 3.07 MB, so the build copies it only into a site whose Markdown has a diagram, and a reader's browser loads it only on a page that has one. Mindmap, architecture and zenuml diagrams show their source. Mermaid runs in a sandboxed frame whose policy blocks every load, and the drawing is shown as an image, so a diagram that names an image or style at another address does not fetch it, and an image shape shows its source. That was tested against the known cases in Edge only. A wide diagram keeps its size and scrolls sideways. An image in Markdown is different: one with a full URL loads from that host.
+
+### Do HTML files run?
+
+Yes, on the site's own origin by default. Set `sandboxHtml` to `true` to contain HTML inside the viewer. It does not cover New tab, Raw or a file's own address, so exclude HTML, XHTML, SVG and XML files you do not trust. [SECURITY.md](SECURITY.md) explains why.
+
+### Is the site private?
+
+Only if your GitHub plan has private sites. A GitHub Pages site is public on the internet, even when its repository is private, except on GitHub Enterprise Cloud. There, an organization can make a repository's site private when the repository is private or has internal visibility. Only people with read access to the repository can then open it. A private site gets a different URL, unless it uses a custom domain. repo-pages publishes a private site with no extra setting.
 
 To keep the site private, add `require-private-site: 'true'` under `with:` in the workflow, where the template has it commented out. Each run then stops before deploying if the site is public. It cannot hide a site that someone has already made public, and runs with `deploy: false` skip the check. Check GitHub's current rules before you publish anything sensitive.
 
-**Why does the Updated tab show one author for everything?** The site was built from a shallow clone. Build with full history.
+### Why does the Updated tab show one author for everything?
 
-**How current is the live demo?** A workflow rebuilds it on every push to `main` that touches the viewer, generator, sample, checks, setup page or template. It publishes only if the tests, browser checks and keyboard checks pass.
+The site was built from a shallow clone. Build with full history.
 
-**Is there a form that writes the files?** Yes. The [setup page](https://projects.prisantlabs.com/repo-pages/setup/) covers every action input, every config key and the common workflow choices. Its rules are copied from the action, the generator and the template, and a check compares them with the code on every pull request, so they cannot drift. It runs in your browser, sends nothing anywhere, and remembers only its theme and tab.
+### How current is the live demo?
 
-**Are reader settings shared between readers?** No. They live in each reader's browser storage. If storage is blocked, the defaults apply.
+A workflow rebuilds it on every push to `main` that touches the viewer, generator, sample, checks, setup page or template. It publishes only if the tests, browser checks and keyboard checks pass.
 
-**How do I get fixes, including security fixes?** A workflow that uses `@v1` picks them up on its next rebuild. A workflow pinned to a commit needs that pin updated. [Get updates](#get-updates) compares the options.
+### Is there a form that writes the files?
 
-**Can I publish from a private repository?** Yes. The action checks whether the site is public, not whether the repository is private. A private repository with a private site publishes with no setting. A private repository with a public site is refused, because anyone on the internet could read it. To publish it publicly anyway, set `allow-private-repository` to `true`. A repository with internal visibility counts as private, because GitHub reports it as private.
+Yes. The [setup page](https://projects.prisantlabs.com/repo-pages/setup/) covers every action input, every config key and the common workflow choices. Its rules are copied from the action, the generator and the template, and a check compares them with the code on every pull request, so they cannot drift. It runs in your browser, sends nothing anywhere, and remembers only its theme and tab.
 
-**What can make the workflow fail?** The action's error names the fix in each of these cases:
+### Are reader settings shared between readers?
+
+No. They live in each reader's browser storage. If storage is blocked, the defaults apply.
+
+### How do I get fixes, including security fixes?
+
+A workflow that uses `@v1` picks them up on its next rebuild. A workflow pinned to a commit needs that pin updated. [Get updates](#get-updates) compares the options.
+
+### Can I publish from a private repository?
+
+Yes. The action checks whether the site is public, not whether the repository is private. A private repository with a private site publishes with no setting. A private repository with a public site is refused, because anyone on the internet could read it. To publish it publicly anyway, set `allow-private-repository` to `true`. A repository with internal visibility counts as private, because GitHub reports it as private.
+
+### What can make the workflow fail?
+
+The action's error names the fix in each of these cases:
 
 - GitHub Pages is off or set to a branch.
 - The job lacks `id-token: write`.
@@ -354,7 +382,9 @@ To keep the site private, add `require-private-site: 'true'` under `with:` in th
 
 A missing `pages: write` fails at deployment, and GitHub's message names it. The names `index.html` and `site-data.json` at the top level, and everything under `_viewer/`, belong to the viewer. A tracked file with one of those paths stops the build, so exclude or rename it.
 
-**Why did a bot's commit not update the site?** A commit pushed by a workflow with `GITHUB_TOKEN` does not start other workflows. So a bot that commits to `main`, such as a changelog generator, does not rebuild the site. Add a `workflow_run` trigger for the bot's workflow to `.github/workflows/repo-pages.yml`. Use the `name:` from the top of the bot's workflow file:
+### Why did a bot's commit not update the site?
+
+A commit pushed by a workflow with `GITHUB_TOKEN` does not start other workflows. So a bot that commits to `main`, such as a changelog generator, does not rebuild the site. Add a `workflow_run` trigger for the bot's workflow to `.github/workflows/repo-pages.yml`. Use the `name:` from the top of the bot's workflow file:
 
 ```yaml
 on:
@@ -373,7 +403,9 @@ jobs:
 
 The `if:` skips the rebuild when the bot's run fails. A `workflow_run` run builds the latest commit on the default branch, so it includes the bot's commit.
 
-**Which runners does it support?** It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on the runner.
+### Which runners does it support?
+
+It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on the runner.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -400,6 +432,7 @@ The `if:` skips the rebuild when the bot's run fails. A `workflow_run` run build
 
 | Document | Read it to learn |
 |---|---|
+| [docs/README.md](docs/README.md) | An index of these documents, grouped by what you want to do |
 | [docs/features.md](docs/features.md) | What the viewer does today, and what is not built |
 | [docs/settings-spec.md](docs/settings-spec.md) | Every reader setting, its values, default and storage key |
 | [docs/design.md](docs/design.md) | Layout values, colors, tree geometry and screenshots |
