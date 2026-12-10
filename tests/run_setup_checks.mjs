@@ -122,6 +122,42 @@ try {
   const wantFlags = "a.html:flag b.svg:flag c.xml:pub d.xhtml:flag e.xht:flag f.shtml:flag g.htm:flag h.txt:pub";
   if (docFlags !== wantFlags) problems.push(`With sandboxHtml on, the page classified ${docFlags}, not ${wantFlags}`);
 
+  // A link may open the page on one of its own presets with #preset=<id>, and on nothing else.
+  // Each case loads a fresh page, because a change of hash alone does not reload the page.
+  const presets = await page.evaluate(() => window.__setup.PRESETS.map(p => ({ id: p.id, name: p.name, set: p.set })));
+  const LINKS = presets.map(p => [p.id, p])
+    .concat(["nope", "constructor", "__proto__", "toString", "DOCS", "docs&title=x", "docs%20", "", "%3Cimg%3E"].map(h => [h, null]));
+  for (const [hash, want] of LINKS) {
+    const tab = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    tab.on("pageerror", e => pageErrors.push(`#preset=${hash}: ${e.message}`));
+    tab.on("request", r => { if (!r.url().startsWith(base) && !r.url().startsWith("data:")) problems.push(`The page requested ${r.url()}`); });
+    await tab.goto(`${base}#preset=${hash}`);
+    await tab.waitForFunction(() => window.__setup && document.querySelectorAll("#form .sec").length > 0);
+    const seen = await tab.evaluate(() => ({
+      selected: [...document.querySelectorAll(".preset.selected")].map(b => b.dataset.preset),
+      note: (document.querySelector("#presetNote") || { textContent: "" }).textContent,
+      title: window.__setup.state.title,
+      titleBox: document.querySelector("#f-title").value,
+      config: window.__setup.configText(),
+    }));
+    if (want) {
+      const example = ["title", "description", "exclude"].some(k => k in want.set);
+      if (seen.selected.join() !== want.id) problems.push(`#preset=${hash} selected ${seen.selected.join() || "nothing"}, not ${want.id}`);
+      if (!seen.note.includes(`“${want.name}”`)) problems.push(`#preset=${hash} showed no note naming the preset: "${seen.note}"`);
+      if (example !== seen.note.includes("fictional Initech")) problems.push(`#preset=${hash} ${example ? "did not tell" : "told"} the visitor to replace example values`);
+      if (seen.title !== (want.set.title || "") || seen.titleBox !== seen.title) problems.push(`#preset=${hash} set the title to "${seen.title}", shown as "${seen.titleBox}", not "${want.set.title || ""}"`);
+      const fresh = await tab.evaluate(p => { const H = window.__setup; H.reset(); H.set(JSON.parse(JSON.stringify(p))); return H.configText(); }, want.set);
+      if (seen.config !== fresh) problems.push(`#preset=${hash} wrote a config that differs from clicking the preset`);
+      // Choosing another preset clears the note, which would no longer describe the form.
+      const other = presets.find(p => p.id !== want.id);
+      await tab.click(`[data-preset="${other.id}"]`);
+      if (await tab.evaluate(() => (document.querySelector("#presetNote") || { textContent: "" }).textContent)) problems.push(`#preset=${hash} kept its note after the visitor chose ${other.id}`);
+    } else {
+      if (seen.selected.join() !== "template" || seen.note || seen.title !== "") problems.push(`#preset=${hash} was not ignored: selected ${seen.selected.join()}, title "${seen.title}", note "${seen.note}"`);
+    }
+    await tab.close();
+  }
+
   // No sideways scroll at phone width.
   await page.setViewportSize({ width: 375, height: 800 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

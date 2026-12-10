@@ -167,6 +167,8 @@ The CSV view parses the file once in the browser and hands the rows to `csvPlan`
 
 `setup/index.html` is one self-contained file, like the viewer. It has no build step, loads nothing from the network and sends nothing anywhere. An adopter fills in a form, and the page writes the files to commit: the workflow, a `repo-pages.json` with only the keys that differ from their defaults, and a Dependabot file for a pinned commit. It also predicts the preflight and classifies a pasted file list.
 
+A link can open the page on a preset with `#preset=<id>`. The page reads the hash once, when it loads, and accepts it only when it is exactly `#preset=` followed by the id of one of its own presets. The preset is then applied as a click would apply it, so a link can choose a preset but cannot set any value.
+
 The page copies its rules from four places, so a check keeps them in step:
 
 | Rule in the page | Copied from | What the check compares |
@@ -178,7 +180,7 @@ The page copies its rules from four places, so a check keeps them in step:
 | Sample list | `examples/initech/` | The page's plain file list with the files in the folder |
 | Latest release | The `vX.Y.Z` tags on `origin` | `RELEASE` in the page, which must name the latest tag and its commit |
 
-`tests/run_setup_checks.mjs` opens the page, reads its rules through `window.__setup`, and pipes the results to `tests/setup_compare.py`, which recomputes each one with the real code. The runner also fails if the page requests anything from another host, logs an error, or scrolls sideways at 375px wide. Nothing on the page uses `window.__setup`.
+`tests/run_setup_checks.mjs` opens the page, reads its rules through `window.__setup`, and pipes the results to `tests/setup_compare.py`, which recomputes each one with the real code. The runner also fails if the page requests anything from another host, logs an error, or scrolls sideways at 375px wide. It opens the page once for each preset link and once for each of nine hashes it must ignore, such as `#preset=constructor` and `#preset=docs&title=x`. Each preset link must select its preset, show the note, and write the same config as a click. Nothing on the page uses `window.__setup`.
 
 The page shares an origin with the demo, whose sample HTML runs without a sandbox. It therefore stores only its theme and its active tab, under keys with the `rps.` prefix, so they cannot collide with the viewer's `rp.` keys. Pasted file lists and imported configs stay in memory.
 

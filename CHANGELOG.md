@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **A link can open the setup page on a preset.** Adding `#preset=<id>` to the setup page's address, as in `setup/#preset=docs`, selects that preset when the page opens, exactly as clicking it would. A note above the presets names the preset and, when it sets a title, description or patterns, says those are fictional Initech examples to replace. The page accepts only its own five preset ids, `template`, `docs`, `team`, `gallery` and `pinned`, so a link can choose a preset but cannot set any value. Any other hash is ignored. Choosing another preset or importing a file removes the note. The demo will use this for a "Make a site like this" button.
+
 ### Changed
 
 - **`marked` is now 18.4.0.** The vendored Markdown library moves up from 18.3.0. Upstream fixes 14 parsing edge cases and three problems outside parsing. Lists and fences follow CommonMark more closely: a line after a list item whose marker is followed by four spaces now continues the item, a zero-padded ordered list such as `01.` can interrupt a paragraph, a backtick fence whose info string holds a backtick is no longer a fence, and a tilde fence strips its own indentation from the code inside it. Emphasis also pairs differently in a few places. Bold text that holds emphasis after a word, as in `word**bold *em* text**`, now renders as bold, and runs of `*` inside prose can pair differently. The generator needs no change. Across 6,843 Markdown files, none gains, loses or changes a link or heading, and the 71 files in this repository render the same HTML as before. The 212 inputs in the generator tests also render the same HTML under both versions. On upstream's own test files for these fixes, the generator's link and heading scan never matches 18.3.0 where it misses 18.4.0.
