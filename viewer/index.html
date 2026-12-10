@@ -1233,7 +1233,11 @@ async function renderMd(src, base) {
     div.innerHTML = `<div class="md-plain">${esc(src)}</div>`;
     return { node: div, toc: [] };
   }
-  div.innerHTML = DOMPurify.sanitize(marked.parse(stripFrontMatter(src), { gfm: true }));
+  // A parser bug must not blank the page: show the source as plain text, as when the library cannot load.
+  try { div.innerHTML = DOMPurify.sanitize(marked.parse(stripFrontMatter(src), { gfm: true })); } catch (e) {
+    div.innerHTML = `<div class="cap-note md-parse-note" role="note">This file could not be shown as formatted Markdown (${esc(e && e.message || "parser error")}), so it is shown as plain text.</div><div class="md-plain">${esc(src)}</div>`;
+    return { node: div, toc: [] };
+  }
   const used = new Set(), toc = [];
   div.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach(h => {
     // Prefixed so a heading can never take the id of a viewer element.
