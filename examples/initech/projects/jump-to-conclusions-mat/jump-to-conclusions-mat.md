@@ -5,7 +5,7 @@ tags: [notes, demo, tom]
 
 # Notes: Jump to Conclusions Mat demo
 
-These notes sit beside [jump-to-conclusions-mat.html](jump-to-conclusions-mat.html). repo-pages pairs a page with a Markdown file of the same name, so these notes show next to the demo.
+These notes sit beside [jump-to-conclusions-mat.html](jump-to-conclusions-mat.html). repo-pages pairs a page with a Markdown file of the same name, so these notes show next to the demo. The demo site turns on `sandboxHtml`, so the mat runs in a sandboxed frame and cannot read the site's storage.
 
 ## What it does
 

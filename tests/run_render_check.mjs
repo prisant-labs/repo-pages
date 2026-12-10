@@ -110,10 +110,12 @@ const checks = [{
       heading: document.querySelector(".md-body h1, .md-body h2")?.textContent.trim() || "",
       marked: typeof window.marked !== "undefined",
       purify: typeof window.DOMPurify !== "undefined",
+      demoBar: !!document.querySelector(".demo-bar"), // examples/build_demo.py adds the bar to the demo only
     }));
     if (!seen.marked || !seen.purify) problems.push("marked or DOMPurify is not defined in the page");
     if (seen.plain) problems.push("the document fell back to plain text (.md-plain)");
     if (!seen.heading) problems.push("no rendered heading in .md-body");
+    if (seen.demoBar) problems.push("an ordinary build has the demo bar");
     return seen;
   },
 }];

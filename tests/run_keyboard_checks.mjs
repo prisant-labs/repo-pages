@@ -64,6 +64,10 @@ async function keyFocus(page, selector) {
   await page.keyboard.press("Shift");
   return page.evaluate(s => { const el = document.querySelector(s); if (!el) return false; el.focus(); return document.activeElement === el; }, selector);
 }
+// The Tab stop just before the header: the second skip link, or on the demo the demo bar's Dismiss button,
+// because the bar sits between the skip links and the layout.
+const beforeHeader = page => page.evaluate(() => { const a = document.activeElement, bar = document.querySelector("body > .demo-bar");
+  return bar && !bar.hidden ? a === bar.querySelector(".db-close") : a.id === "skipTree"; });
 async function tabStops(page, n) {
   const seen = [];
   for (let i = 0; i < n; i++) { await page.keyboard.press("Tab"); seen.push(await active(page)); }
@@ -121,6 +125,12 @@ try {
   a = await active(page);
   check("Skip to content focuses the content", a.id === "mainBody", a.id);
   check("skip links leave the route alone", (await routeOf(page)) === before && (await page.evaluate(() => location.hash)) === hashBefore);
+  // On the demo, the demo bar's first link is the next Tab stop after the skip links.
+  if (await page.evaluate(() => !!window.RP_EMBED)) {
+    await keyFocus(page, "#skipTree"); await page.keyboard.press("Tab");
+    const third = await page.evaluate(() => { const a = document.activeElement; return { cls: a.className, inBar: !!a.closest("body > .demo-bar") }; });
+    check("the demo bar's first link follows the skip links", third.inBar && third.cls === "db-primary", JSON.stringify(third));
+  }
 
   // PageDown scrolls a file with no focusable content once the content has focus.
   if (sample.code) {
@@ -139,9 +149,9 @@ try {
   await page.keyboard.press("BracketLeft"); await page.waitForTimeout(250);
   check("a collapsed panel is inert", await page.evaluate(() => document.getElementById("navPanel").classList.contains("collapsed") && document.getElementById("navPanel").inert));
   await page.evaluate(() => document.getElementById("homeBtn").focus());
-  // The panel sits between the skip links and the header, so one Shift+Tab from Home must land on a skip link.
+  // The panel sits between the skip links and the header, so one Shift+Tab from Home must land before the header.
   await page.keyboard.press("Shift+Tab");
-  check("Shift+Tab from Home skips a collapsed panel", (await active(page)).id === "skipTree", (await active(page)).id);
+  check("Shift+Tab from Home skips a collapsed panel", await beforeHeader(page), JSON.stringify(await active(page)));
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press("BracketLeft"); await page.waitForTimeout(250);
   check("a reopened panel takes focus again", await page.evaluate(() => !document.getElementById("navPanel").inert && (document.getElementById("filterInput").focus(), document.activeElement.id === "filterInput")));
@@ -904,6 +914,8 @@ try {
     // The width handle shows a stripe, not an outline.
     await keyFocus(page, "#navResize"); await page.waitForTimeout(250); // the stripe fades in
     out.push(["width handle", await page.evaluate(() => { const bg = getComputedStyle(document.getElementById("navResize"), "::after").backgroundColor; return { ok: document.getElementById("navResize").matches(":focus-visible") && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent", why: bg }; })]);
+    // The demo bar, which only the demo has: rings drawn in the bar's own color on its accent fill.
+    if (await page.evaluate(() => !!document.querySelector("body > .demo-bar"))) { await ring("demo bar link", "body > .demo-bar a.db-primary"); await ring("demo bar Dismiss button", "body > .demo-bar .db-close"); }
     return out;
   };
   for (const theme of ["light", "dark"]) {
@@ -931,7 +943,7 @@ try {
   check("a closed drawer is inert", await page.evaluate(() => document.getElementById("navPanel").inert));
   await page.evaluate(() => document.getElementById("homeBtn").focus());
   await page.keyboard.press("Shift+Tab");
-  check("Shift+Tab from Home skips a closed drawer", (await active(page)).id === "skipTree", (await active(page)).id);
+  check("Shift+Tab from Home skips a closed drawer", await beforeHeader(page), JSON.stringify(await active(page)));
   await page.evaluate(() => document.getElementById("navReopen").focus());
   await page.keyboard.press("Enter"); await page.waitForTimeout(350);
   a = await active(page);
