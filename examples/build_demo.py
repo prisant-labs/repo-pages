@@ -16,7 +16,10 @@ so a diagram shows its source with a note.
 
 The demo is always built from the current viewer, so it cannot drift from it.
 Three lines in the viewer are swapped so files load from the page itself
-instead of from the server. The build stops if any of them has changed.
+instead of from the server, and a fourth points the sidebar's GitHub button at
+this project. The build also adds the demo bar, which says the content is
+fictional and links to the setup page, GitHub and the docs. Only the demo has
+the bar. The build stops if any anchor it relies on has changed.
 
 Uses only the Python standard library and git.
 
@@ -50,9 +53,14 @@ SITE_CONFIG = {
     "description": "Sample content for the repo-pages demo. A parody intranet; no real company is described.",
     "exclude": [],
     "includeHidden": False,
-    "sandboxHtml": False,
+    # The demo follows its own advice: its sample HTML runs in a sandboxed frame, so it cannot reach the storage of the
+    # demo, the setup page or other sites on the same origin.
+    "sandboxHtml": True,
 }
 REMOTE = "https://example.com/initech/intranet.git"
+# This project. The sample's own remote is fictional, so the sidebar's GitHub button points here instead. Per-file
+# GitHub, History and commit links keep the fictional remote, because the sample lives under examples/initech/.
+PROJECT_URL = "https://github.com/prisant-labs/repo-pages"
 
 MIME = {
     "html": "text/html;charset=utf-8", "htm": "text/html;charset=utf-8", "svg": "image/svg+xml",
@@ -69,6 +77,8 @@ SWAPS = [
      "const fileUrl = p => RP_EMBED.url(p);"),
     ("const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${fileUrl(p)}`;",
      "const ghUrl = (kind, p) => `${CONFIG.repoUrl}/${kind}/${CONFIG.branch}/${RP_EMBED.enc(p)}`;"),
+    ('$("#ghChip").href = CONFIG.repoUrl || "#";',
+     f'$("#ghChip").href = "{PROJECT_URL}"; $("#ghChip").title = "Repo Pages on GitHub. The demo\'s own files are fictional";'),
     ("${CONFIG.repoUrl}/commits/${CONFIG.branch}/${fileUrl(f.path)}",
      "${CONFIG.repoUrl}/commits/${CONFIG.branch}/${RP_EMBED.enc(f.path)}"),
 ]
@@ -100,6 +110,77 @@ EMBED_JS = """window.RP_EMBED = (() => {
     ? Promise.resolve(new Response(JSON.stringify(GENERATED[input]), { headers: { "Content-Type": "application/json" } }))
     : realFetch(input, init);
   return { url, enc };
+})();"""
+
+# The demo bar. It sits between the two skip links and the viewer's layout, so the skip links stay the first two Tab
+# stops. The body becomes a column, so the bar takes height from the layout instead of pushing it off the screen.
+# --demo-bar-h carries the bar's height to the floating Browse panel, which is placed against the viewport.
+STYLE_END = "</style>\n</head>"
+LAYOUT_START = '<div class="layout">'
+DEMO_BAR_CSS = """<style>
+  /* The demo bar, added by examples/build_demo.py. An ordinary build has none of this. */
+  body { display: flex; flex-direction: column; }
+  .layout { flex: 1 1 auto; min-height: 0; height: auto; }
+  .nav-panel.collapsed.floating { top: calc(92px + var(--demo-bar-h, 0px)); height: calc(100vh - 104px - var(--demo-bar-h, 0px)); }
+  .demo-bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.9rem; padding: 0.35rem 0.75rem; background: var(--accent); color: var(--on-md); font-size: 0.72rem; line-height: 1.35; }
+  .demo-bar[hidden] { display: none; }
+  .demo-bar p { margin: 0; flex: 1 1 18rem; min-width: 0; }
+  .demo-bar .db-short, .demo-bar .db-more, .demo-bar .db-x { display: none; }
+  .demo-bar nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.9rem; }
+  .demo-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .demo-bar a.db-primary { padding: 0.15rem 0.65rem; border-radius: 999px; background: var(--on-md); color: var(--accent); font-weight: 600; text-decoration: none; }
+  .demo-bar a.db-primary:hover { text-decoration: underline; }
+  .demo-bar button { font: inherit; min-height: 26px; min-width: 26px; padding: 0 0.5rem; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+  .demo-bar button:hover { background: rgba(127, 127, 127, 0.25); }
+  .demo-bar a:focus-visible, .demo-bar button:focus-visible { outline: 2px solid var(--on-md); outline-offset: 2px; }
+  @media (max-width: 860px) {
+    .demo-bar { flex-wrap: nowrap; padding: 0.3rem 0.5rem; font-size: 0.66rem; gap: 0.35rem; }
+    .demo-bar p { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .demo-bar .db-long, .demo-bar nav, .demo-bar .db-t { display: none; }
+    .demo-bar .db-short { display: inline; }
+    .demo-bar .db-more { display: inline-flex; align-items: center; order: 1; }
+    .demo-bar .db-close { order: 2; }
+    .demo-bar .db-x { display: inline; font-size: 1rem; line-height: 1; }
+    .demo-bar.open { flex-wrap: wrap; }
+    .demo-bar.open nav { display: flex; flex: 1 0 100%; order: 3; padding: 0.2rem 0 0.15rem; }
+  }
+</style>
+"""
+DEMO_BAR_HTML = f"""<div class="demo-bar" role="region" aria-label="About this demo">
+  <p><b>Repo Pages demo.</b> <span class="db-long">The company, people and memos are fictional.</span><span class="db-short">Everything here is fictional.</span></p>
+  <button type="button" class="db-more" aria-expanded="false">Links</button>
+  <nav aria-label="Demo links">
+    <a class="db-primary" href="setup/#preset=docs">Make a site like this</a>
+    <a href="{PROJECT_URL}">Repo Pages on GitHub</a>
+    <a href="{PROJECT_URL}/tree/main/docs">Docs</a>
+  </nav>
+  <button type="button" class="db-close" aria-label="Dismiss the demo bar"><span class="db-t">Dismiss</span><span class="db-x" aria-hidden="true">&times;</span></button>
+</div>
+"""
+# Runs as the page is parsed, right after the bar, and finds the bar as its own previous sibling, so no element from a
+# rendered file can stand in for it. A dismissal lasts for the browser session.
+DEMO_BAR_JS = """(() => {
+  const bar = document.currentScript.previousElementSibling;
+  if (!bar || bar.tagName !== "DIV" || !bar.classList.contains("demo-bar")) return;
+  const KEY = "rp.demoBar", root = document.documentElement;
+  const more = bar.querySelector(".db-more"), close = bar.querySelector(".db-close");
+  const setHeight = () => root.style.setProperty("--demo-bar-h", (bar.hidden ? 0 : bar.offsetHeight) + "px");
+  try { if (sessionStorage.getItem(KEY) === "1") bar.hidden = true; } catch (e) { /* storage blocked: show the bar */ }
+  if ("ResizeObserver" in window) new ResizeObserver(setHeight).observe(bar);
+  setHeight();
+  const collapse = refocus => { bar.classList.remove("open"); more.setAttribute("aria-expanded", "false"); if (refocus) more.focus(); };
+  more.addEventListener("click", () => {
+    const on = !bar.classList.contains("open");
+    bar.classList.toggle("open", on); more.setAttribute("aria-expanded", String(on));
+  });
+  close.addEventListener("click", () => {
+    try { sessionStorage.setItem(KEY, "1"); } catch (e) { /* the bar still hides for this page */ }
+    collapse(false); bar.hidden = true; setHeight();
+    const main = document.getElementById("mainBody");
+    if (main) main.focus({ preventScroll: true });
+  });
+  // On a phone, Escape closes the Links row and returns focus to its button. The viewer's own Escape handling stays out.
+  bar.addEventListener("keydown", e => { if (e.key === "Escape" && bar.classList.contains("open")) { e.stopPropagation(); collapse(true); } });
 })();"""
 
 
@@ -265,6 +346,11 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
         html = html.replace(old, new)
     if html.count(MAIN_SCRIPT) != 1:
         raise SystemExit("Could not find the viewer's main <script> block")
+    for anchor in (STYLE_END, LAYOUT_START):
+        if html.count(anchor) != 1:
+            raise SystemExit(f"Viewer anchor not found exactly once, the viewer has changed:\n  {anchor}")
+    html = html.replace(STYLE_END, "</style>\n" + DEMO_BAR_CSS + "</head>", 1)
+    html = html.replace(LAYOUT_START, DEMO_BAR_HTML + script_tag(DEMO_BAR_JS) + LAYOUT_START, 1)
 
     files = {}
     for row in data["files"]:

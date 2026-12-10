@@ -2273,6 +2273,36 @@ window.rpChecks = async function rpChecks() {
       check("reveal off opens no folders", state.open.size === 0, `${state.open.size} opened`);
       PREFS.reveal = true; location.hash = savedHash || "#/"; await wait(250);
     } else skip("reveal: no nested file");
+
+    // The demo bar, which examples/build_demo.py adds. RP_EMBED marks the demo build; an ordinary build has no bar.
+    if (window.RP_EMBED) {
+      const PROJECT = "https://github.com/prisant-labs/repo-pages";
+      const bar = q("body > .demo-bar"), lay = q(".layout"), root = document.documentElement;
+      if (!bar) check("the demo has the demo bar", false);
+      else {
+        const kids = [...document.body.children].filter(e => e.tagName !== "SCRIPT");
+        check("the demo bar sits after the two skip links and before the layout",
+          kids[0].id === "skipContent" && kids[1].id === "skipTree" && kids[2] === bar && kids[3] === lay, kids.slice(0, 4).map(e => e.id || e.className).join());
+        check("the demo bar is a named region with its three links", bar.getAttribute("role") === "region" && !!bar.getAttribute("aria-label") &&
+          [...bar.querySelectorAll("nav a")].map(a => a.getAttribute("href")).join() === `setup/#preset=docs,${PROJECT},${PROJECT}/tree/main/docs`,
+          [...bar.querySelectorAll("nav a")].map(a => a.getAttribute("href")).join());
+        const fits = () => { const b = bar.getBoundingClientRect(), l = lay.getBoundingClientRect(); return { top: Math.round(l.top - (bar.hidden ? 0 : b.bottom)), bottom: Math.round(l.bottom - innerHeight), scroll: document.scrollingElement.scrollTop, h: root.style.getPropertyValue("--demo-bar-h") }; };
+        let f = fits();
+        check("the layout fills the window below the demo bar", f.top === 0 && f.bottom === 0 && f.scroll === 0 && f.h === bar.offsetHeight + "px", JSON.stringify(f));
+        for (const theme of ["light", "dark"]) {
+          PREFS.theme = theme; applyTheme();
+          const cs = getComputedStyle(bar), r = contrast(channels(cs.color), channels(cs.backgroundColor));
+          check(`demo bar text reads at 4.5:1 in ${theme}`, r >= 4.5, r.toFixed(2));
+        }
+        PREFS.theme = "system"; applyTheme();
+        check("the sidebar's GitHub button opens this project", q("#ghChip").href === PROJECT, q("#ghChip").href);
+        check("the demo sandboxes its sample HTML", CONFIG.sandboxHtml === true);
+        bar.querySelector(".db-close").click();
+        f = fits();
+        check("Dismiss hides the demo bar for the session and gives the height back", bar.hidden && sessionStorage.getItem("rp.demoBar") === "1" && f.top === 0 && f.bottom === 0 && f.h === "0px" && document.activeElement.id === "mainBody", JSON.stringify({ ...f, hidden: bar.hidden, focus: document.activeElement.id }));
+        sessionStorage.removeItem("rp.demoBar"); bar.hidden = false; root.style.setProperty("--demo-bar-h", bar.offsetHeight + "px");
+      }
+    } else skip("demo bar: not the demo build");
   } catch (e) {
     res.fail.push("check stopped early: " + e.message);
   } finally {

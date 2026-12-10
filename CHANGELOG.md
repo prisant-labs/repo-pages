@@ -7,6 +7,9 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 ### Added
 
 - **A link can open the setup page on a preset.** Adding `#preset=<id>` to the setup page's address, as in `setup/#preset=docs`, selects that preset when the page opens, exactly as clicking it would. A note above the presets names the preset and, when it sets a title, description or patterns, says those are fictional Initech examples to replace. The page accepts only its own five preset ids, `template`, `docs`, `team`, `gallery` and `pinned`, so a link can choose a preset but cannot set any value. Any other hash is ignored. Choosing another preset or importing a file removes the note. The demo will use this for a "Make a site like this" button.
+- **The demo has a bar that says what it is.** A bar above the demo says it is a Repo Pages demo with fictional content, and links to the setup page on its "Public docs site" preset, this repository and its docs. Its "Make a site like this" button uses the preset link above. On a phone the bar is one line with a Links button, and Dismiss hides it for the browser session. The skip links stay the first two Tab stops. Only the demo has the bar; an ordinary build does not.
+- **The demo's GitHub button opens this repository.** The sidebar's GitHub button pointed at the sample's fictional remote. Per-file GitHub, History and commit links still point there, because the sample lives under `examples/initech/`.
+- **The demo sandboxes its sample HTML.** The demo now turns `sandboxHtml` on, so its two sample HTML pages run in a sandboxed frame and cannot read the storage of the demo or the setup page. A page's "New tab" link still opens it on the site's origin, as on any site.
 
 ### Changed
 
