@@ -1,5 +1,5 @@
 {
-  "about": "Markdown snippets and the headings marked 18.3.0 renders for them, as [level, text]. The generator test checks the scan against these, and the browser checks check marked against them, so the scan and the browser cannot drift apart unnoticed. Ordinals pick between duplicate headings, so a missed or extra heading here would move every ordinal below it.",
+  "about": "Markdown snippets and the headings marked 18.4.0 renders for them, as [level, text]. The generator test checks the scan against these, and the browser checks check marked against them, so the scan and the browser cannot drift apart unnoticed. Ordinals pick between duplicate headings, so a missed or extra heading here would move every ordinal below it.",
   "cases": [
     {"md": "- Setup\n  -----\n\n# Repeat\n\n# Repeat", "headings": [[2, "Setup"], [1, "Repeat"], [1, "Repeat"]]},
     {"md": "    code\n---\n\n# Real", "headings": [[1, "Real"]]},
@@ -21,6 +21,7 @@
     {"md": "# A\n    code after heading\n\n# B", "headings": [[1, "A"], [1, "B"]]},
     {"md": "# Top\n\n- > ```\n  > code\n  > ```\n\n## Later heading", "headings": [[1, "Top"], [2, "Later heading"]]},
     {"md": "- ```\n  unclosed code\n\n# Heading after", "headings": [[1, "Heading after"]]},
-    {"md": "1. ```js\n   code()\n   ```\n\n# After a numbered fence", "headings": [[1, "After a numbered fence"]]}
+    {"md": "1. ```js\n   code()\n   ```\n\n# After a numbered fence", "headings": [[1, "After a numbered fence"]]},
+    {"md": "- a\n  > 2. b\nc\n\n# After a quoted list", "headings": [[1, "After a quoted list"]]}
   ]
 }

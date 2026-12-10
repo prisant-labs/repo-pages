@@ -613,7 +613,7 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("Intro\n\n---\ntext\n---\nafter\n"), [(2, "text", 4)])
 
     def test_an_underline_below_html_or_a_link_definition_makes_no_heading(self):
-        # marked 18.3.0 renders none of these as a heading, so counting one would shift every ordinal below it.
+        # marked 18.4.0 renders none of these as a heading, so counting one would shift every ordinal below it.
         for text in ("<div>\n---\n", "<!-- c -->\n---\n", "<div>\nfoo\n---\n", "Intro\n\n<div>\n---\n", "[ref]: http://x.com\n---\n"):
             self.assertEqual(self.heads(text), [], text)
         self.assertEqual(self.heads("<b>Bold</b> title\n---\n"), [(2, "Bold title", 1)])
@@ -631,7 +631,7 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("﻿---\na: b\n---\n# T\n"), [(1, "T", 4)])
 
     def test_setext_matches_marked(self):
-        # Reference results from marked 18.3.0, which the browser checks compare against.
+        # Reference results from marked 18.4.0, which the browser checks compare against.
         self.assertEqual(self.heads("Foo\n---\nBar\n===\n"), [(2, "Foo", 1), (1, "Bar", 3)])
         self.assertEqual(self.heads("Foo\n--\n"), [(2, "Foo", 1)])
         self.assertEqual(self.heads("   Foo\n   ===\n"), [(1, "Foo", 1)])
@@ -953,7 +953,7 @@ class DemoEmbedTests(unittest.TestCase):
 
 
 class PassageScanTests(unittest.TestCase):
-    """The search scan against what marked 18.3.0 shows. Each expected result was checked by rendering the input with
+    """The search scan against what marked 18.4.0 shows. Each expected result was checked by rendering the input with
     the vendored marked, and each test failed on the scan it guards against."""
 
     def scan(self, text):
@@ -970,7 +970,7 @@ class PassageScanTests(unittest.TestCase):
         self.assertEqual(passages, ["See the guide here."])
 
     def test_indented_code_inside_a_quote_holds_no_link_and_no_passage(self):
-        # marked 18.3.0 renders the quoted, indented lines as literal code. Each case was rendered to check it:
+        # marked 18.4.0 renders the quoted, indented lines as literal code. Each case was rendered to check it:
         # the indent is counted from inside the quote, and a bare ">" ends the paragraph.
         for text in (
             "> - Run this\n>       wrapping\n>\n>       [manual](guide.md)\n",  # code in a quoted list item
