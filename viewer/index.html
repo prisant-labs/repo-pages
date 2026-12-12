@@ -2347,22 +2347,23 @@ const WIDTH_ICONS = {
   full: `<svg viewBox="0 0 24 24"><path d="M2 5h20v14H2z"/></svg>`
 };
 // The text stepper, shared by the doc footer and Settings: A−, A+, then the percent. A button is disabled at its end of
-// the steps. Both buttons are described by the percent, so a screen reader hears the new size when focus returns.
+// the steps. In Settings both buttons are described by the percent, so a screen reader hears the new size when focus
+// returns. The doc footer gets no id, because it follows the document, and an id in the rendered Markdown would win.
 const mdTextNext = dir => MD_TEXT_STEPS[MD_TEXT_STEPS.indexOf(PREFS.mdTextScale) + dir];
 function mdTextStepper(pctId, cls) {
-  const btn = (dir, label, text) => `<button${cls ? ` class="${cls}"` : ""} title="${label}" aria-label="${label}" aria-describedby="${pctId}" data-mdtext="${dir}"${mdTextNext(dir) === undefined ? " disabled" : ""}>${text}</button>`;
-  return btn(-1, "Smaller text", "A&minus;") + btn(1, "Larger text", "A+") + `<span class="md-text-pct" id="${pctId}">${Math.round(PREFS.mdTextScale * 100)}%</span>`;
+  const btn = (dir, label, text) => `<button${cls ? ` class="${cls}"` : ""} title="${label}" aria-label="${label}"${pctId ? ` aria-describedby="${pctId}"` : ""} data-mdtext="${dir}"${mdTextNext(dir) === undefined ? " disabled" : ""}>${text}</button>`;
+  return btn(-1, "Smaller text", "A&minus;") + btn(1, "Larger text", "A+") + `<span class="md-text-pct"${pctId ? ` id="${pctId}"` : ""}>${Math.round(PREFS.mdTextScale * 100)}%</span>`;
 }
-function footerHtml(fullPage, n) {
+function footerHtml(fullPage) {
   const dark = effectiveDocTheme() === "dark";
   const widthBtn = (val, label) => `<button title="${label}" aria-label="${label}" aria-pressed="${PREFS.mdWidth === val}" class="${PREFS.mdWidth === val ? "active" : ""}" data-mdwidth="${val}">${WIDTH_ICONS[val]}</button>`;
-  return `<span class="md-footer-group"><span>Text</span>${mdTextStepper("mdTextPct" + n)}</span>` +
+  return `<span class="md-footer-group"><span>Text</span>${mdTextStepper()}</span>` +
     (fullPage ? `<span class="md-footer-sep"></span><span class="md-footer-group"><span>Width</span>${widthBtn("narrow", "Narrow (720px)")}${widthBtn("normal", "Normal (1600px)")}${widthBtn("full", "Full width")}</span>` : "") +
     `<span class="md-footer-sep"></span><span class="md-footer-group"><span>Doc theme</span>` +
     `<button title="Light" aria-label="Light document" aria-pressed="${!dark}" class="${!dark ? "active" : ""}" data-mdtheme="light">&#9788;</button>` +
     `<button title="Dark" aria-label="Dark document" aria-pressed="${dark}" class="${dark ? "active" : ""}" data-mdtheme="dark">&#9790;</button></span>`;
 }
-function renderFooters() { document.querySelectorAll(".md-footer").forEach((el, i) => el.innerHTML = footerHtml(el.dataset.full === "1", i)); }
+function renderFooters() { document.querySelectorAll(".md-footer").forEach(el => el.innerHTML = footerHtml(el.dataset.full === "1")); }
 // Run a change that reflows the document without losing the reader's place: the block at the top of
 // the view keeps the same fraction of itself above the view, so a growing table does not push the text down.
 function keepMdReadingPosition(change) {
