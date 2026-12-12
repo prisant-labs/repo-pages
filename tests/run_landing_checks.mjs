@@ -43,8 +43,8 @@ const status = async url => (await fetch(url)).status;
 
 // What the page should say, read straight from the sources.
 const readme = readFileSync(join(ROOT, "README.md"), "utf8");
-const block = /<!-- pitch:start[^>]*-->\n([\s\S]*?)\n<!-- pitch:end -->/.exec(readme);
-const paras = block ? block[1].trim().split(/\n\s*\n/).map(p => p.replace(/\*\*/g, "").replace(/\s+/g, " ").trim()) : [];
+const block = /<!-- pitch:start[^>]*-->\r?\n([\s\S]*?)\r?\n<!-- pitch:end -->/.exec(readme);
+const paras = block ? block[1].trim().split(/\r?\n\s*\r?\n/).map(p => p.replace(/\*\*/g, "").replace(/\s+/g, " ").trim()) : [];
 const want = { headline: (paras[0] || "").split(/(?<=\.)\s+/)[0], pitch: paras[1] || "" };
 if (!block) fail("README.md has no pitch block");
 const release = (/const RELEASE = \{ tag: "(v\d+\.\d+\.\d+)"/.exec(readFileSync(join(ROOT, "setup", "index.html"), "utf8")) || [])[1];
@@ -87,8 +87,9 @@ try {
   // Every link and picture on this site resolves.
   for (const href of new Set(seen.hrefs.filter(h => h.startsWith(origin)).map(h => h.split("#")[0])))
     if (await status(href) !== 200) fail(`The landing page links to ${href.slice(origin.length)}, which is missing`);
-  for (const src of new Set(seen.imgs))
-    if (await status(new URL(src, base).href) !== 200) fail(`The landing page shows ${src}, which is missing. Run landing/screenshots.mjs`);
+  // Only this site's pictures are fetched here. A picture from another host already failed through the request listener.
+  for (const src of new Set(seen.imgs.map(s => new URL(s, base).href).filter(u => u.startsWith(origin))))
+    if (await status(src) !== 200) fail(`The landing page shows ${src.slice(origin.length + 1)}, which is missing. Run landing/screenshots.mjs`);
   const cardHrefs = seen.hrefs.filter(h => h.startsWith(origin + "/demo/#/"));
   if (cardHrefs.length !== cards.length) fail(`The landing page has ${cardHrefs.length} demo card links, not ${cards.length}`);
 

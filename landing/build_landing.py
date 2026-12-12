@@ -73,10 +73,15 @@ def card_html(card: dict) -> str:
         raise LandingError(f"Card {card['id']} has a route that is not a viewer route: {card['route']!r}.")
     e = lambda s: html.escape(s, quote=True)
     then = f'<span class="then">then {e(card["then"])}</span>' if card.get("then") else ""
+    # screenshots.mjs keeps this part of the window; without a clip, the content area right of the sidebar.
+    clip = card.get("clip", [300, 39, 800, 500])
+    if not (isinstance(clip, list) and len(clip) == 4 and all(isinstance(n, int) and n >= 0 for n in clip)):
+        raise LandingError(f"Card {card['id']} has a clip that is not four whole numbers.")
+    w, h = clip[2], clip[3]
     return (
         f'      <li class="card">\n'
-        f'        <div class="pic"><img class="light-img" src="img/{card["id"]}-light.jpg" width="1280" height="800" loading="lazy" alt="{e(card["alt"])}">'
-        f'<img class="dark-img" src="img/{card["id"]}-dark.jpg" width="1280" height="800" loading="lazy" alt="{e(card["alt"])}"></div>\n'
+        f'        <div class="pic"><img class="light-img" src="img/{card["id"]}-light.jpg" width="{w}" height="{h}" loading="lazy" alt="{e(card["alt"])}">'
+        f'<img class="dark-img" src="img/{card["id"]}-dark.jpg" width="{w}" height="{h}" loading="lazy" alt="{e(card["alt"])}"></div>\n'
         f'        <div class="body"><h3>{e(card["title"])}</h3>\n'
         f'          <p>{e(card["feature"])}</p>\n'
         f'          <a class="open" href="demo/{e(card["route"])}">Open this in the demo<span class="vh">: {e(card["title"])}</span> <span aria-hidden="true">&rarr;</span>{then}</a></div></li>'

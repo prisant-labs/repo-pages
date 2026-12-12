@@ -39,6 +39,7 @@ await new Promise(ok => server.listen(0, "127.0.0.1", ok));
 const base = `http://127.0.0.1:${server.address().port}/demo/`;
 
 const shots = [{ id: "hero", route: hero.route }, ...cards];
+const CONTENT = [300, 39, 800, 500]; // the content area right of the sidebar and below the demo bar, 16 by 10
 const browser = await launch();
 let failed = 0;
 try {
@@ -57,7 +58,9 @@ try {
         }
         await page.waitForTimeout(300);
         await page.mouse.move(0, 799); // keep a hover state out of the picture
-        await page.screenshot({ path: join(site, "img", `${shot.id}-${scheme}.jpg`), type: "jpeg", quality: 82 });
+        // A card keeps only part of the window, so its text stays readable at card size. The hero keeps all of it.
+        const [x, y, width, height] = shot.id === "hero" ? [0, 0, 1280, 800] : shot.clip || CONTENT;
+        await page.screenshot({ path: join(site, "img", `${shot.id}-${scheme}.jpg`), type: "jpeg", quality: 85, clip: { x, y, width, height } });
       } catch (e) {
         failed++;
         console.error(`FAIL: ${shot.id} (${scheme}) at ${shot.route}: ${e.message.split("\n")[0]}`);

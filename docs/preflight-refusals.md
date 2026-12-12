@@ -7,7 +7,7 @@ tags: [security, preflight, privacy, reference]
 
 # What the preflight refuses
 
-Before Repo Pages builds anything, the action asks GitHub about the repository and its GitHub Pages site. It stops the run when publishing could expose a private repository, or when a setting is missing that would make the deploy fail. This page lists 15 situations, and the action stops in 11 of them.
+Before Repo Pages builds anything, the action asks GitHub about the repository and its GitHub Pages site. It stops the run when publishing could expose a private repository, when an input is invalid, or when a setting is missing that would make the deploy fail. This page lists 17 situations, and the action stops in 13 of them.
 
 Each message below is the one the action prints, word for word, because a script ran the real check to write this page. `OWNER/REPO` stands for your repository. The rule behind the visibility rows is that only a site GitHub reports as private counts as private. A missing or unexpected answer counts as public, so a change in GitHub's response can only stop a run, never leak one.
 
@@ -18,7 +18,7 @@ Each message below is the one the action prints, word for word, because a script
 | Public repository, public site | none | Publishes | No message. |
 | Private repository, private site | none | Publishes | No message. |
 | Private repository, public site | none | **Stops** | This repository is private. Its GitHub Pages site is public, so anyone on the internet could read it. Nothing was published. Set GitHub Pages visibility to Private at https://github.com/OWNER/REPO/settings/pages, which needs GitHub Enterprise Cloud. To publish it publicly anyway, set allow-private-repository to "true". |
-| Internal repository, public site | none | **Stops** | This repository has internal visibility, which GitHub counts as private. Its GitHub Pages site is public, so anyone on the internet could read it. Nothing was published. Set GitHub Pages visibility to Private at https://github.com/OWNER/REPO/settings/pages, which needs GitHub Enterprise Cloud. To publish it publicly anyway, set allow-private-repository to "true". |
+| Repository with internal visibility, public site | none | **Stops** | This repository has internal visibility, which GitHub counts as private. Its GitHub Pages site is public, so anyone on the internet could read it. Nothing was published. Set GitHub Pages visibility to Private at https://github.com/OWNER/REPO/settings/pages, which needs GitHub Enterprise Cloud. To publish it publicly anyway, set allow-private-repository to "true". |
 | Private repository, GitHub does not report the site's visibility | none | **Stops** | This repository is private. GitHub did not report whether its GitHub Pages site is public, so repo-pages treats it as public. Nothing was published. Check GitHub Pages visibility at https://github.com/OWNER/REPO/settings/pages. To publish anyway, set allow-private-repository to "true". |
 | Private repository, public site | `allow-private-repository: true` | Publishes | No message. |
 | Public repository | `require-private-site: true` | **Stops** | require-private-site is "true", but this repository is public, and a site from a public repository is always public. Nothing was published. Make the repository private or internal, or remove require-private-site. |
@@ -28,14 +28,16 @@ Each message below is the one the action prints, word for word, because a script
 
 ## Setup mistakes
 
-These rows use a public repository and the default inputs. The first row stops the check before it reads anything else. The `id-token: write` message can appear together with any one of the three GitHub Pages messages above it.
+These rows use a public repository and the default inputs. The first two rows stop the check before it reads anything else. The `id-token: write` message can appear together with any one of the four GitHub Pages messages above it.
 
 | Situation | Result | Message |
 |---|---|---|
+| `require-private-site` is neither true nor false, here `yes` | **Stops** | require-private-site must be "true" or "false", not "yes". Nothing was published. |
 | The token cannot read the repository | **Stops** | Could not read this repository (HTTP 404), so its visibility is unknown. Nothing was published. |
 | GitHub Pages is not turned on | **Stops** | GitHub Pages is not turned on. Set Source to 'GitHub Actions' at https://github.com/OWNER/REPO/settings/pages, or run: gh api -X POST "repos/OWNER/REPO/pages" -f build_type=workflow |
 | GitHub Pages publishes from a branch | **Stops** | GitHub Pages is publishing from a branch. Set Source to 'GitHub Actions' at https://github.com/OWNER/REPO/settings/pages. |
 | The job lacks `pages: write` | **Stops** | Add 'pages: write' to the permissions of the job that runs this action. |
+| GitHub answers the Pages settings request with an error, here HTTP 500 | **Stops** | Could not read the GitHub Pages settings (HTTP 500). |
 | The job lacks `id-token: write` | **Stops** | Add 'id-token: write' to the permissions of the job that runs this action. |
 
 ## Not covered here

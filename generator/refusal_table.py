@@ -16,8 +16,12 @@ Uses only the Python standard library.
 """
 
 import argparse
+import contextlib
 import importlib.util
+import io
+import os
 import sys
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -46,12 +50,22 @@ def run(repo_status=200, repo=PUBLIC_REPO, pages=PUBLIC_SITE, env=TOKEN, allow=F
     return preflight.check(lambda path: answers[path], REPO, SERVER, env, allow, require)
 
 
+def run_main(require: str) -> list[str]:
+    """Run preflight.main() with a require-private-site value and return the errors it prints."""
+    out = io.StringIO()
+    env = {"REPO_PAGES_REQUIRE_PRIVATE_SITE": require, "GITHUB_REPOSITORY": REPO}
+    with mock.patch.dict(os.environ, env, clear=True), contextlib.redirect_stdout(out):
+        preflight.main()
+    prefix = "::error title=Repo Pages::"
+    return [line[len(prefix):] for line in out.getvalue().splitlines() if line.startswith(prefix)]
+
+
 # (situation, inputs, preflight result). Inputs name the action inputs that differ from their defaults.
 VISIBILITY = [
     ("Public repository, public site", "none", run()),
     ("Private repository, private site", "none", run(repo=PRIVATE_REPO, pages=PRIVATE_SITE)),
     ("Private repository, public site", "none", run(repo=PRIVATE_REPO)),
-    ("Internal repository, public site", "none", run(repo=INTERNAL_REPO)),
+    ("Repository with internal visibility, public site", "none", run(repo=INTERNAL_REPO)),
     ("Private repository, GitHub does not report the site's visibility", "none", run(repo=PRIVATE_REPO, pages=UNREPORTED_SITE)),
     ("Private repository, public site", "`allow-private-repository: true`", run(repo=PRIVATE_REPO, allow=True)),
     ("Public repository", "`require-private-site: true`", run(require=True)),
@@ -60,10 +74,12 @@ VISIBILITY = [
     ("Private repository, private site", "`require-private-site: true`", run(repo=PRIVATE_REPO, pages=PRIVATE_SITE, require=True)),
 ]
 SETUP = [
+    ("`require-private-site` is neither true nor false, here `yes`", run_main("yes")),
     ("The token cannot read the repository", run(repo_status=404, repo={})),
     ("GitHub Pages is not turned on", run(pages=(404, {}))),
     ("GitHub Pages publishes from a branch", run(pages=(200, {"build_type": "legacy", "public": True}))),
     ("The job lacks `pages: write`", run(pages=(403, {}))),
+    ("GitHub answers the Pages settings request with an error, here HTTP 500", run(pages=(500, {}))),
     ("The job lacks `id-token: write`", run(env={})),
 ]
 
@@ -93,7 +109,7 @@ def render() -> str:
         "# What the preflight refuses",
         "",
         "Before Repo Pages builds anything, the action asks GitHub about the repository and its GitHub Pages site. "
-        "It stops the run when publishing could expose a private repository, or when a setting is missing that would make the deploy fail. "
+        "It stops the run when publishing could expose a private repository, when an input is invalid, or when a setting is missing that would make the deploy fail. "
         f"This page lists {len(VISIBILITY) + len(SETUP)} situations, and the action stops in {stops} of them.",
         "",
         "Each message below is the one the action prints, word for word, because a script ran the real check to write this page. "
@@ -110,7 +126,7 @@ def render() -> str:
         "",
         "## Setup mistakes",
         "",
-        "These rows use a public repository and the default inputs. The first row stops the check before it reads anything else. The `id-token: write` message can appear together with any one of the three GitHub Pages messages above it.",
+        "These rows use a public repository and the default inputs. The first two rows stop the check before it reads anything else. The `id-token: write` message can appear together with any one of the four GitHub Pages messages above it.",
         "",
         "| Situation | Result | Message |",
         "|---|---|---|",
