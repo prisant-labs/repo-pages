@@ -22,6 +22,11 @@ flowchart LR
     Keys --> Live
     Setup["setup/index.html"] --> SetupCheck["tests/run_setup_checks.mjs"]
     SetupCheck --> Live
+    Readme["README.md pitch + landing/cards.json"] --> Landing["landing/build_landing.py"]
+    Page --> Shots["landing/screenshots.mjs"]
+    Shots --> Landing
+    Landing --> LandingCheck["tests/run_landing_checks.mjs"]
+    LandingCheck --> Live
 ```
 
 ## Parts
@@ -41,7 +46,10 @@ flowchart LR
 | Render check | `tests/run_render_check.mjs` | Opens a list of routes on an ordinary build and fails unless each makes the requests it needs and gets a 200: the libraries by URL, `_viewer/refs.json`, every search shard, and a second build with `"search": false` |
 | Setup page | `setup/index.html` | A form that writes an adopter's workflow and config files. It is published beside the demo and is not part of any adopter's site |
 | Setup check | `tests/run_setup_checks.mjs`, `tests/setup_compare.py` | Runs the setup page in a browser and compares its results with the generator, the preflight, the template and the sample |
-| Workflow | `.github/workflows/demo.yml` | Runs the tests, build and checks, then publishes the demo and the setup page from `main` |
+| Landing page | `landing/` | A template filled at build time from the README's pitch, the setup page's `RELEASE` and `cards.json`, with pictures taken from the demo just built. It is published at the site root |
+| Landing check | `tests/run_landing_checks.mjs` | Checks the published layout: the landing page against its sources, contrast and phone width, the forwarding of old demo links, and the links between the demo and the setup page |
+| Refusal table | `generator/refusal_table.py`, `docs/preflight-refusals.md` | Runs the real preflight on fake GitHub answers and writes every refusal with its exact message. A generator test fails when the committed page differs |
+| Workflow | `.github/workflows/demo.yml` | Runs the tests, build and checks, then publishes the landing page, the demo and the setup page from `main` |
 | Vendor watch | `tests/vendor-watch/package.json` | Lists the vendored versions so Dependabot reports updates. Nothing installs it |
 | Action | `action.yml` | Checks, builds and deploys a repository, using this repository's viewer and generator |
 | Preflight | `generator/preflight.py` | Refuses a private repository whose site is public, and turns setup mistakes into errors that name the fix |
@@ -187,20 +195,30 @@ The page shares an origin with the demo. The demo now turns `sandboxHtml` on, so
 
 After each release, `RELEASE` in the page must name the new tag and `git rev-parse vX.Y.Z^{commit}`. The check reads the tags from `origin`, so the first pull request after a release fails until that line is updated.
 
+## The landing page
+
+The site root, <https://projects.prisantlabs.com/repo-pages/>, is a landing page. The demo lives at `/repo-pages/demo/` and the setup page at `/repo-pages/setup/`. The landing page is one HTML file with no network loads and no stored settings, and it carries `noindex` until the announcement, as the demo and the setup page do.
+
+`landing/build_landing.py` fills `landing/index.html` from three sources, so the page cannot drift from them. The headline and pitch are the two paragraphs between the `pitch:start` and `pitch:end` markers in `README.md`. The release chip is the setup page's `RELEASE` constant, so a release needs no landing page edit. The feature cards come from `landing/cards.json`, whose sentences are quoted from `docs/features.md`. `landing/screenshots.mjs` takes the hero and card pictures from the demo just built, in both color schemes, so they always show the current viewer. The pictures are build output and are not committed.
+
+The demo used to live at the root, and its links are hash routes such as `#/p/README.md`, which no server sees. An inline script at the top of the landing page therefore sends any hash that starts with `#/` on to `demo/` with the same hash. GitHub Pages has no server redirects, so a script is the only way. The demo bar links to `../setup/#preset=docs`, and the setup page's Demo chip links to `../demo/`.
+
+`tests/run_landing_checks.mjs` reads the README, the setup page, `docs/features.md` and `cards.json` itself, then checks the built page against them. It also checks that every link and picture resolves, that the page requests nothing from another host, the skip link, text contrast in both themes, the width at 375px, the forwarding of four demo routes and three hashes that must stay, and the links between the demo and the setup page.
+
 ## Continuous integration
 
-`.github/workflows/demo.yml` runs on every pull request, and on pushes to `main` that touch `viewer/`, `generator/`, `examples/`, `tests/`, `setup/`, `templates/`, `action.yml` or the workflow. It can also be started by hand. Pull requests have no path filter because a required check must report on every pull request, including docs-only ones.
+`.github/workflows/demo.yml` runs on every pull request, and on pushes to `main` that touch `viewer/`, `generator/`, `examples/`, `tests/`, `setup/`, `landing/`, `templates/`, `action.yml`, `README.md`, `docs/features.md` or the workflow. The README and `docs/features.md` are in the list because the landing page is built from them. It can also be started by hand. Pull requests have no path filter because a required check must report on every pull request, including docs-only ones.
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `build` | Every trigger | Runs the action in build-only mode, tests the generator, builds the demo, runs the render check on the action's site and the browser and keyboard checks on the demo, copies the setup page to `_site/setup/`, runs the setup check on that copy, and uploads the folder |
+| `build` | Every trigger | Runs the action in build-only mode, tests the generator, builds the demo into `_site/demo/`, runs the render check on the action's site and the browser and keyboard checks on the demo, copies the setup page to `_site/setup/`, runs the setup check on that copy, takes the landing page's pictures, builds the landing page at `_site/index.html`, runs the landing check, and uploads the folder |
 | `deploy` | `main` only, not pull requests | Publishes the uploaded folder to GitHub Pages |
 
 The demo comes from the viewer and generator in the same commit, so it cannot fall behind them. A failed test or check stops the run before anything is published.
 
 The "Protect main" ruleset requires the `build` check on every pull request. It also requires a pull request for every change to `main`, allows squash merges only, and blocks force pushes and branch deletion. Repository admins can bypass only the pull request requirement.
 
-The built page is the viewer, the generator's output and the sample content. It is served at <https://projects.prisantlabs.com/repo-pages/>, because the organization's site owns that domain. The setup page is served at <https://projects.prisantlabs.com/repo-pages/setup/>.
+The demo page is the viewer, the generator's output and the sample content. It is served at <https://projects.prisantlabs.com/repo-pages/demo/>, because the organization's site owns that domain. The landing page is served at <https://projects.prisantlabs.com/repo-pages/> and the setup page at <https://projects.prisantlabs.com/repo-pages/setup/>.
 
 ## Settings
 
@@ -222,6 +240,12 @@ node tests/run_keyboard_checks.mjs
 python3 generator/build_site.py --viewer viewer --out /tmp/repo-pages-site
 node tests/run_render_check.mjs /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
+# the published layout: landing page at the root, demo at demo/, setup page at setup/
+python3 examples/build_demo.py --viewer viewer --generator generator/build_site.py --out _site/demo/index.html
+mkdir -p _site/setup && cp setup/index.html _site/setup/
+node landing/screenshots.mjs _site
+python3 landing/build_landing.py --out _site/index.html
+node tests/run_landing_checks.mjs _site
 # the same checks in another engine, which CI does not run
 npx playwright install firefox webkit
 RP_BROWSER_ENGINE=firefox node tests/run_browser_checks.mjs

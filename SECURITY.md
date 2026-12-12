@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The latest `v1` release is supported. A workflow that uses `@v1` picks up a fix on its next rebuild, and a workflow pinned to a commit needs that pin updated. The [live demo](https://projects.prisantlabs.com/repo-pages/) rebuilds from `main`.
+The latest `v1` release is supported. A workflow that uses `@v1` picks up a fix on its next rebuild, and a workflow pinned to a commit needs that pin updated. The [live demo](https://projects.prisantlabs.com/repo-pages/demo/) rebuilds from `main`.
 
 ## Reporting a vulnerability
 

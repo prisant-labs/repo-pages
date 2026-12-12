@@ -150,7 +150,7 @@ DEMO_BAR_HTML = f"""<div class="demo-bar" role="region" aria-label="About this d
   <p><b>Repo Pages demo.</b> <span class="db-long">The company, people and memos are fictional.</span><span class="db-short">Everything here is fictional.</span></p>
   <button type="button" class="db-more" aria-expanded="false">Links</button>
   <nav aria-label="Demo links">
-    <a class="db-primary" href="setup/#preset=docs">Make a site like this</a>
+    <a class="db-primary" href="../setup/#preset=docs">Make a site like this</a>
     <a href="{PROJECT_URL}">Repo Pages on GitHub</a>
     <a href="{PROJECT_URL}/tree/main/docs">Docs</a>
   </nav>

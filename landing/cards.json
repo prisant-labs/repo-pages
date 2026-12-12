@@ -1,0 +1,62 @@
+{
+  "_comment": "The landing page's screenshots and feature cards. build_landing.py renders the cards, screenshots.mjs takes each picture from the demo, and tests/run_landing_checks.mjs checks that every feature sentence is in docs/features.md word for word and every route opens a real file. press is a selector the screenshot script clicks after the route opens. clip is the part of the 1280 by 800 window the picture keeps, as [x, y, width, height]; without it, a card keeps the content area right of the sidebar.",
+  "hero": {
+    "route": "#/p/handbook/policies/tps-reports.md",
+    "alt": "The Repo Pages viewer open on a fictional company's TPS reports policy: a folder tree on the left, the rendered Markdown in the center and an outline on the right."
+  },
+  "cards": [
+    {
+      "id": "search",
+      "title": "Search the text, not just the names",
+      "feature": "Find and the search page also match the headings and text of Markdown files: paragraphs, list items and table rows, but not code blocks or diagrams.",
+      "route": "#/search?q=cover%20sheet",
+      "alt": "The search page listing the files and passages that match cover sheet, with the matched words highlighted.",
+      "clip": [300, 39, 640, 400]
+    },
+    {
+      "id": "referenced",
+      "title": "See who links to a file",
+      "feature": "A \"Referenced by\" button on any file that other documents on the site link to, including a PDF, a CSV or an image.",
+      "route": "#/p/forms/tps-cover-sheet.pdf",
+      "press": "#refsBtn",
+      "then": "press Referenced by",
+      "alt": "A PDF's toolbar with the Referenced by list open, showing the documents that link to the file and the sentence that holds each link.",
+      "clip": [696, 80, 576, 360]
+    },
+    {
+      "id": "chart",
+      "title": "Turn a CSV file into a chart",
+      "feature": "A Table and Chart switch on CSV files.",
+      "route": "#/p/data/tps-reports-filed.csv",
+      "press": "[data-view=\"chart\"]",
+      "then": "press Chart",
+      "alt": "A chart drawn from a CSV file of reports filed, with the column pickers above it.",
+      "clip": [310, 130, 800, 500]
+    },
+    {
+      "id": "map",
+      "title": "Map the whole repository",
+      "feature": "A \"Map\" route draws the repository as nested rectangles, one for each file, sized by its bytes.",
+      "route": "#/map",
+      "alt": "A map of the repository: nested rectangles for each folder and file, colored by file type."
+    },
+    {
+      "id": "history",
+      "title": "History from your commits",
+      "feature": "Tabs for Folders, New, Updated, Authors and History. Updated groups files by commit.",
+      "route": "#/",
+      "press": "#tab-updated",
+      "then": "press the Updated tab",
+      "alt": "The sidebar's Updated tab, listing files grouped by the commit that changed them, with each commit's author and age.",
+      "clip": [0, 39, 640, 400]
+    },
+    {
+      "id": "views",
+      "title": "A view for every kind of file",
+      "feature": "Views for CSV (sortable and filterable, with a chart), code, JSON, YAML, images, PDF and HTML, with download cards for other types.",
+      "route": "#/p/projects/jump-to-conclusions-mat/jump-to-conclusions-mat.html",
+      "alt": "An HTML prototype page running inside the viewer, with its paired notes one click away.",
+      "clip": [440, 80, 720, 450]
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 # Tests the generator, builds the Initech demo from this commit's viewer and generator,
 # and runs the browser checks on the result. It also checks the setup page against the
-# code it copies its rules from. Pushes to main then publish the demo to
-# https://projects.prisantlabs.com/repo-pages/ and the setup page to /repo-pages/setup/.
+# code it copies its rules from, and builds the landing page. Pushes to main then publish
+# the landing page to https://projects.prisantlabs.com/repo-pages/, the demo to
+# /repo-pages/demo/ and the setup page to /repo-pages/setup/.
 # The org site owns that domain, and GitHub serves this repository's Pages site under it.
 #
 # Pull requests have no path filter, because the "Protect main" ruleset requires the
@@ -18,6 +19,9 @@ on:
       - 'examples/**'
       - 'tests/**'
       - 'setup/**'
+      - 'landing/**'
+      - 'README.md'
+      - 'docs/features.md'
       - 'templates/**'
       - 'action.yml'
       - '.github/workflows/demo.yml'
@@ -71,13 +75,14 @@ jobs:
       # The demo page inlines everything but the 3.07 MB Mermaid library, which it publishes
       # with its license at _viewer/vendor/ beside the page. The artifact is all of _site/,
       # so both files ship; the browser checks fetch the library from there.
+      # The demo lives at _site/demo/, because the landing page takes the root.
       - name: Build the demo
         run: |
-          python examples/build_demo.py --viewer viewer --generator generator/build_site.py
-          test -f _site/index.html
-          ls _site/_viewer/vendor/mermaid-*.js
-          test -f _site/_viewer/vendor/LICENSE-mermaid
-          test -f _site/_viewer/vendor/THIRD_PARTY_NOTICES-mermaid
+          python examples/build_demo.py --viewer viewer --generator generator/build_site.py --out _site/demo/index.html
+          test -f _site/demo/index.html
+          ls _site/demo/_viewer/vendor/mermaid-*.js
+          test -f _site/demo/_viewer/vendor/LICENSE-mermaid
+          test -f _site/demo/_viewer/vendor/THIRD_PARTY_NOTICES-mermaid
 
       - name: Install Playwright and Chromium
         run: |
@@ -92,11 +97,11 @@ jobs:
         run: node tests/run_render_check.mjs "$SITE" "#/p/README.md"
 
       - name: Run the browser checks
-        run: node tests/run_browser_checks.mjs
+        run: node tests/run_browser_checks.mjs _site/demo
 
       # The in-page checks cannot Tab, so the focus rules need real key presses.
       - name: Run the keyboard checks
-        run: node tests/run_keyboard_checks.mjs
+        run: node tests/run_keyboard_checks.mjs _site/demo
 
       - name: Add the setup page to the demo
         run: |
@@ -106,6 +111,17 @@ jobs:
       # Runs on the copy, so it also proves the page is in the artifact.
       - name: Check the setup page against the code it copies
         run: node tests/run_setup_checks.mjs _site/setup
+
+      # The pictures come from the demo just built, so they always show this commit's viewer.
+      # The page's pitch comes from README.md and its release from the setup page.
+      - name: Build the landing page
+        run: |
+          node landing/screenshots.mjs _site
+          python landing/build_landing.py --out _site/index.html
+
+      # Also proves the demo bar and the setup page reach each other, and that old demo links forward.
+      - name: Check the landing page and the site's layout
+        run: node tests/run_landing_checks.mjs _site
 
       - name: Upload the demo
         uses: actions/upload-pages-artifact@v5

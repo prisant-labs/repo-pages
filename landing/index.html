@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The landing page and the docs drop noindex together at the announcement (decision PD5). -->
+<meta name="robots" content="noindex">
+<meta name="description" content="{{HEADLINE_ATTR}}">
+<title>Repo Pages: {{HEADLINE_SHORT}}</title>
+<script>
+/* The demo lived at this address until it moved to demo/. Its links are hash routes such as #/p/README.md, which
+   no server sees, so this page sends any of them on to the demo with the same hash. Other hashes stay here. */
+(function () { var h = location.hash; if (h.charAt(0) === "#" && h.charAt(1) === "/") location.replace("demo/" + h); })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f7f5ff; --bg2: #ebe6ff; --card: #ffffff; --ink: #17142e; --muted: #4b4772; --line: #d9d3f5;
+  --accent: #4b2fc4; --accent-ink: #ffffff; --hl: #4b2fc4; --btn2-ink: #2c1f8a;
+  --chip: #e7e1ff; --chip-ink: #2c1f8a; --focus: #0b57d0; --frame: #dcd6f7;
+  --shadow: 0 18px 50px rgba(60, 40, 160, .18); --img-dark: none; --img-light: block;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #100e24; --bg2: #1d1747; --card: #1a1738; --ink: #f1eeff; --muted: #bdb7e6; --line: #3a3470;
+  --accent: #c9b8ff; --accent-ink: #1a0f57; --hl: #c9b8ff; --btn2-ink: #f1eeff;
+  --chip: #2a2563; --chip-ink: #d9d1ff; --focus: #8ab4ff; --frame: #2a2563;
+  --shadow: 0 18px 60px rgba(0, 0, 0, .55); --img-dark: block; --img-light: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #100e24; --bg2: #1d1747; --card: #1a1738; --ink: #f1eeff; --muted: #bdb7e6; --line: #3a3470;
+    --accent: #c9b8ff; --accent-ink: #1a0f57; --hl: #c9b8ff; --btn2-ink: #f1eeff;
+    --chip: #2a2563; --chip-ink: #d9d1ff; --focus: #8ab4ff; --frame: #2a2563;
+    --shadow: 0 18px 60px rgba(0, 0, 0, .55); --img-dark: block; --img-light: none;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body { margin: 0; color: var(--ink); background: var(--bg); font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: inherit; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+code { font: .92em ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.skip { position: absolute; left: -999px; top: 0; background: var(--card); color: var(--ink); padding: .5rem 1rem; z-index: 20; }
+.skip:focus { left: 0; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 70rem; margin: 0 auto; padding: 0 1.5rem; }
+
+.hero-bg { background: radial-gradient(900px 420px at 50% -10%, var(--bg2), transparent 70%), var(--bg); }
+nav.top { display: flex; align-items: center; gap: .5rem 1.5rem; padding: 1.1rem 0; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+.mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; color: var(--accent-ink); font-weight: 800; font-size: .8rem; }
+.links { margin-left: auto; display: flex; gap: .4rem 1.4rem; align-items: center; flex-wrap: wrap; font-size: .97rem; }
+.links a { text-decoration: none; color: var(--muted); }
+.links a:hover { color: var(--ink); text-decoration: underline; }
+.theme-btn { font: .85rem system-ui, sans-serif; background: transparent; color: var(--ink); border: 1px solid var(--muted); border-radius: 999px; padding: .3rem .85rem; cursor: pointer; }
+.theme-btn[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.hero { text-align: center; padding: 3rem 0 1rem; }
+.eyebrow { display: inline-block; font-size: .85rem; font-weight: 600; background: var(--chip); color: var(--chip-ink); padding: .25rem .8rem; border-radius: 999px; margin-bottom: 1.2rem; text-decoration: none; }
+.eyebrow:hover { text-decoration: underline; }
+.hero h1 { font-size: clamp(2rem, 5.2vw, 3.6rem); line-height: 1.08; letter-spacing: -.02em; margin: 0 auto 1.2rem; max-width: 22ch; font-weight: 800; }
+.hero p.sub { font-size: clamp(1.05rem, 2vw, 1.25rem); color: var(--muted); max-width: 42rem; margin: 0 auto .8rem; }
+.hero p.tag { font-weight: 600; margin: 0 auto 2rem; max-width: 42rem; }
+.cta { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; font-size: 1.05rem; padding: .85rem 1.7rem; border-radius: 999px; text-decoration: none; border: 2px solid transparent; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn.ghost { color: var(--btn2-ink); border-color: var(--btn2-ink); }
+.btn:hover { filter: brightness(1.08); }
+.proof { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; margin: 2rem 0 0; padding: 0; list-style: none; }
+.proof li { font-size: .88rem; background: var(--chip); color: var(--chip-ink); padding: .3rem .8rem; border-radius: 999px; font-weight: 600; }
+
+.shot { margin: 2.5rem auto 0; max-width: 62rem; }
+.frame { background: var(--frame); border-radius: 16px 16px 0 0; box-shadow: var(--shadow); border: 1px solid var(--line); overflow: hidden; border-bottom: 0; }
+.frame .dots { display: flex; gap: 7px; padding: .7rem 1rem; }
+.frame .dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--muted); opacity: .6; display: block; }
+.frame img { width: 100%; height: auto; }
+.light-img { display: var(--img-light); } .dark-img { display: var(--img-dark); }
+.shot figcaption { font-size: .9rem; color: var(--muted); padding: .8rem 0 0; text-align: center; }
+
+main > section.wrap { padding-top: 4.5rem; }
+h2 { font-size: clamp(1.7rem, 3.4vw, 2.4rem); letter-spacing: -.015em; line-height: 1.15; margin: 0 0 .6rem; text-align: center; }
+.section-sub { text-align: center; color: var(--muted); max-width: 38rem; margin: 0 auto 2.2rem; }
+.doors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; list-style: none; margin: 0; padding: 0; }
+.door { display: flex; flex-direction: column; height: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 1.4rem 1.3rem 1.3rem; text-decoration: none; transition: transform .15s, border-color .15s; }
+.door:hover { transform: translateY(-3px); border-color: var(--hl); }
+.door h3 { font-size: 1.3rem; margin: 0 0 .5rem; }
+.door p { color: var(--muted); font-size: .94rem; margin: 0 0 1rem; flex: 1; }
+.door .go { font-weight: 700; color: var(--hl); }
+@media (max-width: 960px) { .doors { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .doors { grid-template-columns: 1fr; } }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; list-style: none; margin: 0; padding: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; height: 100%; }
+.card .pic { aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--frame); }
+.card .pic img { width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+.card .body { padding: 1rem 1.15rem 1.2rem; display: flex; flex-direction: column; flex: 1; }
+.card h3 { margin: 0 0 .35rem; font-size: 1.15rem; }
+.card p { margin: 0 0 .9rem; font-size: .93rem; color: var(--muted); flex: 1; }
+.card a.open { font-weight: 700; color: var(--hl); font-size: .93rem; text-decoration: none; align-self: flex-start; }
+.card a.open:hover { text-decoration: underline; }
+.card .then { display: block; font-weight: 400; font-size: .8rem; color: var(--muted); margin-top: .15rem; }
+@media (max-width: 960px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .cards { grid-template-columns: 1fr; } }
+
+.straight { margin: 4.5rem 0 0; padding: 2.5rem 0; background: var(--card); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.straight h2 { margin-bottom: 1.6rem; }
+.straight .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+.straight h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.straight p { margin: 0; color: var(--muted); font-size: .95rem; }
+.straight a { color: var(--hl); font-weight: 600; }
+@media (max-width: 800px) { .straight .cols { grid-template-columns: 1fr; } }
+footer { padding: 2.5rem 0 4rem; color: var(--muted); font-size: .92rem; }
+footer .wrap { display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; }
+footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="hero-bg">
+  <div class="wrap">
+    <nav class="top" aria-label="Main">
+      <a class="brand" href="./"><span class="mark" aria-hidden="true">RP</span>Repo Pages</a>
+      <div class="links">
+        <a href="demo/">Demo</a>
+        <a href="setup/">Set up</a>
+        <a href="{{REPO}}/blob/main/docs/README.md">Docs</a>
+        <a href="{{REPO}}">GitHub</a>
+        <button class="theme-btn" id="theme" type="button" aria-pressed="false">Dark theme</button>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <a class="eyebrow" href="{{REPO}}/releases/tag/{{RELEASE}}">Release {{RELEASE}} &middot; MIT license</a>
+      <h1>{{HEADLINE}}</h1>
+      <p class="sub">{{PITCH}}</p>
+      <p class="tag">{{TAGLINE}}</p>
+      <div class="cta">
+        <a class="btn primary" href="demo/">Open the demo <span aria-hidden="true">&rarr;</span></a>
+        <a class="btn ghost" href="setup/">Set up your site</a>
+      </div>
+      <ul class="proof" aria-label="At a glance">
+        <li>No server</li><li>No frontend build</li><li>One workflow file</li><li>Rebuilds on every push</li>
+      </ul>
+      <figure class="shot">
+        <div class="frame">
+          <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          {{HERO_IMAGES}}
+        </div>
+        <figcaption>The real viewer, open on a fictional company's intranet. Nobody at Initech was consulted about the cover sheet.</figcaption>
+      </figure>
+    </header>
+  </div>
+</div>
+
+<main id="main" tabindex="-1">
+  <section class="wrap" aria-labelledby="h-doors">
+    <h2 id="h-doors">Four ways in</h2>
+    <p class="section-sub">None of them needs an account.</p>
+    <ul class="doors">
+      <li><a class="door" href="demo/">
+        <h3>See it</h3>
+        <p>The demo runs the real viewer and generator over the Initech sample, a parody company intranet. Every change to the viewer, generator or sample rebuilds it.</p>
+        <span class="go">Open the demo <span aria-hidden="true">&rarr;</span></span></a></li>
+      <li><a class="door" href="setup/">
+        <h3>Set it up</h3>
+        <p>The setup page writes the workflow, a <code>repo-pages.json</code> when you change a default, and a Dependabot file when you pin a commit. It runs in your browser and sends nothing anywhere.</p>
+        <span class="go">Open the setup page <span aria-hidden="true">&rarr;</span></span></a></li>
+      <li><a class="door" href="{{REPO}}#publish-with-a-coding-agent">
+        <h3>Ask a coding agent</h3>
+        <p>Paste a prompt into an agent that is open in your repository. It makes the same changes, and it first reviews what would go public, which a workflow cannot judge.</p>
+        <span class="go">Get the prompt <span aria-hidden="true">&rarr;</span></span></a></li>
+      <li><a class="door" href="{{REPO}}/blob/main/docs/README.md">
+        <h3>Read the docs</h3>
+        <p>The documentation index groups every guide by what you want to do: try it, set it up, configure it, or look up an exact key.</p>
+        <span class="go">Open the docs <span aria-hidden="true">&rarr;</span></span></a></li>
+    </ul>
+  </section>
+
+  <section class="wrap" aria-labelledby="h-features">
+    <h2 id="h-features">What a reader gets</h2>
+    <p class="section-sub">Each card is a real file in the demo, and each picture was taken from the demo when this page was built.</p>
+    <ul class="cards">
+{{CARDS}}
+    </ul>
+  </section>
+
+  <section class="straight" aria-labelledby="h-straight">
+    <div class="wrap">
+      <h2 id="h-straight">Before you install</h2>
+      <div class="cols">
+        <div><h3>It publishes what you track</h3><p>It cannot tell a secret from a document, and it shows commit author names and subjects. Read <a href="{{REPO}}#do-not-use-it-if">Do not use it if</a> before you install.</p></div>
+        <div><h3>It checks before it publishes</h3><p>The action refuses a private repository whose site is public, and it names the exact setting when something is missing. <a href="{{REPO}}/blob/main/docs/preflight-refusals.md">Every refusal</a> is listed with its exact message.</p></div>
+        <div><h3>It is not a server</h3><p>The output is static files, and the viewer and its libraries load from the site itself. <a href="{{REPO}}/blob/main/SECURITY.md">SECURITY.md</a> lists what the project treats as in scope.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="{{REPO}}">Repo Pages on GitHub</a>
+    <a href="{{REPO}}/releases/tag/{{RELEASE}}">Release {{RELEASE}}</a>
+    <a href="{{REPO}}/blob/main/CHANGELOG.md">Changelog</a>
+    <span>The Initech sample is a parody of the 1999 film <i>Office Space</i>, and it is not affiliated with the film or its owners.</span>
+  </div>
+</footer>
+
+<script>
+/* The theme button flips between light and dark for this visit. Nothing is stored. */
+(function () {
+  var root = document.documentElement, btn = document.getElementById("theme");
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  function dark() { var t = root.getAttribute("data-theme"); return t ? t === "dark" : mq.matches; }
+  function paint() { btn.setAttribute("aria-pressed", dark() ? "true" : "false"); }
+  btn.addEventListener("click", function () { root.setAttribute("data-theme", dark() ? "light" : "dark"); paint(); });
+  mq.addEventListener("change", function () { if (!root.hasAttribute("data-theme")) paint(); });
+  paint();
+})();
+</script>
+</body>
+</html>
