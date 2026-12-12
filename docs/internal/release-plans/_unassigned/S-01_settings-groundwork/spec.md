@@ -17,25 +17,25 @@ priority: P2
 
 ## Task Summary
 
-**Status:** committed. Every criterion is met on the implementation branch, which waits for the maintainer's review
+**Status:** committed. Every criterion is met in pull request 79, which waits for the maintainer's review
 **Last updated:** 2026-12-12 (UTC) by the implementation session
-**Linked plan:** none. The spec was implemented directly
+**Linked plan:** none. The spec was implemented directly, in pull request 79
 **Open questions:** 0 in this spec. The pull request lists two follow-ups it does not decide
 **Revisions:** 4
 
 ### Acceptance Criteria Fulfillment
 
-- [x] **AC-1** - A pointer press on a settings or doc footer control leaves focus on it with no focus ring · met 2026-12-12, keyboard checks "a click on a Settings option leaves focus on it with no ring" and "a click on the doc footer's A+ leaves focus on it with no ring", in both themes, with a click that focuses the button and one that does not
-- [x] **AC-2** - The next key press after a pointer press shows the standard focus ring · met 2026-12-12, keyboard checks "Tab after a click in Settings shows the standard ring" and "Tab after a click in the doc footer shows the standard ring"
-- [x] **AC-3** - The doc footer's Text group reads A−, A+, then the percent · met 2026-12-12, browser check "the doc footer's Text group reads A−, A+, then the percent"
-- [x] **AC-4** - The Settings Documents text row is an A−, A+, percent stepper over the same four steps · met 2026-12-12, browser checks "Settings document text size reads A−, A+, then the percent" and "Settings document text steps through 80, 100, 120 and 150 percent"
-- [x] **AC-5** - At an end of the steps in Settings, focus moves to the other button · met 2026-12-12, browser check "focus stays on the pressed step button, and moves to the other one at an end" and keyboard check "in Settings, focus moves to the other text button at each end of the steps"
-- [x] **AC-6** - The three document settings are registry entries · met 2026-12-12, browser checks "the document settings are registry entries with unchanged keys", "defaults" and "stored values validated"
-- [x] **AC-7** - Reset and every default read the document defaults from the registry alone · met 2026-12-12, browser checks "Reset reads the document defaults from the registry" and "an invalid stored document value falls back to the registry default"
-- [x] **AC-8** - The outline hides when the page area is narrower than 660px, whatever the window width · met 2026-12-12, keyboard check "a 550px file panel in an 1100px window leaves a 550px page area and hides the outline"
-- [x] **AC-9** - At the default panel width, the outline shows and hides as it does today · met 2026-12-12, keyboard check "with the default file panel, the outline shows in a 1100px window and hides in a 900px one"
-- [x] **AC-10** - A file row's content starts under the chevron of a folder at the same depth · met 2026-12-12, browser check "tree geometry", at every indent mode and Tree text size, with folder icons and type badges on and off
-- [x] **AC-11** - In a tablet-width window, where the file panel is a drawer, the outline shows · met 2026-12-12, keyboard check "in a 768px window, where the file panel is a drawer, the outline shows beside the document"
+- [x] **AC-1** - A pointer press on a settings or doc footer control leaves focus on it with no focus ring · met 2026-12-12 in pull request 79, keyboard checks "a click on a Settings option leaves focus on it with no ring" and "a click on the doc footer's A+ leaves focus on it with no ring", in both themes, with a click that focuses the button and one that does not
+- [x] **AC-2** - The next key press after a pointer press shows the standard focus ring · met 2026-12-12 in pull request 79, keyboard checks "Tab after a click in Settings shows the standard ring" and "Tab after a click in the doc footer shows the standard ring"
+- [x] **AC-3** - The doc footer's Text group reads A−, A+, then the percent · met 2026-12-12 in pull request 79, browser check "the doc footer's Text group reads A−, A+, then the percent"
+- [x] **AC-4** - The Settings Documents text row is an A−, A+, percent stepper over the same four steps · met 2026-12-12 in pull request 79, browser checks "Settings document text size reads A−, A+, then the percent" and "Settings document text steps through 80, 100, 120 and 150 percent"
+- [x] **AC-5** - At an end of the steps in Settings, focus moves to the other button · met 2026-12-12 in pull request 79, browser check "focus stays on the pressed step button, and moves to the other one at an end" and keyboard check "in Settings, focus moves to the other text button at each end of the steps"
+- [x] **AC-6** - The three document settings are registry entries · met 2026-12-12 in pull request 79, browser checks "the document settings are registry entries with unchanged keys", "defaults" and "stored values validated"
+- [x] **AC-7** - Reset and every default read the document defaults from the registry alone · met 2026-12-12 in pull request 79, browser checks "Reset reads the document defaults from the registry" and "an invalid stored document value falls back to the registry default"
+- [x] **AC-8** - The outline hides when the page area is narrower than 660px, whatever the window width · met 2026-12-12 in pull request 79, keyboard check "a 550px file panel in an 1100px window leaves a 550px page area and hides the outline"
+- [x] **AC-9** - At the default panel width, the outline shows and hides as it does today · met 2026-12-12 in pull request 79, keyboard check "with the default file panel, the outline shows in a 1100px window and hides in a 900px one"
+- [x] **AC-10** - A file row's content starts under the chevron of a folder at the same depth · met 2026-12-12 in pull request 79, browser check "tree geometry", at every indent mode and Tree text size, with folder icons and type badges on and off
+- [x] **AC-11** - In a tablet-width window, where the file panel is a drawer, the outline shows · met 2026-12-12 in pull request 79, keyboard check "in a 768px window, where the file panel is a drawer, the outline shows beside the document"
 
 ### Currently In Progress
 
