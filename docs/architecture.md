@@ -26,6 +26,8 @@ flowchart LR
     Page --> Shots["landing/screenshots.mjs"]
     Shots --> Landing
     Landing --> LandingCheck["tests/run_landing_checks.mjs"]
+    Gen --> Docs["landing/build_docs.py: this repository, under noindex"]
+    Docs --> LandingCheck
     LandingCheck --> Live
 ```
 
