@@ -5,7 +5,7 @@ tags: [docs, index, start]
 
 # Repo Pages documentation
 
-Repo Pages turns a git repository into a website where every file is readable and the history is one click away. It needs no server and no frontend build. This page groups the documentation by what you want to do, so you can skip what is not for you.
+Repo Pages turns a git repository into a website where every file is readable and the history is one click away. It needs no server and no frontend build. This page groups the documentation by what you want to do, so you can skip what is not for you. You can read it on GitHub, or on the [docs site](https://projects.prisantlabs.com/repo-pages/docs/#/p/docs/README.md), which is this repository built by Repo Pages.
 
 ## Set up a site
 

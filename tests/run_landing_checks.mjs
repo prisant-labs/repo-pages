@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-/* Check the published site's layout: the landing page at the root, the demo at demo/ and the setup page at setup/.
+/* Check the published site's layout: the landing page at the root, the demo at demo/, the docs at docs/ and the
+   setup page at setup/.
 
    Usage:
      node tests/run_landing_checks.mjs <site>
 
    <site> is the folder .github/workflows/demo.yml uploads. Build it as the workflow does: the demo with
-   --out <site>/demo/index.html, the setup page copied to <site>/setup/, then landing/screenshots.mjs and
-   landing/build_landing.py. The checks read README.md, setup/index.html, docs/features.md and
-   landing/cards.json themselves, so they do not trust the builder's own reading of them.
+   --out <site>/demo/index.html, the docs with landing/build_docs.py --out <site>/docs, the setup page copied
+   to <site>/setup/, then landing/screenshots.mjs and landing/build_landing.py. The checks read README.md,
+   setup/index.html, docs/features.md, docs/README.md and landing/cards.json themselves, so they do not trust the
+   builder's own reading of them.
    Install Playwright first: npm install --no-save --no-package-lock playwright
    RP_BROWSER_CHANNEL and RP_BROWSER_ENGINE work as they do for the other runners. */
 import { createServer } from "node:http";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +22,7 @@ import { launch } from "./browser_engine.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
 const site = resolve(process.argv[2] || join(ROOT, "_site"));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".jpg": "image/jpeg" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".jpg": "image/jpeg", ".png": "image/png", ".md": "text/markdown; charset=utf-8" };
 const problems = [];
 const fail = msg => problems.push(msg);
 
@@ -155,7 +157,38 @@ try {
     const mu = new URL(make || base);
     if (mu.pathname !== "/setup/" || mu.hash !== "#preset=docs") fail(`The demo bar's "Make a site like this" goes to ${make}, not /setup/#preset=docs`);
     else if (await status(mu.origin + mu.pathname) !== 200) fail("The demo bar's setup link is missing");
+    const docsLink = await demo.evaluate(() => [...document.querySelectorAll(".demo-bar nav a")].find(a => a.textContent.trim() === "Docs")?.href || "");
+    if (docsLink !== base + "docs/#/p/docs/README.md") fail(`The demo bar's Docs link goes to ${docsLink}, not /docs/#/p/docs/README.md`);
     await demo.close();
+  }
+
+  // The docs site: this repository built by Repo Pages, under noindex until the announcement (PD5), without the files
+  // decision PD2 leaves out, and opening on the docs index route (PD12).
+  const docs = base + "docs/";
+  if (await status(docs) !== 200) fail("There is no docs site at /docs/. Build it with landing/build_docs.py");
+  else {
+    // Read from the raw file, not the DOM, because a search engine reads the file.
+    if (!/<meta name="robots" content="noindex"/.test(await (await fetch(docs)).text())) fail("The docs site lacks noindex, which it keeps until the announcement");
+    const paths = ((await (await fetch(docs + "site-data.json")).json()).files || []).map(f => f.path);
+    if (!paths.includes("docs/README.md")) fail("The docs site does not publish docs/README.md, its index");
+    for (const p of paths) {
+      if (p === "docs/ideas.md" || p.startsWith("docs/internal/")) fail(`The docs site publishes ${p}, which decision PD2 leaves out`);
+      // A raw page is served as itself, with no noindex and no sandbox. .github/repo-pages.json leaves them out.
+      if (/\.(x?html?|svg|xml)$/i.test(p)) fail(`The docs site publishes ${p}, a page that would be served without noindex`);
+    }
+    const internal = readdirSync(join(ROOT, "docs", "internal", "decisions")).find(n => n.endsWith(".md"));
+    for (const p of ["docs/ideas.md", `docs/internal/decisions/${internal}`])
+      if (await status(docs + p) !== 404) fail(`The docs site serves ${p}, which decision PD2 leaves out`);
+    const want = (/^# (.+)$/m.exec(readFileSync(join(ROOT, "docs", "README.md"), "utf8")) || [])[1];
+    const tab = await browser.newPage();
+    const docErrors = [];
+    tab.on("pageerror", e => docErrors.push(e.message));
+    await tab.goto(docs + "#/p/docs/README.md");
+    await tab.waitForFunction(() => document.querySelector(".md-body h1"), null, { timeout: 15000 }).catch(() => {});
+    const heading = await tab.evaluate(() => document.querySelector(".md-body h1")?.textContent.trim() || "");
+    if (heading !== want) fail(`The docs index route shows "${heading}", not docs/README.md's "${want}"`);
+    for (const e of docErrors) fail(`Docs site error: ${e}`);
+    await tab.close();
   }
 } finally {
   await browser.close();
