@@ -939,8 +939,8 @@ function loadRefs() {
 /* ───────────── Markdown: pinned marked + DOMPurify, loaded on first use ───────────── */
 //   marked 18.4.0: lib/marked.umd.js, sha256 ab94b9fb8f0be18b3f0e3e25982653014149e36edde6a16367e327f10e273bdc
 const MARKED_SRC = "_viewer/vendor/marked-18.4.0.umd.js";
-//   DOMPurify 3.5.0: dist/purify.min.js, sha256 f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67
-const PURIFY_SRC = "_viewer/vendor/purify-3.5.0.min.js";
+//   DOMPurify 3.5.1: dist/purify.min.js, sha256 a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64
+const PURIFY_SRC = "_viewer/vendor/purify-3.5.1.min.js";
 let mdLibs = null;
 function loadScript(src) {
   return new Promise((resolve, reject) => { const s = document.createElement("script"); s.src = src; s.onload = resolve; s.onerror = () => reject(new Error("Could not load " + src)); document.head.appendChild(s); });
@@ -952,14 +952,14 @@ function loadMarkdownLibs() {
 }
 
 /* ───────────── Mermaid diagrams: the pinned tiny build, run in a sandboxed frame on the first page that has one ───────────── */
-//   @mermaid-js/tiny 12.4.0: dist/mermaid.tiny.js, sha256 a8dfc9308a24d5615530800936a4837391746c9c0d9271a4f6e9fc6e45f7eb6f
+//   @mermaid-js/tiny 12.4.1: dist/mermaid.tiny.js, sha256 b600fd4cc8927eb4f8f0b2883bfcd864d3575a983d07a44e243c949bdd3ea27f
 // The generator copies it only into a site whose Markdown holds a diagram, so it can be missing: a diagram then shows its source.
 // The library never runs in this page. It runs in one long-lived frame, sandboxed without allow-same-origin, whose
 // Content-Security-Policy blocks every load. Mermaid fetches what a diagram names while it lays the diagram out, so
 // the frame is where that has to stop. The frame sends back SVG text. This page sanitizes it and shows it as an <img>
 // of a data: URL. A browser draws an SVG image with no script, no outside loads and no styles that reach the page, and a
 // data: URL has no origin of its own, so the drawing cannot run on this site's origin even when it is opened by itself.
-const MERMAID_SRC = "_viewer/vendor/mermaid-12.4.0.tiny.js";
+const MERMAID_SRC = "_viewer/vendor/mermaid-12.4.1.tiny.js";
 const MERMAID_MAX_TEXT = 50000, MERMAID_MAX_EDGES = 500, MERMAID_TIMEOUT = 8000, MERMAID_MAX_STYLE_LINE = 500, MERMAID_MAX_STYLE_TOTAL = 5000;
 // Layout time grows faster than the text: 1,000 class relations took 3.5 seconds in Edge, and 300 nested states 6.4.
 const MERMAID_MAX_STATEMENTS = 1000, MERMAID_MAX_DEPTH = 100, MERMAID_MAX_DRAWN = 20000, MERMAID_GANTT_MIN = 700;
