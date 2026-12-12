@@ -43,7 +43,7 @@ Defaults are in bold. Every key uses the `rp.` prefix.
 | Tree | Reveal the open file | Toggle | **On**, Off | `rp.tree.reveal` |
 | Lists | Start on tab | 5 options | **Folders**, New, Updated, Authors, History | `rp.nav.defaultTab` |
 | Lists | New and Updated show | 4 options | **Latest**, 7d, 30d, 90d | `rp.nav.recentDays` |
-| Documents | Text size | 4 options | S 80%, **M 100%**, L 120%, XL 150% | `rp.md.textScale` |
+| Documents | Text size | 4 options, stepped with A− and A+ | 80%, **100%**, 120%, 150% | `rp.md.textScale` |
 | Documents | Width | 3 options | Narrow, **Normal**, Full | `rp.md.width` |
 | Documents | Doc theme | 3 options | **Match**, Light, Dark | `rp.md.theme` |
 | Map | Color | 2 options in the map's toolbar | **File type**, Last change | `rp.map.color` |
@@ -53,7 +53,7 @@ Defaults are in bold. Every key uses the `rp.` prefix.
 
 - `rp.theme` stores `"light"`, `"dark"` or `"system"`. The script in `<head>` that applies the theme before first paint accepts only `"light"` and `"dark"`, so `"system"` sets no theme attribute and the CSS follows the operating system.
 - Values are stored as JSON. `rp.nav.recentDays` holds a number (`0`, `7`, `30` or `90`), and `0` means Latest. The Interface and Tree text scales hold `0.9`, `1`, `1.1` or `1.25`. The document text scale holds `0.8`, `1`, `1.2` or `1.5`.
-- Each setting has one registry entry with its storage key, validator and default. Reset reads its defaults from that registry, so a new setting is reset without extra code. The three document settings, Text size, Width and Doc theme, are the exception: they keep their own validators beside the Markdown reader controls, and Reset sets their defaults by name. Folding them into the registry is parked until the settings redesign.
+- Each setting has one registry entry with its storage key, validator and default, and that includes the three document settings, Text size, Width and Doc theme. Reset reads every default from the registry, and so does the fallback for an invalid stored value, so a new setting is reset and validated without extra code. The document settings kept their storage keys and values when they moved into the registry, so a reader's stored choices still apply.
 - A stored value that fails its validator gives the default. This includes values from an earlier design, such as an icon color of `"amber"`.
 
 ## Footer
@@ -70,7 +70,7 @@ The popover has four sections: Appearance, Tree, Lists and Documents. [design.md
 | Close | The × button, Esc, or a click on the part of the panel outside the popover. After Esc, focus returns to the gear |
 | Focus on open | The first selected option, which is the Theme row's selected option |
 | Applying a change | Each change applies at once and is saved at once. There is no Save button |
-| Focus after a change | Focus stays on the pressed control, even though the body is rebuilt |
+| Focus after a change | Focus stays on the pressed control, even though the body is rebuilt. After a pointer press, the control shows no focus ring until the reader presses a key. See [Keyboard and screen readers](#keyboard-and-screen-readers) |
 | Scroll after a change | The body keeps its scroll position. Opening the popover starts at the top |
 | Sub-options | Stripes and Strength appear only while Alternating row colors is on. Style and Color appear only while Folder icons is on. Their values are kept while hidden |
 | Tall content | The body scrolls once the settings are taller than the panel. The header and the Reset footer stay in place |
@@ -172,13 +172,13 @@ Every second visible row gets a stripe, counted from the top of the list after e
 
 ### Folder icons
 
-An icon sits between the chevron and the folder name, and it switches between closed and open with the folder. The chevron stays. File rows do not move, because a file's badge already sits in the same column as the folder icon.
+An icon sits between the chevron and the folder name, and it switches between closed and open with the folder. The chevron stays. File rows do not move, because a file row's content starts under the chevron of a folder at the same depth, whether icons are on or off.
 
 Icons apply to tree rows only. Breadcrumb menus and folder pages keep their own folder icon.
 
 ### File type badges and item counts
 
-Each toggle hides its element inside the sidebar's list. Badges and counts elsewhere stay, such as the header row badge and the counts in breadcrumb menus. Hiding badges moves file names left to the position the badge held. Nothing else shifts.
+Each toggle hides its element inside the sidebar's list. Badges and counts elsewhere stay, such as the header row badge and the counts in breadcrumb menus. Hiding badges moves file names left to the position the badge held, under the chevron of a folder at the same depth. Nothing else shifts.
 
 ### Wrap long names
 
@@ -209,6 +209,8 @@ The tab that is active when the site loads. Choosing an option does not switch t
 
 These three rows edit the same values as the doc footer. Both places stay in step, and the reader's scroll position is kept when text or width changes. The behavior of each value is in [Markdown reader controls](#markdown-reader-controls).
 
+Text size is the doc footer's stepper: A−, A+, then the percent, over the same four steps. Stepping it changes the size by one step, and the buttons are disabled at the ends, as in the footer. The row is a group named "Text size". Interface text and Tree text keep their S, M, L and XL options, because a stepper for them is rejected under [Deliberately left out](#deliberately-left-out).
+
 The popover offers Match, Light and Dark directly for Doc theme. The doc footer keeps its sun and moon buttons, where picking the theme the interface already has means Match.
 
 ## Markdown reader controls
@@ -217,11 +219,11 @@ A footer at the bottom of every rendered Markdown document has three groups, sep
 
 | Group | Controls | Values | Default | Where it applies |
 |---|---|---|---|---|
-| **Text** | A−, the current percent, A+ | 80, 100, 120, 150% | 100% | Full-page documents and the notes panels |
+| **Text** | A−, A+, then the current percent | 80, 100, 120, 150% | 100% | Full-page documents and the notes panels |
 | **Width** | Narrow, Normal, Full (icon buttons with tooltips) | Narrow 720px, Normal 1600px, Full (no limit) | Normal | Full-page documents only |
 | **Doc theme** | Sun, Moon | Stored as `match`, `light` or `dark` | `match` (follows the interface theme) | Every rendered document, independent of the interface theme |
 
-- **A− and A+ are disabled at the ends** of the step list.
+- **A− and A+ are disabled at the ends** of the step list. Both buttons are described by the percent, so a screen reader hears the new size when focus returns to the button.
 - **Text size is one multiplier.** Every fixed font size in the Markdown styles multiplies `--md-text-scale`.
 - **Width is one attribute** on the root, `data-md-width`. Normal width is its own property, `--md-max-width: 1600px`.
 - **The reader keeps their place.** Before a text or width change, the viewer finds the first block whose bottom is below the top of the view. It notes how much of that block is above the view, as a fraction. After the change, it scrolls so the same block has the same fraction above the view.
@@ -230,7 +232,11 @@ A footer at the bottom of every rendered Markdown document has three groups, sep
 
 ### "On this page" outline
 
-A right-hand outline sits beside full-page Markdown documents and is 280px wide. It lists `h2` and `h3` headings, with `h3` indented, and highlights the section in view. It is hidden below 960px wide and follows the document theme.
+A right-hand outline sits beside full-page Markdown documents and is 280px wide. It lists `h2` and `h3` headings, with `h3` indented, and highlights the section in view. It follows the document theme.
+
+The outline is hidden while the page area is 660px wide or narrower. The page area is the width beside the file panel. It is the whole window when the panel is collapsed, and in a window of 860px or less, where the panel is a drawer. The rule follows the page area and not the window, so a wide file panel hides the outline and collapsing the panel brings it back. With the default 300px panel, the outline hides in a window of 960px or less, as it did when the rule followed the window. It shows in a drawer window from 661px to 860px, such as a 768px tablet, and in a window from 861px to 959px with the panel collapsed. [S-01 (settings groundwork)](internal/release-plans/_unassigned/S-01_settings-groundwork/spec.md) records the choice of 660px, under D1 (outline threshold).
+
+The Hide outline button in the header row is hidden in a window of 860px or less, as before, so in the drawer range the outline cannot be hidden.
 
 ## Other remembered state
 
@@ -272,7 +278,8 @@ These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real ke
 - **Popovers.** The info and Referenced by popovers are dialogs named "File info" and "Referenced by N files". Opening one moves focus into it. Esc, or Tab past the last item, or Shift+Tab past the first, closes it and returns focus to its button.
 - **Focus after a route change.** The header row is rebuilt on every route, so a focused Next, Previous, counter or panel button is found again by its id. When Next becomes disabled, focus moves to Previous. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
 - **Settings.** The close button, Esc and a click on the backdrop each return focus to the gear. The panel is not modal, so Tab can leave it without closing it.
-- **Doc footer.** When A+ or A− reaches its limit and becomes disabled, focus moves to the other one.
+- **Doc footer and the Text size stepper.** When A+ or A− reaches its limit and becomes disabled, focus moves to the other one, in the doc footer and in Settings alike.
+- **Focus after a pointer press.** Settings and the doc footer redraw after a change and put focus back on the pressed button. After a pointer press, that button shows no focus ring, because its selected style already marks it. The ring stays hidden only until the reader presses a key, so Tab, Enter or any other key brings it back at once. The rule covers buttons in Settings and the doc footer, and the Custom indentation field keeps its ring. Without it, browsers ring the redrawn button whenever the click itself focused nothing, which is how Safari and Firefox treat a button click on macOS.
 - **Announcements.** A route change puts "Opened" and the page name in a hidden status region. The toast is a polite status, and error banners are alerts. The search page's count goes to a second hidden status region in the page shell, which updates after typing pauses for half a second, because the page itself is redrawn on every keystroke. The CSV filter's row count is a polite status that keeps its element.
 - **Names that hold at every width.** The Find button is labeled "Find files", because its text is hidden on a phone. The breadcrumb is a `nav` named "Folder path", and it is hidden when empty. The map's drawing container is a group named "Map of" and the folder. A link inside a page's content, such as a link in a rendered Markdown file, moves focus to the content when it opens a route.
 - **Images.** A Markdown image with no `alt` attribute gets its file name. An empty `alt`, which `![](x)` gives, marks the image as decoration and is kept.

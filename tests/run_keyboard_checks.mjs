@@ -4,7 +4,8 @@
    tests/browser_checks.js runs inside the page, so it can only send synthetic events and cannot Tab.
    These checks press real keys through Playwright: skip links, the hidden panel, the phone drawer,
    the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, the CSV chart plot and its Sort by value button, outline focus,
-   the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer,
+   the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer and the Settings
+   text stepper, focus after a pointer press, the outline's page-area rule at several window and file panel widths,
    and visible focus rings in light, dark and forced-colors modes. docs/settings-spec.md has the rules.
 
    It needs the Initech demo, because it opens the sample's files by path.
@@ -254,7 +255,85 @@ try {
   a = await page.evaluate(() => ({ text: document.activeElement.dataset.mdtext, tag: document.activeElement.tagName }));
   check("focus stays in the doc footer when A+ reaches its limit", a.text === "-1", JSON.stringify(a));
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Enter"); await page.waitForTimeout(80); }
-  await page.evaluate(() => { mdTextScale = 1; save(KEYS.mdTextScale, 1); applyMdReaderPrefs(); renderFooters(); });
+  await page.evaluate(() => document.getElementById("settingsReset").click()); // back to the defaults
+
+  // The Settings document text stepper with real keys: Enter steps, and at an end focus moves to the other button.
+  {
+    const stepFocus = () => page.evaluate(() => { const a = document.activeElement; return { text: a.dataset.mdtext, inStepper: !!a.closest("#settingsBody .settings-stepper"), pct: (document.querySelector("#settingsBody .settings-stepper .md-text-pct") || {}).textContent }; });
+    const enabled = dir => page.evaluate(d => { const b = document.querySelector(`#settingsBody .settings-stepper [data-mdtext="${d}"]`); return !!b && !b.disabled; }, dir);
+    await page.evaluate(() => document.getElementById("settingsBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+    if (await keyFocus(page, '#settingsBody .settings-stepper [data-mdtext="1"]')) {
+      for (let i = 0; i < 6 && await enabled(1); i++) { await page.keyboard.press("Enter"); await page.waitForTimeout(80); }
+      const top = await stepFocus();
+      for (let i = 0; i < 6 && await enabled(-1); i++) { await page.keyboard.press("Enter"); await page.waitForTimeout(80); }
+      const bottom = await stepFocus();
+      check("in Settings, focus moves to the other text button at each end of the steps", top.inStepper && top.text === "-1" && top.pct === "150%" && bottom.inStepper && bottom.text === "1" && bottom.pct === "80%", JSON.stringify([top, bottom]));
+    } else check("in Settings, focus moves to the other text button at each end of the steps", false, "no Settings text stepper");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+    await page.evaluate(() => document.getElementById("settingsReset").click()); // back to the defaults
+  }
+
+  // A pointer press on a control that Settings or the doc footer redraws leaves focus on it with no ring, and the next
+  // Tab shows the standard ring on the control it reaches, in both themes. Real mouse clicks, because the browser
+  // decides whether focus is visible from the last input. Safari and Firefox on macOS do not focus a button on a click,
+  // and then every engine rings the control the redraw focuses, so the checks also run with a click that focuses nothing.
+  for (const theme of ["light", "dark"]) for (const click of ["focusing", "macOS"]) {
+    await page.evaluate(([t, mac]) => {
+      PREFS.theme = t; applyTheme();
+      if (mac && !window.rpMacClick) { window.rpMacClick = e => { if (e.target.closest("button")) e.preventDefault(); }; document.addEventListener("mousedown", window.rpMacClick, true); }
+      if (!mac && window.rpMacClick) { document.removeEventListener("mousedown", window.rpMacClick, true); window.rpMacClick = null; }
+    }, [theme, click === "macOS"]);
+    const how = `in ${theme}, with a ${click === "macOS" ? "macOS click that focuses nothing" : "click that focuses the button"}`;
+    const pressed = sel => page.evaluate(s => { const a = document.activeElement; return { on: a.matches(s), outline: getComputedStyle(a).outlineStyle, visible: a.matches(":focus-visible") }; }, sel);
+    const ringAfterTab = async () => {
+      await page.keyboard.press("Tab");
+      const to = await page.evaluate(() => { document.querySelectorAll("[data-rp-probe]").forEach(e => e.removeAttribute("data-rp-probe")); const a = document.activeElement; a.setAttribute("data-rp-probe", ""); return a.dataset.pref || a.dataset.mdwidth || a.id || a.className; });
+      return { ...(await page.evaluate(RING, "[data-rp-probe]")), to };
+    };
+    const option = '#settingsBody [data-pref="density"][data-val="comfortable"]';
+    await page.click("#settingsBtn"); await page.waitForTimeout(150);
+    await page.click(option); await page.waitForTimeout(80);
+    const opt = await pressed(option), optTab = await ringAfterTab();
+    check(`${how}, a click on a Settings option leaves focus on it with no ring`, opt.on && opt.outline === "none", JSON.stringify(opt));
+    check(`${how}, Tab after a click in Settings shows the standard ring`, optTab.ok, JSON.stringify(optTab));
+    await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+    await page.evaluate(t => { document.getElementById("settingsReset").click(); PREFS.theme = t; applyTheme(); }, theme);
+    const plus = '.md-footer [data-mdtext="1"]';
+    await page.click(plus); await page.waitForTimeout(80);
+    const foot = await pressed(plus), footTab = await ringAfterTab();
+    check(`${how}, a click on the doc footer's A+ leaves focus on it with no ring`, foot.on && foot.outline === "none", JSON.stringify(foot));
+    check(`${how}, Tab after a click in the doc footer shows the standard ring`, footTab.ok, JSON.stringify(footTab));
+    await page.evaluate(() => document.getElementById("settingsReset").click()); // back to the defaults
+  }
+  await page.evaluate(() => { PREFS.theme = "system"; applyTheme(); document.querySelectorAll("[data-rp-probe]").forEach(e => e.removeAttribute("data-rp-probe")); if (window.rpMacClick) document.removeEventListener("mousedown", window.rpMacClick, true); });
+
+  // The "On this page" outline follows the page area, the width beside the file panel, and hides at 660px or less.
+  {
+    const tocAt = () => page.evaluate(() => {
+      const t = document.querySelector(".toc"), body = document.getElementById("mainBody"), col = document.querySelector(".doc-wrap .md-body");
+      return { shown: !!t && getComputedStyle(t).display !== "none", page: Math.round(document.querySelector(".main-content").getBoundingClientRect().width), column: col ? Math.round(col.getBoundingClientRect().width) : 0, sideways: body.scrollWidth > body.clientWidth };
+    });
+    const at = async (w, settle = 350) => { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(settle); return tocAt(); };
+    await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc"));
+    const w1100 = await at(1100), w900 = await at(900);
+    check("with the default file panel, the outline shows in a 1100px window and hides in a 900px one", w1100.shown && w1100.page === 800 && !w900.shown, JSON.stringify([w1100, w900]));
+    await at(1100);
+    await keyFocus(page, "#navResize");
+    for (let i = 0; i < 13; i++) await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(250);
+    const wide = await tocAt();
+    check("a 550px file panel in an 1100px window leaves a 550px page area and hides the outline", wide.page === 550 && !wide.shown, JSON.stringify(wide));
+    await keyFocus(page, "#mainBody"); await page.keyboard.press("["); await page.waitForTimeout(450);
+    const folded = await tocAt(), folded900 = await at(900, 250);
+    check("collapsing the file panel gives the page area the window and brings the outline back, at 1100px and 900px", folded.shown && folded.page === 1100 && folded900.shown && folded900.page === 900, JSON.stringify([folded, folded900]));
+    await at(1100); await keyFocus(page, "#mainBody"); await page.keyboard.press("["); await page.waitForTimeout(450);
+    await page.dblclick("#navResize"); await page.waitForTimeout(150);
+    const tablet = await at(768), low = await at(661), under = await at(660), phone = await at(375);
+    check("in a 768px window, where the file panel is a drawer, the outline shows beside the document", tablet.shown && tablet.page === 768 && !tablet.sideways, JSON.stringify(tablet));
+    check("in the drawer range the outline shows from a 661px window and hides at 660px and on a phone", low.shown && !under.shown && !phone.shown, JSON.stringify([low, under, phone]));
+    console.log(`outline column widths: 768px window ${tablet.column}px, 661px window ${low.column}px, 1100px window ${w1100.column}px`);
+    await at(1280, 300);
+  }
 
   // The file tree: one Tab stop, the arrow keys, Enter and Space, and focus kept across rebuilds.
   {
