@@ -9,7 +9,7 @@ It runs the real generator and viewer on this repository, as the action would, s
 site is the product working on a real repository. What gets published is decided by
 .github/repo-pages.json, like any adopter's site, so a local build and the published one match.
 The build then adds a noindex tag to the site's one page, as the landing page, the demo and the
-setup page carry until the project is announced (decision PD5). It stops if the tag cannot go in
+setup page carry until the project is announced. It stops if the tag cannot go in
 exactly once, or if the clone is shallow, because a shallow clone gives every file the same date.
 
   python landing/build_docs.py --out _site/docs

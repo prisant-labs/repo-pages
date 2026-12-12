@@ -162,8 +162,8 @@ try {
     await demo.close();
   }
 
-  // The docs site: this repository built by Repo Pages, under noindex until the announcement (PD5), without the files
-  // decision PD2 leaves out, and opening on the docs index route (PD12).
+  // The docs site: this repository built by Repo Pages, under noindex until the announcement, without the internal
+  // records or docs/ideas.md, and opening on the docs index route.
   const docs = base + "docs/";
   if (await status(docs) !== 200) fail("There is no docs site at /docs/. Build it with landing/build_docs.py");
   else {
@@ -172,13 +172,13 @@ try {
     const paths = ((await (await fetch(docs + "site-data.json")).json()).files || []).map(f => f.path);
     if (!paths.includes("docs/README.md")) fail("The docs site does not publish docs/README.md, its index");
     for (const p of paths) {
-      if (p === "docs/ideas.md" || p.startsWith("docs/internal/")) fail(`The docs site publishes ${p}, which decision PD2 leaves out`);
+      if (p === "docs/ideas.md" || p.startsWith("docs/internal/")) fail(`The docs site publishes ${p}, which is not a reader doc`);
       // A raw page is served as itself, with no noindex and no sandbox. .github/repo-pages.json leaves them out.
       if (/\.(x?html?|svg|xml)$/i.test(p)) fail(`The docs site publishes ${p}, a page that would be served without noindex`);
     }
     const internal = readdirSync(join(ROOT, "docs", "internal", "decisions")).find(n => n.endsWith(".md"));
     for (const p of ["docs/ideas.md", `docs/internal/decisions/${internal}`])
-      if (await status(docs + p) !== 404) fail(`The docs site serves ${p}, which decision PD2 leaves out`);
+      if (await status(docs + p) !== 404) fail(`The docs site serves ${p}, which is not a reader doc`);
     const want = (/^# (.+)$/m.exec(readFileSync(join(ROOT, "docs", "README.md"), "utf8")) || [])[1];
     const tab = await browser.newPage();
     const docErrors = [];
