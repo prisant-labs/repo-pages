@@ -29,6 +29,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 ### Documentation
 
 - Added `docs/README.md`, an index of the documentation grouped by what a reader wants to do.
+- Added [decision 0005 (docs site)](docs/internal/decisions/0005-docs-site.md), which records why the docs site is this repository built by Repo Pages, what it leaves out, and how every page drops `noindex` at the announcement.
 - Made each question in the README's FAQ a heading, so every answer has its own link. The FAQ section's own link is unchanged.
 
 ## [1.5.2] - 2026-12-04

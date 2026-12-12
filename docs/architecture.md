@@ -220,7 +220,7 @@ What the site leaves out lives in `.github/repo-pages.json`, not in the workflow
 - `**/*.html`. A raw HTML file is served as itself, without `noindex`: `viewer/index.html` would be an indexable page, and the landing template and the setup page would be second copies.
 - `viewer/vendor/*.js`. Those libraries are already in the site's `_viewer/vendor/`, and Mermaid alone is 3.07 MB.
 
-The site has no home-page key, so every link to it opens the `#/p/docs/README.md` route. A key that picks the home page would be a public setting, and nothing needs one yet. The landing page, the demo bar and the README link there. The site's own home page is the generator's usual overview.
+The site has no home-page key, so every link to it opens the `#/p/docs/README.md` route. A key that picks the home page would be a public setting, and nothing needs one yet. The landing page, the demo bar and the README link there. The site's own home page is the generator's usual overview. [Decision 0005 (docs site)](internal/decisions/0005-docs-site.md) records the options, the choices and the steps for removing `noindex` at the announcement.
 
 ## Continuous integration
 
