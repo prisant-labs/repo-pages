@@ -458,6 +458,26 @@ class PrivateSiteTests(unittest.TestCase):
         self.assertEqual(calls, ["repos/owner/name", "repos/owner/name/pages"])
 
 
+class RefusalTableTests(unittest.TestCase):
+    def test_the_committed_table_matches_the_preflight(self):
+        spec = importlib.util.spec_from_file_location("refusal_table", SCRIPT.parent / "refusal_table.py")
+        table = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(table)
+        committed = table.OUT.read_text(encoding="utf-8")
+        self.assertEqual(committed, table.render(), "docs/preflight-refusals.md is out of date. Run: python generator/refusal_table.py")
+
+    def test_every_refusal_says_nothing_was_published(self):
+        spec = importlib.util.spec_from_file_location("refusal_table", SCRIPT.parent / "refusal_table.py")
+        table = importlib.util.module_from_spec(spec)
+        assert spec and spec.loader
+        spec.loader.exec_module(table)
+        stops = [m for _, _, m in table.VISIBILITY if m]
+        self.assertGreaterEqual(len(stops), 6)
+        for messages in stops:
+            self.assertIn("Nothing was published.", messages[0])
+
+
 class PreflightMainTests(unittest.TestCase):
     """CI runs the action in build-only mode, so preflight never runs there. These cover the wiring."""
 

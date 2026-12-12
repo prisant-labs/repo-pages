@@ -2,11 +2,13 @@
 
 # [Repo Pages](https://github.com/prisant-labs/repo-pages)
 
+<!-- pitch:start. The landing page at /repo-pages/ is built from the two paragraphs between these markers. Keep them plain text with ** for bold. -->
 **A website for any git repository, where every file is readable and the history is one click away. It needs no server and no frontend build.**
 
 repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tables and charts and highlights code. It builds its folder tree and its New, Updated, Authors and History tabs from your commits. Publishing takes one small workflow file, and the site rebuilds on every push.
+<!-- pitch:end -->
 
-[**Live demo**](https://projects.prisantlabs.com/repo-pages/) &nbsp;·&nbsp; [**What it is**](#-what-this-is) &nbsp;·&nbsp; [**Publish yours**](#publish-in-four-commands) &nbsp;·&nbsp; [**Agent prompt**](#publish-with-a-coding-agent) &nbsp;·&nbsp; [**Updates**](#get-updates) &nbsp;·&nbsp; [**FAQ**](#-faq) &nbsp;·&nbsp; [**Docs**](#-documentation)
+[**Live demo**](https://projects.prisantlabs.com/repo-pages/demo/) &nbsp;·&nbsp; [**What it is**](#-what-this-is) &nbsp;·&nbsp; [**Publish yours**](#publish-in-four-commands) &nbsp;·&nbsp; [**Agent prompt**](#publish-with-a-coding-agent) &nbsp;·&nbsp; [**Updates**](#get-updates) &nbsp;·&nbsp; [**FAQ**](#-faq) &nbsp;·&nbsp; [**Docs**](#-documentation)
 
 <p>
   <a href="https://github.com/prisant-labs/repo-pages/issues/new?template=bug_report.yml">Report a Bug</a>
@@ -18,7 +20,7 @@ repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tabl
   <img src="https://img.shields.io/badge/status-active-success?style=flat-square" alt="Status: Active">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
   <a href="https://github.com/prisant-labs/repo-pages/releases"><img src="https://img.shields.io/badge/release-v1.5.2-blue?style=flat-square" alt="Latest release v1.5.2"></a>
-  <a href="https://projects.prisantlabs.com/repo-pages/"><img src="https://img.shields.io/badge/demo-live-success?style=flat-square" alt="Live demo"></a>
+  <a href="https://projects.prisantlabs.com/repo-pages/demo/"><img src="https://img.shields.io/badge/demo-live-success?style=flat-square" alt="Live demo"></a>
   <a href="https://github.com/prisant-labs/repo-pages/actions/workflows/demo.yml"><img src="https://github.com/prisant-labs/repo-pages/actions/workflows/demo.yml/badge.svg" alt="Demo workflow status"></a>
   <img src="https://img.shields.io/badge/server-none-brightgreen?style=flat-square" alt="Server: none">
   <img src="https://img.shields.io/badge/frontend%20build-none-brightgreen?style=flat-square" alt="Frontend build: none">
@@ -27,7 +29,7 @@ repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tabl
   <a href="https://github.com/prisant-labs/repo-pages/actions/workflows/demo.yml"><img src="https://img.shields.io/github/actions/workflow/status/prisant-labs/repo-pages/demo.yml?branch=main&label=checks&style=flat-square" alt="Checks on main"></a>
 </p>
 
-<a href="https://projects.prisantlabs.com/repo-pages/"><img src="docs/screenshots/overview.png" alt="The repo-pages viewer showing a fictional company's repository: a folder tree on the left, a rendered Markdown policy in the center, and an outline on the right."></a>
+<a href="https://projects.prisantlabs.com/repo-pages/demo/"><img src="docs/screenshots/overview.png" alt="The repo-pages viewer showing a fictional company's repository: a folder tree on the left, a rendered Markdown policy in the center, and an outline on the right."></a>
 
 ---
 
@@ -90,7 +92,7 @@ flowchart LR
 
 ### Try the demo
 
-**[Open the live demo](https://projects.prisantlabs.com/repo-pages/).** It runs the real viewer and generator over the [Initech sample](examples/README.md), a parody company intranet. Every change to the viewer, generator or sample rebuilds it, so it always shows the latest version.
+**[Open the live demo](https://projects.prisantlabs.com/repo-pages/demo/).** It runs the real viewer and generator over the [Initech sample](examples/README.md), a parody company intranet. Every change to the viewer, generator or sample rebuilds it, so it always shows the latest version.
 
 Things to try:
 
@@ -415,7 +417,7 @@ It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on 
 
 | If you want to... | Start here |
 |---|---|
-| See it working | The [live demo](https://projects.prisantlabs.com/repo-pages/) |
+| See it working | The [live demo](https://projects.prisantlabs.com/repo-pages/demo/) |
 | Publish your repository | [Four commands](#publish-in-four-commands) or [a coding agent](#publish-with-a-coding-agent) |
 | Choose options in a form | The [setup page](https://projects.prisantlabs.com/repo-pages/setup/) |
 | Control how updates arrive | [Get updates](#get-updates) |
@@ -458,12 +460,13 @@ It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on 
 |---|---|
 | **Latest release** | [v1.5.2](https://github.com/prisant-labs/repo-pages/releases/tag/v1.5.2) |
 | **Install** | One workflow file, using `prisant-labs/repo-pages@v1` |
-| **Live demo** | [projects.prisantlabs.com/repo-pages](https://projects.prisantlabs.com/repo-pages/), rebuilt from `main` |
+| **Website** | [projects.prisantlabs.com/repo-pages](https://projects.prisantlabs.com/repo-pages/), a landing page built from this README's opening |
+| **Live demo** | [projects.prisantlabs.com/repo-pages/demo](https://projects.prisantlabs.com/repo-pages/demo/), rebuilt from `main` |
 | **Setup page** | [projects.prisantlabs.com/repo-pages/setup](https://projects.prisantlabs.com/repo-pages/setup/), one HTML file published with the demo |
 | **Viewer** | One HTML file, plus `marked`, DOMPurify and Mermaid's tiny build at pinned versions |
 | **Generator** | One Python script, using only the standard library |
 | **Sample** | 88 parody files and a script of 41 commits |
-| **Checks** | Generator tests, a render check, the browser and keyboard checks and a setup page check, required on every pull request |
+| **Checks** | Generator tests, a render check, the browser and keyboard checks, a setup page check and a landing page check, required on every pull request |
 | **License** | [MIT](LICENSE) |
 
 ### Repo structure

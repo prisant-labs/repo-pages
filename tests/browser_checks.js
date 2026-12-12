@@ -2284,7 +2284,7 @@ window.rpChecks = async function rpChecks() {
         check("the demo bar sits after the two skip links and before the layout",
           kids[0].id === "skipContent" && kids[1].id === "skipTree" && kids[2] === bar && kids[3] === lay, kids.slice(0, 4).map(e => e.id || e.className).join());
         check("the demo bar is a named region with its three links", bar.getAttribute("role") === "region" && !!bar.getAttribute("aria-label") &&
-          [...bar.querySelectorAll("nav a")].map(a => a.getAttribute("href")).join() === `setup/#preset=docs,${PROJECT},${PROJECT}/tree/main/docs`,
+          [...bar.querySelectorAll("nav a")].map(a => a.getAttribute("href")).join() === `../setup/#preset=docs,${PROJECT},${PROJECT}/tree/main/docs`,
           [...bar.querySelectorAll("nav a")].map(a => a.getAttribute("href")).join());
         const fits = () => { const b = bar.getBoundingClientRect(), l = lay.getBoundingClientRect(); return { top: Math.round(l.top - (bar.hidden ? 0 : b.bottom)), bottom: Math.round(l.bottom - innerHeight), scroll: document.scrollingElement.scrollTop, h: root.style.getPropertyValue("--demo-bar-h") }; };
         let f = fits();

@@ -55,6 +55,7 @@ Read these before you publish anything you do not want the public to read.
 | [Does a site name people?](../README.md#does-a-site-name-people) | Which commit author details the site shows |
 | [Do HTML files run?](../README.md#do-html-files-run) | What `sandboxHtml` contains and what it does not |
 | [Is the site private?](../README.md#is-the-site-private) | When a GitHub Pages site is public, and how to refuse a public one |
+| [What the preflight refuses](preflight-refusals.md) | Every situation in which the action stops before publishing, with its exact message |
 
 ## How it works
 
