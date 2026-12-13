@@ -236,7 +236,7 @@ A right-hand outline sits beside full-page Markdown documents and is 280px wide.
 
 The outline is hidden while the page area is 660px wide or narrower. The page area is the width beside the file panel. It is the whole window when the panel is collapsed, and in a window of 860px or less, where the panel is a drawer. The rule follows the page area and not the window, so a wide file panel hides the outline and collapsing the panel brings it back. With the default 300px panel, the outline hides in a window of 960px or less, as it did when the rule followed the window. It shows in a drawer window from 661px to 860px, such as a 768px tablet, and in a window from 861px to 959px with the panel collapsed. [S-01 (settings groundwork)](internal/release-plans/_unassigned/S-01_settings-groundwork/spec.md) records the choice of 660px, under D1 (outline threshold).
 
-The Hide outline button in the header row is hidden in a window of 860px or less, as before, so in the drawer range the outline cannot be hidden.
+The Hide outline button in the header row follows the same rule. It shows whenever the outline can show, and it is hidden while the page area is 660px or less. A reader can therefore hide the outline in the drawer range too, such as on a 768px tablet, and a wide file panel hides the button with the outline.
 
 ## Other remembered state
 

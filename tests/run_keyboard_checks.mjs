@@ -311,7 +311,9 @@ try {
   {
     const tocAt = () => page.evaluate(() => {
       const t = document.querySelector(".toc"), body = document.getElementById("mainBody"), col = document.querySelector(".doc-wrap .md-body");
-      return { shown: !!t && getComputedStyle(t).display !== "none", page: Math.round(document.querySelector(".main-content").getBoundingClientRect().width), column: col ? Math.round(col.getBoundingClientRect().width) : 0, sideways: body.scrollWidth > body.clientWidth };
+      const b = document.getElementById("tocToggle"), row = document.getElementById("headerRow2"), br = b && b.getBoundingClientRect();
+      // button: the Hide outline button is displayed; fits: it lies inside the window and its header row does not scroll sideways
+      return { shown: !!t && getComputedStyle(t).display !== "none", button: !!b && getComputedStyle(b).display !== "none", fits: !!br && br.width > 0 && br.right <= window.innerWidth && row.scrollWidth <= row.clientWidth, page: Math.round(document.querySelector(".main-content").getBoundingClientRect().width), column: col ? Math.round(col.getBoundingClientRect().width) : 0, sideways: body.scrollWidth > body.clientWidth };
     });
     const at = async (w, settle = 350) => { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(settle); return tocAt(); };
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc"));
@@ -332,6 +334,11 @@ try {
     check("in a 768px window, where the file panel is a drawer, the outline shows beside the document", tablet.shown && tablet.page === 768 && !tablet.sideways, JSON.stringify(tablet));
     check("in the drawer range the outline shows from a 661px window and hides at 660px and on a phone", low.shown && !under.shown && !phone.shown, JSON.stringify([low, under, phone]));
     console.log(`outline column widths: 768px window ${tablet.column}px, 661px window ${low.column}px, 1100px window ${w1100.column}px`);
+    // The Hide outline button follows the same page-area rule as the outline, so it never shows for a hidden outline or hides beside a shown one.
+    const samples = { w1100, w900, wide, folded, folded900, tablet, low, under, phone };
+    const apart = Object.entries(samples).filter(([, v]) => v.button !== v.shown).map(([k, v]) => `${k}: outline ${v.shown}, button ${v.button}`);
+    check("the Hide outline button shows exactly when the outline does, at every window and file panel width above", apart.length === 0, apart.join("; "));
+    check("where the outline shows in the drawer range, at 768px and 661px, the Hide outline button fits in the header", tablet.fits && low.fits, JSON.stringify([tablet, low]));
     await at(1280, 300);
   }
 

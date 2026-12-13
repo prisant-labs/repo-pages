@@ -20,8 +20,8 @@ priority: P2
 **Status:** committed. Every criterion is met in pull request 79, which waits for the maintainer's review
 **Last updated:** 2026-12-12 (UTC) by the implementation session
 **Linked plan:** none. The spec was implemented directly, in pull request 79
-**Open questions:** 0 in this spec. The pull request lists two follow-ups it does not decide
-**Revisions:** 4
+**Open questions:** 0 in this spec. Its two remaining follow-ups are D6 and D7 in [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md)
+**Revisions:** 5
 
 ### Acceptance Criteria Fulfillment
 
@@ -172,6 +172,7 @@ A reader opens a long document on a 768px tablet. The file panel is a drawer, so
 | 2026-12-07 | walk follow-up | added | AC-11 and Example 3, for the tablet range where the outline now shows under D1 |
 | 2026-12-07 | maintainer review | clarified | The maintainer accepted the 861px to 959px range in Requirement 9, which the follow-ups had added without a decision. It now cites [S7] and has left Unverified Claims |
 | 2026-12-12 | implementation session | promoted | Implemented every criterion and set the status to committed. Provisionally, the outline hides at a page area of 660px or less, which keeps the default layout exactly as before and matches "661px to 860px" in Requirement 9 and D1. AC-8 says "narrower than 660px", which leaves a 660px page area open. The keyboard checks hold the edge: a 661px drawer window shows the outline, and a 660px one hides it. The focus ring in Requirement 1 was reproduced only with a click that does not focus the button, as in Safari and Firefox on macOS. A click that focuses the button, as in Chromium on Windows, showed no ring before the change. Nothing was run on a Mac. No AC text changed |
+| 2026-12-12 | maintainer review | clarified | On the maintainer's instruction, the Hide outline button now follows the same page-area rule as the outline, in pull request 79. It used to hide in a window of 860px or less, so the outline could not be hidden on a tablet. The pull request's other two follow-ups moved to [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) as D6 (ring when the gear opens Settings with a mouse) and D7 (outline threshold beside a docked panel). No AC text changed |
 
 ## Sources & Evidence
 

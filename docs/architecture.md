@@ -245,7 +245,7 @@ Reader settings go through one registry, `PREF_SPEC`, in the viewer. Each entry 
 
 The three document settings, Text size (`rp.md.textScale`), Width (`rp.md.width`) and Doc theme (`rp.md.theme`), are registry entries like the rest. A change to one of them goes through `changeDocPref`, which keeps the reader's place in the document while it reflows. `DOC_PREF_KEYS` names the three, so a change in Settings takes that path and not `applyPrefs`. [settings-spec.md](settings-spec.md) has the behavior, and [design.md](design.md) has the measurements.
 
-The "On this page" outline follows the page area, which is `.main-content`, the width beside the file panel. A `ResizeObserver` on it sets the class `page-narrow` on the root at 660px or less, and the CSS hides the outline under that class. `pageAreaWidth()` reads the same measurement, for later width rules that should follow the page area too.
+The "On this page" outline follows the page area, which is `.main-content`, the width beside the file panel. A `ResizeObserver` on it sets the class `page-narrow` on the root at 660px or less, and the CSS hides the outline and its Hide outline button under that class. `pageAreaWidth()` reads the same measurement, for later width rules that should follow the page area too.
 
 ## Verifying a change
 
