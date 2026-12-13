@@ -8,7 +8,7 @@
 repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tables and charts and highlights code. It builds its folder tree and its New, Updated, Authors and History tabs from your commits. Publishing takes one small workflow file, and the site rebuilds on every push.
 <!-- pitch:end -->
 
-[**Live demo**](https://projects.prisantlabs.com/repo-pages/demo/) &nbsp;·&nbsp; [**What it is**](#-what-this-is) &nbsp;·&nbsp; [**Publish yours**](#publish-in-four-commands) &nbsp;·&nbsp; [**Agent prompt**](#publish-with-a-coding-agent) &nbsp;·&nbsp; [**Updates**](#get-updates) &nbsp;·&nbsp; [**FAQ**](#-faq) &nbsp;·&nbsp; [**Docs**](#-documentation)
+[**Live demo**](https://projects.prisantlabs.com/repo-pages/demo/) &nbsp;·&nbsp; [**What it is**](#-what-this-is) &nbsp;·&nbsp; [**Publish yours**](#publish-in-four-commands) &nbsp;·&nbsp; [**Agent prompt**](#publish-with-a-coding-agent) &nbsp;·&nbsp; [**Updates**](#get-updates) &nbsp;·&nbsp; [**FAQ**](#-faq) &nbsp;·&nbsp; [**Docs**](https://projects.prisantlabs.com/repo-pages/docs/#/p/docs/README.md)
 
 <p>
   <a href="https://github.com/prisant-labs/repo-pages/issues/new?template=bug_report.yml">Report a Bug</a>
@@ -418,6 +418,7 @@ It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on 
 | If you want to... | Start here |
 |---|---|
 | See it working | The [live demo](https://projects.prisantlabs.com/repo-pages/demo/) |
+| Read the docs as a website | The [docs site](https://projects.prisantlabs.com/repo-pages/docs/#/p/docs/README.md), this repository built by Repo Pages |
 | Publish your repository | [Four commands](#publish-in-four-commands) or [a coding agent](#publish-with-a-coding-agent) |
 | Choose options in a form | The [setup page](https://projects.prisantlabs.com/repo-pages/setup/) |
 | Control how updates arrive | [Get updates](#get-updates) |
@@ -431,6 +432,8 @@ It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on 
 ---
 
 ## 📖 Documentation
+
+The [docs site](https://projects.prisantlabs.com/repo-pages/docs/#/p/docs/README.md) publishes these documents, built by Repo Pages from this repository. It leaves out `docs/ideas.md` and the internal records.
 
 | Document | Read it to learn |
 |---|---|
@@ -463,10 +466,11 @@ It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on 
 | **Website** | [projects.prisantlabs.com/repo-pages](https://projects.prisantlabs.com/repo-pages/), a landing page built from this README's opening |
 | **Live demo** | [projects.prisantlabs.com/repo-pages/demo](https://projects.prisantlabs.com/repo-pages/demo/), rebuilt from `main` |
 | **Setup page** | [projects.prisantlabs.com/repo-pages/setup](https://projects.prisantlabs.com/repo-pages/setup/), one HTML file published with the demo |
+| **Docs site** | [projects.prisantlabs.com/repo-pages/docs](https://projects.prisantlabs.com/repo-pages/docs/#/p/docs/README.md), this repository built by Repo Pages, rebuilt from `main` |
 | **Viewer** | One HTML file, plus `marked`, DOMPurify and Mermaid's tiny build at pinned versions |
 | **Generator** | One Python script, using only the standard library |
 | **Sample** | 88 parody files and a script of 41 commits |
-| **Checks** | Generator tests, a render check, the browser and keyboard checks, a setup page check and a landing page check, required on every pull request |
+| **Checks** | Generator tests, a render check, the browser and keyboard checks, a setup page check, a docs table check and a landing page check, required on every pull request |
 | **License** | [MIT](LICENSE) |
 
 ### Repo structure
@@ -480,9 +484,10 @@ repo-pages/
 ├── templates/             # the workflow to copy into your repository
 ├── setup/                 # the setup page, published beside the demo
 ├── examples/              # the Initech sample and the demo build
-├── tests/                 # browser checks, the setup check, their runners, and the vendor watch list
+├── landing/               # the landing page and the docs site build
+├── tests/                 # browser checks, the setup, docs and landing checks, their runners, and the vendor watch list
 ├── docs/                  # features, settings, design, architecture and ideas
-├── .github/               # the demo workflow, Dependabot, and issue forms
+├── .github/               # the demo workflow, this repository's site config, Dependabot, and issue forms
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── SECURITY.md

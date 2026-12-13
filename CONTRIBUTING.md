@@ -33,15 +33,17 @@ node tests/run_keyboard_checks.mjs
 python3 generator/build_site.py --viewer viewer --out /tmp/repo-pages-site
 node tests/run_render_check.mjs /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
-# the published layout: landing page at the root, demo at demo/, setup page at setup/
+python3 tests/docs_compare.py
+# the published layout: landing page at the root, demo at demo/, docs at docs/, setup page at setup/
 python3 examples/build_demo.py --viewer viewer --generator generator/build_site.py --out _site/demo/index.html
+python3 landing/build_docs.py --out _site/docs
 mkdir -p _site/setup && cp setup/index.html _site/setup/
 node landing/screenshots.mjs _site
 python3 landing/build_landing.py --out _site/index.html
 node tests/run_landing_checks.mjs _site
 ```
 
-Lines seven and eight build this repository as an ordinary site and check that its Markdown renders with the vendored libraries loaded by URL. The setup check compares the setup page with the generator, the preflight, the template and the sample. The last six lines build the site as the workflow publishes it and check the landing page, the forwarding of old demo links and the links between the demo and the setup page. Use `python` on Windows if `python3` is not found. To use an installed browser instead of downloading Chromium, set `RP_BROWSER_CHANNEL` to `msedge` or `chrome`. To run the checks in Firefox or WebKit, install the engine with `npx playwright install firefox webkit` and set `RP_BROWSER_ENGINE` to `firefox` or `webkit`.
+Lines seven and eight build this repository as an ordinary site and check that its Markdown renders with the vendored libraries loaded by URL. The setup check compares the setup page with the generator, the preflight, the template and the sample. The docs check compares the README's input table and example config, and the settings tables, with the code. The last seven lines build the site as the workflow publishes it and check the landing page, the forwarding of old demo links, the links between the demo and the setup page, and the docs site. Use `python` on Windows if `python3` is not found. To use an installed browser instead of downloading Chromium, set `RP_BROWSER_CHANNEL` to `msedge` or `chrome`. To run the checks in Firefox or WebKit, install the engine with `npx playwright install firefox webkit` and set `RP_BROWSER_ENGINE` to `firefox` or `webkit`.
 
 The browser checks cover settings behavior and Referenced by. The keyboard checks press real keys for the focus rules in `docs/settings-spec.md`. A change to another view still needs a look in a browser:
 

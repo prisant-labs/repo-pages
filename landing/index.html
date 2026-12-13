@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- The landing page and the docs drop noindex together at the announcement (decision PD5). -->
+<!-- Every public page drops noindex together at the announcement: docs/internal/decisions/0005-docs-site.md lists them. -->
 <meta name="robots" content="noindex">
 <meta name="description" content="{{HEADLINE_ATTR}}">
 <title>Repo Pages: {{HEADLINE_SHORT}}</title>
@@ -127,7 +127,7 @@ footer a { color: var(--muted); }
       <div class="links">
         <a href="demo/">Demo</a>
         <a href="setup/">Set up</a>
-        <a href="{{REPO}}/blob/main/docs/README.md">Docs</a>
+        <a href="docs/#/p/docs/README.md">Docs</a>
         <a href="{{REPO}}">GitHub</a>
         <button class="theme-btn" id="theme" type="button" aria-pressed="false">Dark theme</button>
       </div>
@@ -173,7 +173,7 @@ footer a { color: var(--muted); }
         <h3>Ask a coding agent</h3>
         <p>Paste a prompt into an agent that is open in your repository. It makes the same changes, and it first reviews what would go public, which a workflow cannot judge.</p>
         <span class="go">Get the prompt <span aria-hidden="true">&rarr;</span></span></a></li>
-      <li><a class="door" href="{{REPO}}/blob/main/docs/README.md">
+      <li><a class="door" href="docs/#/p/docs/README.md">
         <h3>Read the docs</h3>
         <p>The documentation index groups every guide by what you want to do: try it, set it up, configure it, or look up an exact key.</p>
         <span class="go">Open the docs <span aria-hidden="true">&rarr;</span></span></a></li>
@@ -193,8 +193,8 @@ footer a { color: var(--muted); }
       <h2 id="h-straight">Before you install</h2>
       <div class="cols">
         <div><h3>It publishes what you track</h3><p>It cannot tell a secret from a document, and it shows commit author names and subjects. Read <a href="{{REPO}}#do-not-use-it-if">Do not use it if</a> before you install.</p></div>
-        <div><h3>It checks before it publishes</h3><p>The action refuses a private repository whose site is public, and it names the exact setting when something is missing. <a href="{{REPO}}/blob/main/docs/preflight-refusals.md">Every refusal</a> is listed with its exact message.</p></div>
-        <div><h3>It is not a server</h3><p>The output is static files, and the viewer and its libraries load from the site itself. <a href="{{REPO}}/blob/main/SECURITY.md">SECURITY.md</a> lists what the project treats as in scope.</p></div>
+        <div><h3>It checks before it publishes</h3><p>The action refuses a private repository whose site is public, and it names the exact setting when something is missing. <a href="docs/#/p/docs/preflight-refusals.md">Every refusal</a> is listed with its exact message.</p></div>
+        <div><h3>It is not a server</h3><p>The output is static files, and the viewer and its libraries load from the site itself. <a href="docs/#/p/SECURITY.md">SECURITY.md</a> lists what the project treats as in scope.</p></div>
       </div>
     </div>
   </section>
@@ -204,7 +204,7 @@ footer a { color: var(--muted); }
   <div class="wrap">
     <a href="{{REPO}}">Repo Pages on GitHub</a>
     <a href="{{REPO}}/releases/tag/{{RELEASE}}">Release {{RELEASE}}</a>
-    <a href="{{REPO}}/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="docs/#/p/CHANGELOG.md">Changelog</a>
     <span>The Initech sample is a parody of the 1999 film <i>Office Space</i>, and it is not affiliated with the film or its owners.</span>
   </div>
 </footer>

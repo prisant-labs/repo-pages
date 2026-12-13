@@ -1,0 +1,12 @@
+{
+  "title": "Repo Pages docs",
+  "description": "The documentation, code and history of Repo Pages, published by Repo Pages itself.",
+  "exclude": [
+    "docs/internal/**",
+    "docs/ideas.md",
+    "examples/initech/**",
+    "examples/initech-history.json",
+    "**/*.html",
+    "viewer/vendor/*.js"
+  ]
+}

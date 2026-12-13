@@ -6,6 +6,8 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Added
 
+- **A docs site built by Repo Pages itself.** <https://projects.prisantlabs.com/repo-pages/docs/> is this repository, built by the real generator and viewer on every push to `main` that changes it. Its `.github/repo-pages.json` leaves out the internal records, `docs/ideas.md`, the Initech sample, raw HTML files and the vendored scripts. It carries `noindex` until the announcement, as the landing page, the demo and the setup page do. The landing page, the demo bar and the README link to its `#/p/docs/README.md` route.
+- **A check that keeps the docs tables in step with the code.** `tests/docs_compare.py` fails when the README's action-input table or example config, or the settings tables in `docs/settings-spec.md`, disagree with `action.yml`, the generator's `CONFIG_TYPES`, or the viewer's `KEYS` and `PREF_SPEC`. CI runs it on every pull request.
 - **A landing page at the site root.** <https://projects.prisantlabs.com/repo-pages/> now explains what Repo Pages does and links to the demo, the setup page, the docs and this repository. Its headline and pitch are built from the opening of `README.md`, its release chip from the setup page, and its pictures from the demo at build time, so none of them can fall behind. It carries `noindex` until the announcement, as the demo does.
 - **A page that lists every preflight refusal.** [`docs/preflight-refusals.md`](docs/preflight-refusals.md) lists 17 situations, and the 13 in which the action stops before publishing, each with its exact message. A script writes it by running the real preflight, and a generator test fails when it falls behind.
 - **A link can open the setup page on a preset.** Adding `#preset=<id>` to the setup page's address, as in `setup/#preset=docs`, selects that preset when the page opens, exactly as clicking it would. A note above the presets names the preset and, when it sets a title, description or patterns, says those are fictional Initech examples to replace. The page accepts only its own five preset ids, `template`, `docs`, `team`, `gallery` and `pinned`, so a link can choose a preset but cannot set any value. Any other hash is ignored. Choosing another preset or importing a file removes the note. The demo will use this for a "Make a site like this" button.
@@ -27,6 +29,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 ### Documentation
 
 - Added `docs/README.md`, an index of the documentation grouped by what a reader wants to do.
+- Added [decision 0005 (docs site)](docs/internal/decisions/0005-docs-site.md), which records why the docs site is this repository built by Repo Pages, what it leaves out, and how every page drops `noindex` at the announcement.
 - Made each question in the README's FAQ a heading, so every answer has its own link. The FAQ section's own link is unchanged.
 
 ## [1.5.2] - 2026-12-04
