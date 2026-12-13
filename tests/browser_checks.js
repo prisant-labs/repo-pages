@@ -15,7 +15,7 @@ window.rpChecks = async function rpChecks() {
 
   // Keep everything so the reader's page is left as it was
   const saved = Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith("rp.")).map(k => [k, localStorage.getItem(k)]));
-  const savedPrefs = { ...PREFS }, savedDoc = [mdTextScale, mdWidth, mdDocTheme], savedOpen = new Set(state.open);
+  const savedPrefs = { ...PREFS }, savedOpen = new Set(state.open);
   const savedView = state.view, savedHash = location.hash, savedCommits = COMMITS;
   const setPrefs = o => { Object.assign(PREFS, o); applyPrefs(); };
   const defaults = Object.fromEntries(Object.entries(PREF_SPEC).map(([k, s]) => [k, s[2]]));
@@ -27,16 +27,20 @@ window.rpChecks = async function rpChecks() {
 
     // Layout and registry
     check("footer order", [...q(".nav-footer").children].map(e => e.id || e.className).join() === "settingsBtn,buildStamp,themeToggle");
-    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0, singleKeys: true, mapColor: "type", mapScale: "sqrt" };
+    const want = { theme: "system", uiScale: 1, treeScale: 1, indent: "default", indentCustom: 1.25, density: "default", sort: "name", guideLines: true, zebra: false, zebraSpan: "full", zebraStrength: "medium", folderIcons: false, iconStyle: "filled", iconColor: "accent", typeBadges: true, folderCounts: true, wrapNames: false, reveal: true, defaultTab: "folders", recentDays: 0, singleKeys: true, mapColor: "type", mapScale: "sqrt", mdTextScale: 1, mdWidth: "normal", mdTheme: "match" };
     check("defaults", JSON.stringify(Object.keys(want).map(k => defaults[k])) === JSON.stringify(Object.values(want)), Object.keys(want).filter(k => defaults[k] !== want[k]).join());
-    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99, singleKeys: "off", mapColor: "blue", mapScale: "log" };
-    check("stored values validated", Object.entries(bad).every(([k, v]) => PREF_SPEC[k] && !PREF_SPEC[k][1](v)));
+    const bad = { uiScale: "huge", zebra: "yes", recentDays: 12, defaultTab: "nope", iconColor: "amber", theme: "blue", indentCustom: 99, singleKeys: "off", mapColor: "blue", mapScale: "log", mdTextScale: 1.1, mdWidth: "wide", mdTheme: "sepia" };
+    check("stored values validated", Object.entries(bad).every(([k, v]) => PREF_SPEC[k] && !PREF_SPEC[k][1](v)), Object.keys(bad).filter(k => !PREF_SPEC[k] || PREF_SPEC[k][1](bad[k])).join());
+    // The three document settings are registry entries, under the storage keys and values they have always used.
+    const docKeys = { mdTextScale: ["rp.md.textScale", [0.8, 1, 1.2, 1.5]], mdWidth: ["rp.md.width", ["narrow", "normal", "full"]], mdTheme: ["rp.md.theme", ["match", "light", "dark"]] };
+    check("the document settings are registry entries with unchanged keys", Object.entries(docKeys).every(([k, [key, vals]]) => PREF_SPEC[k] && PREF_SPEC[k][0] === key && vals.every(v => PREF_SPEC[k][1](v))),
+      Object.keys(docKeys).filter(k => !PREF_SPEC[k] || PREF_SPEC[k][0] !== docKeys[k][0]).join() || "a stored value is rejected");
 
     // Tree geometry at every size, icons on and off
     let geoBad = [], geoSeen = false;
     const rootPx = px(document.documentElement);
-    for (const [indent, indentCustom, rem] of [["default", 2, 1], ["compact", 2, 0.7], ["custom", 0.5, 0.5], ["custom", 2, 2], ["custom", 4, 4]]) for (const treeScale of TEXT_SIZES) for (const folderIcons of [false, true]) {
-      setPrefs({ indent, indentCustom, treeScale, folderIcons });
+    for (const [indent, indentCustom, rem] of [["default", 2, 1], ["compact", 2, 0.7], ["custom", 0.5, 0.5], ["custom", 2, 2], ["custom", 4, 4]]) for (const treeScale of TEXT_SIZES) for (const folderIcons of [false, true]) for (const typeBadges of [true, false]) {
+      setPrefs({ indent, indentCustom, treeScale, folderIcons, typeBadges });
       const lists = qa("#navView .tree-children:not(.closed)").filter(k => k.previousElementSibling);
       const list = lists[0], chev = list && list.previousElementSibling.querySelector(".chev").getBoundingClientRect();
       if (list) { const d = list.getBoundingClientRect().left - (chev.left + chev.width / 2); if (Math.abs(d) > 0.6) geoBad.push(`line ${indent}/${indentCustom}/${treeScale}/${folderIcons} ${d.toFixed(1)}px`); }
@@ -45,15 +49,16 @@ window.rpChecks = async function rpChecks() {
         if (Math.abs(step - (rem * rootPx + 1)) > 1.5) geoBad.push(`indent ${indent}/${indentCustom}/${treeScale} ${step.toFixed(1)}px`);
       }
       const mixed = lists.find(k => k.querySelector(":scope > .tree-file") && k.querySelector(":scope > .tree-folder"));
-      if (mixed) { // a file's badge takes the column after a folder's chevron: the icon when icons are on, or else the name
+      if (mixed) { // a file row's first item, its badge or else its name, starts under the chevron of a folder at the same depth
         geoSeen = true;
-        const sibling = mixed.querySelector(":scope > .tree-folder"), mark = [...sibling.querySelectorAll(".ficon")].find(el => getComputedStyle(el).display !== "none") || sibling.querySelector(".tree-name");
-        const d = mixed.querySelector(":scope > .tree-file .tbadge").getBoundingClientRect().left - mark.getBoundingClientRect().left;
-        if (Math.abs(d) > 0.6) geoBad.push(`badge ${treeScale}/${folderIcons} ${d.toFixed(1)}px`);
+        const chevAt = mixed.querySelector(":scope > .tree-folder .chev").getBoundingClientRect().left;
+        const first = [...mixed.querySelector(":scope > .tree-file").children].find(el => getComputedStyle(el).display !== "none");
+        const d = first.getBoundingClientRect().left - chevAt;
+        if (Math.abs(d) > 2) geoBad.push(`file content ${indent}/${indentCustom}/${treeScale}/icons ${folderIcons}/badges ${typeBadges} ${d.toFixed(1)}px`);
       }
     }
-    check("tree geometry", !geoBad.length, geoBad.slice(0, 3).join("; ")); if (!geoSeen) skip("badge alignment: no folder holds both files and folders");
-    setPrefs({ indent: "default", indentCustom: 2, treeScale: 1, folderIcons: false });
+    check("tree geometry", !geoBad.length, geoBad.slice(0, 3).join("; ")); if (!geoSeen) skip("file row alignment: no folder holds both files and folders");
+    setPrefs({ indent: "default", indentCustom: 2, treeScale: 1, folderIcons: false, typeBadges: true });
 
     // Guide lines must be visible, not only present, in both themes and on stripes
     const channels = c => c.match(/[\d.]+/g).map(Number);
@@ -216,21 +221,53 @@ window.rpChecks = async function rpChecks() {
     q('#settingsBody [data-pref="mdWidth"][data-val="narrow"]').click();
     check("document width shared with the doc footer", document.documentElement.getAttribute("data-md-width") === "narrow");
     q('#settingsBody [data-toggle="zebra"]').click();
-    const docText = qa('#settingsBody [data-pref="mdTextScale"]');
-    check("document text size offers S, M, L, XL", docText.map(b => b.textContent).join() === "S,M,L,XL");
-    check("document text size is labeled Text size", docText[0].closest(".settings-row").querySelector(".settings-label").textContent === "Text size");
-    q('#settingsBody [data-pref="mdTextScale"][data-val="1.5"]').click();
-    check("document text size applies at once", getComputedStyle(document.documentElement).getPropertyValue("--md-text-scale").trim() === "1.5");
-    check("focus stays on the pressed size", document.activeElement.dataset.pref === "mdTextScale" && document.activeElement.classList.contains("selected"));
-    const footerPct = q(".md-footer .md-text-pct");
-    if (footerPct) {
-      check("document text size shared with the doc footer", footerPct.textContent === "150%", footerPct.textContent);
-      check("doc footer A+ stops at XL", q('.md-footer [data-mdtext="1"]').disabled);
-      q('.md-footer [data-mdtext="-1"]').click();
-      check("doc footer steps through the same sizes", mdTextScale === 1.2 && !!q('#settingsBody [data-pref="mdTextScale"][data-val="1.2"].selected'), String(mdTextScale));
+    // Document Text size is a stepper, A−, A+ and then the percent, over the doc footer's four steps.
+    const stepper = q("#settingsBody .settings-stepper"), stepBtn = dir => q(`#settingsBody .settings-stepper [data-mdtext="${dir}"]`);
+    const stepperText = () => stepper ? [...stepper.children].map(e => e.textContent).join() : "no stepper";
+    check("Settings document text size reads A\u2212, A+, then the percent", stepperText() === "A\u2212,A+,100%", stepperText());
+    if (stepper) {
+      const label = q("#" + stepper.getAttribute("aria-labelledby"));
+      check("the document text stepper is a group named Text size", stepper.getAttribute("role") === "group" && !!label && label.textContent === "Text size");
+      check("the document text buttons are named and described by the percent", stepBtn(-1).getAttribute("aria-label") === "Smaller text" && stepBtn(1).getAttribute("aria-label") === "Larger text" && q("#" + stepBtn(1).getAttribute("aria-describedby")).textContent === "100%");
+      const seen = [], footSeen = [], focusBad = [];
+      for (const dir of [1, -1]) for (let i = 0; i < 6 && !stepBtn(dir).disabled; i++) {
+        stepBtn(dir).click(); seen.push(PREFS.mdTextScale);
+        const fp = q(".md-footer .md-text-pct"); footSeen.push(fp ? fp.textContent : "");
+        // At an end the pressed button is disabled, so focus moves to the other one (AC-5); otherwise it stays.
+        const a = document.activeElement, want = String(stepBtn(dir).disabled ? -dir : dir);
+        if (!(a.closest && a.closest(".settings-stepper") && a.dataset.mdtext === want)) focusBad.push(`at ${PREFS.mdTextScale} focus is on ${a.dataset.mdtext || a.id || a.tagName}, not ${want}`);
+      }
+      check("focus stays on the pressed step button, and moves to the other one at an end", !focusBad.length, focusBad.join("; "));
+      check("Settings document text steps through 80, 100, 120 and 150 percent", seen.join() === "1.2,1.5,1.2,1,0.8", seen.join());
+      check("the Settings stepper ends are disabled", stepBtn(-1).disabled && !stepBtn(1).disabled);
+      check("document text size applies at once", getComputedStyle(document.documentElement).getPropertyValue("--md-text-scale").trim() === "0.8");
+      if (q(".md-footer")) check("document text size shared with the doc footer", footSeen.join() === "120%,150%,120%,100%,80%", footSeen.join());
+    }
+    const footerText = q(".md-footer .md-footer-group");
+    if (footerText) {
+      const order = [...footerText.children].map(e => e.textContent).join();
+      check("the doc footer's Text group reads A\u2212, A+, then the percent", order === "Text,A\u2212,A+," + Math.round(PREFS.mdTextScale * 100) + "%", order);
+      const fwd = q('.md-footer [data-mdtext="1"]'); if (!fwd.disabled) fwd.click();
+      check("doc footer steps through the same sizes", PREFS.mdTextScale === 1 && !!stepBtn(1) && q("#settingsBody .settings-stepper .md-text-pct").textContent === "100%", String(PREFS.mdTextScale));
     } else skip("doc footer text size: open a Markdown file");
     q("#settingsReset").click();
-    check("reset restores everything", Object.keys(defaults).every(k => PREFS[k] === defaults[k]) && mdWidth === "normal" && mdTextScale === 1 && mdDocTheme === "match");
+    check("reset restores everything", Object.keys(defaults).every(k => PREFS[k] === defaults[k]) && getComputedStyle(document.documentElement).getPropertyValue("--md-text-scale").trim() === "1" && document.documentElement.getAttribute("data-md-width") === "normal");
+    // Reset and an invalid stored value both read the document defaults from the registry alone (AC-7).
+    if (PREF_SPEC.mdTextScale && PREF_SPEC.mdWidth && PREF_SPEC.mdTheme && typeof loadPref === "function") {
+      const was = ["mdTextScale", "mdWidth", "mdTheme"].map(k => PREF_SPEC[k][2]);
+      try {
+        PREF_SPEC.mdTextScale[2] = 1.2; PREF_SPEC.mdWidth[2] = "full"; PREF_SPEC.mdTheme[2] = "dark";
+        q("#settingsReset").click();
+        const page = q(".doc-page"), got = { scale: PREFS.mdTextScale, width: PREFS.mdWidth, theme: PREFS.mdTheme, attr: document.documentElement.getAttribute("data-md-width"), stored: localStorage.getItem("rp.md.width"), dark: page ? page.classList.contains("doc-dark") : "no page" };
+        check("Reset reads the document defaults from the registry", got.scale === 1.2 && got.width === "full" && got.theme === "dark" && got.attr === "full" && got.stored === '"full"' && got.dark !== false, JSON.stringify(got));
+        localStorage.setItem("rp.md.textScale", "3"); localStorage.setItem("rp.md.width", '"wide"'); localStorage.setItem("rp.md.theme", '"sepia"');
+        const fell = [loadPref("mdTextScale"), loadPref("mdWidth"), loadPref("mdTheme")];
+        check("an invalid stored document value falls back to the registry default", fell.join() === "1.2,full,dark", fell.join());
+      } finally {
+        ["mdTextScale", "mdWidth", "mdTheme"].forEach((k, i) => { PREF_SPEC[k][2] = was[i]; });
+        q("#settingsReset").click();
+      }
+    } else check("the document defaults come from the registry", false, "no registry entry or loadPref");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     check("Esc closes and returns focus", !q("#settingsBackdrop").classList.contains("open") && document.activeElement.id === "settingsBtn");
 
@@ -1664,7 +1701,7 @@ window.rpChecks = async function rpChecks() {
           };
           try {
             for (const ui of ["light", "dark"]) for (const doc of ["light", "dark"]) {
-              PREFS.theme = ui; applyTheme(); mdDocTheme = doc === ui ? "match" : doc;
+              PREFS.theme = ui; applyTheme(); PREFS.mdTheme = doc === ui ? "match" : doc;
               location.hash = "#/p/" + tps; await until(() => q(".md-body h2")); applyDocTheme();
               const h = q(".md-body h2"), m = document.createElement("mark"); m.className = "hit-mark"; m.textContent = "x"; h.classList.add("hit"); h.append(m);
               measure(`document ${doc} in ${ui} interface`, m); m.remove(); h.classList.remove("hit");
@@ -1674,7 +1711,7 @@ window.rpChecks = async function rpChecks() {
               if (plain) measure(`Find in ${ui}`, plain);
               closeAll();
             }
-          } finally { PREFS.theme = savedPrefs.theme; applyTheme(); mdDocTheme = savedDoc[2]; applyDocTheme(); }
+          } finally { PREFS.theme = savedPrefs.theme; applyTheme(); PREFS.mdTheme = savedPrefs.mdTheme; applyDocTheme(); }
           return !weak.length || weak.join("; ");
         });
         await attempt("the snippet and the more-matches note on the selected Find row read at 4.5:1 in both themes", () => {
@@ -1936,9 +1973,9 @@ window.rpChecks = async function rpChecks() {
           PREFS.theme = "dark"; applyTheme(); await settle();
           const dark = [q(".md-body .mermaid-block").dataset.theme, await fill()];
           const replaced = redrawn();
-          mdDocTheme = "light"; applyDocTheme(); await settle(); // the Doc theme setting wins inside a document
+          PREFS.mdTheme = "light"; applyDocTheme(); await settle(); // the Doc theme setting wins inside a document
           const forced = q(".md-body .mermaid-block").dataset.theme;
-          mdDocTheme = savedDoc[2]; PREFS.theme = savedPrefs.theme; applyTheme(); await settle();
+          PREFS.mdTheme = savedPrefs.mdTheme; PREFS.theme = savedPrefs.theme; applyTheme(); await settle();
           return (light[0] === "light" && dark[0] === "dark" && light[1] === "rgb(236, 236, 255)" && dark[1] === "rgb(31, 32, 32)" && forced === "light" && replaced) || JSON.stringify({ light, dark, forced, replaced });
         });
         await attempt("labels measured in the frame fit their shapes in the page", async () => {
@@ -2307,7 +2344,7 @@ window.rpChecks = async function rpChecks() {
     res.fail.push("check stopped early: " + e.message);
   } finally {
     COMMITS = savedCommits;
-    Object.assign(PREFS, savedPrefs); [mdTextScale, mdWidth, mdDocTheme] = savedDoc;
+    Object.assign(PREFS, savedPrefs);
     state.view = savedView; state.open = savedOpen;
     Object.keys(localStorage).filter(k => k.startsWith("rp.")).forEach(k => localStorage.removeItem(k));
     Object.entries(saved).forEach(([k, v]) => localStorage.setItem(k, v));

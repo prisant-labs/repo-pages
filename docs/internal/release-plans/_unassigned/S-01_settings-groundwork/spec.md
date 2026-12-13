@@ -2,9 +2,9 @@
 id: S-01
 title: Settings groundwork
 type: spec
-status: draft
+status: committed
 created: 2026-12-04
-updated: 2026-12-07
+updated: 2026-12-12
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
 ac-count: 11
@@ -17,25 +17,25 @@ priority: P2
 
 ## Task Summary
 
-**Status:** draft
-**Last updated:** 2026-12-07 (UTC) after the maintainer accepted the added rules
-**Linked plan:** not yet planned
-**Open questions:** 0
-**Revisions:** 3
+**Status:** committed. Every criterion is met in pull request 79, which waits for the maintainer's review
+**Last updated:** 2026-12-12 (UTC) by the implementation session
+**Linked plan:** none. The spec was implemented directly, in pull request 79
+**Open questions:** 0 in this spec. Its two remaining follow-ups are D6 and D7 in [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md)
+**Revisions:** 5
 
 ### Acceptance Criteria Fulfillment
 
-- [ ] **AC-1** - A pointer press on a settings or doc footer control leaves focus on it with no focus ring
-- [ ] **AC-2** - The next key press after a pointer press shows the standard focus ring
-- [ ] **AC-3** - The doc footer's Text group reads A−, A+, then the percent
-- [ ] **AC-4** - The Settings Documents text row is an A−, A+, percent stepper over the same four steps
-- [ ] **AC-5** - At an end of the steps in Settings, focus moves to the other button
-- [ ] **AC-6** - The three document settings are registry entries
-- [ ] **AC-7** - Reset and every default read the document defaults from the registry alone
-- [ ] **AC-8** - The outline hides when the page area is narrower than 660px, whatever the window width
-- [ ] **AC-9** - At the default panel width, the outline shows and hides as it does today
-- [ ] **AC-10** - A file row's content starts under the chevron of a folder at the same depth
-- [ ] **AC-11** - In a tablet-width window, where the file panel is a drawer, the outline shows
+- [x] **AC-1** - A pointer press on a settings or doc footer control leaves focus on it with no focus ring · met 2026-12-12 in pull request 79, keyboard checks "a click on a Settings option leaves focus on it with no ring" and "a click on the doc footer's A+ leaves focus on it with no ring", in both themes, with a click that focuses the button and one that does not
+- [x] **AC-2** - The next key press after a pointer press shows the standard focus ring · met 2026-12-12 in pull request 79, keyboard checks "Tab after a click in Settings shows the standard ring" and "Tab after a click in the doc footer shows the standard ring"
+- [x] **AC-3** - The doc footer's Text group reads A−, A+, then the percent · met 2026-12-12 in pull request 79, browser check "the doc footer's Text group reads A−, A+, then the percent"
+- [x] **AC-4** - The Settings Documents text row is an A−, A+, percent stepper over the same four steps · met 2026-12-12 in pull request 79, browser checks "Settings document text size reads A−, A+, then the percent" and "Settings document text steps through 80, 100, 120 and 150 percent"
+- [x] **AC-5** - At an end of the steps in Settings, focus moves to the other button · met 2026-12-12 in pull request 79, browser check "focus stays on the pressed step button, and moves to the other one at an end" and keyboard check "in Settings, focus moves to the other text button at each end of the steps"
+- [x] **AC-6** - The three document settings are registry entries · met 2026-12-12 in pull request 79, browser checks "the document settings are registry entries with unchanged keys", "defaults" and "stored values validated"
+- [x] **AC-7** - Reset and every default read the document defaults from the registry alone · met 2026-12-12 in pull request 79, browser checks "Reset reads the document defaults from the registry" and "an invalid stored document value falls back to the registry default"
+- [x] **AC-8** - The outline hides when the page area is narrower than 660px, whatever the window width · met 2026-12-12 in pull request 79, keyboard check "a 550px file panel in an 1100px window leaves a 550px page area and hides the outline"
+- [x] **AC-9** - At the default panel width, the outline shows and hides as it does today · met 2026-12-12 in pull request 79, keyboard check "with the default file panel, the outline shows in a 1100px window and hides in a 900px one"
+- [x] **AC-10** - A file row's content starts under the chevron of a folder at the same depth · met 2026-12-12 in pull request 79, browser check "tree geometry", at every indent mode and Tree text size, with folder icons and type badges on and off
+- [x] **AC-11** - In a tablet-width window, where the file panel is a drawer, the outline shows · met 2026-12-12 in pull request 79, keyboard check "in a 768px window, where the file panel is a drawer, the outline shows beside the document"
 
 ### Currently In Progress
 
@@ -171,6 +171,8 @@ A reader opens a long document on a 768px tablet. The file panel is a drawer, so
 | 2026-12-07 | walk follow-up | clarified | Set the outline threshold to a 660px page area, as decided under D1 (outline threshold), in Requirements 8 and 9 and AC-8 and AC-9. Pointed the groups and resets at the new S-03 (settings groups and reset) |
 | 2026-12-07 | walk follow-up | added | AC-11 and Example 3, for the tablet range where the outline now shows under D1 |
 | 2026-12-07 | maintainer review | clarified | The maintainer accepted the 861px to 959px range in Requirement 9, which the follow-ups had added without a decision. It now cites [S7] and has left Unverified Claims |
+| 2026-12-12 | implementation session | promoted | Implemented every criterion and set the status to committed. Provisionally, the outline hides at a page area of 660px or less, which keeps the default layout exactly as before and matches "661px to 860px" in Requirement 9 and D1. AC-8 says "narrower than 660px", which leaves a 660px page area open. The keyboard checks hold the edge: a 661px drawer window shows the outline, and a 660px one hides it. The focus ring in Requirement 1 was reproduced only with a click that does not focus the button, as in Safari and Firefox on macOS. A click that focuses the button, as in Chromium on Windows, showed no ring before the change. Nothing was run on a Mac. No AC text changed |
+| 2026-12-12 | maintainer review | clarified | On the maintainer's instruction, the Hide outline button now follows the same page-area rule as the outline, in pull request 79. It used to hide in a window of 860px or less, so the outline could not be hidden on a tablet. The pull request's other two follow-ups moved to [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) as D6 (ring when the gear opens Settings with a mouse) and D7 (outline threshold beside a docked panel). No AC text changed |
 
 ## Sources & Evidence
 
@@ -186,8 +188,8 @@ A reader opens a long document on a 768px tablet. The file panel is a drawer, so
 
 - "The outline rule came from a measurement in the prototypes" - appears in Purpose
 - "The per-group reset and changed-setting dots in S-03 depend on that single list of defaults" - appears in Requirements 6
-- "In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px" - appears in Requirements 8. It is arithmetic from [S2], not a measurement in the shipped viewer
-- "In a 768px tablet window, the outline leaves the document about 488px" - appears in Requirements 9. It is arithmetic from [S2] and [S5], not a measurement
+- "In a 1100px window with a 550px panel, the page area is 550px, and the outline leaves the document about 270px" - appears in Requirements 8. It is arithmetic from [S2]. On 2026-12-12 the viewer from before the change measured a 141px document column there, because the page's padding and the gap beside the outline also take width
+- "In a 768px tablet window, the outline leaves the document about 488px" - appears in Requirements 9. It is arithmetic from [S2] and [S5]. On 2026-12-12 the implemented viewer measured a 419px document column at 768px and 312px at 661px. The default desktop layout, a 1100px window with the 300px panel, measured 391px
 
 ## Open Questions / Decisions
 

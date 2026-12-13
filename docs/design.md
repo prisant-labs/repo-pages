@@ -17,6 +17,7 @@ The screenshots use the Initech sample repo. They were taken before 1.2.0, so th
 - **Menu items** show the ring on focus. The current item keeps its tint and has no ring, so the two never look the same.
 - **Text inputs** show the outset ring as well as their accent border.
 - **The width handle** shows a 2px accent stripe on focus. In forced-colors mode the stripe disappears, so the handle draws a `Highlight` outline instead.
+- **After a pointer press** in Settings or the doc footer, the pressed button has no ring until the next key press. A `pointerdown` inside `#settingsDialog` or a `.md-footer` adds the class `pointer-pressed` to the root, and any `keydown` removes it. While the class is set, `button:focus-visible` in those two places has `outline: none`. Every other ring, and every ring after a key press, is unchanged.
 
 ## Screenshots
 
@@ -77,7 +78,7 @@ Use this wording exactly. A dash in the Hint column means the row has no hint.
 | Tree | Reveal the open file | Toggle | Opens its folders and scrolls the tree to it. |
 | Lists | Start on tab | Folders, New, Updated, Authors, History | The tab the panel opens on when you load the site. |
 | Lists | New and Updated show | Latest, 7d, 30d, 90d | Latest is the last 40 commits. 7d is the last 7 days. |
-| Documents | Text size, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | - |
+| Documents | Text size | A−, A+, then the percent | - |
 | Documents | Width | Narrow, Normal, Full | - |
 | Documents | Doc theme | Match, Light, Dark | The same settings as the doc footer. |
 
@@ -111,6 +112,8 @@ The option rows use flexbox rather than a fixed grid, so they can wrap at large 
 - Buttons are equal width while they fit. When they stop fitting, they wrap to a second line and keep their labels whole.
 - The selected style is the existing one: accent border, accent text and the accent hover background.
 
+The Documents Text size row is a stepper, not a set of options. It uses the same `indent-opt` buttons, with `flex: 0 0 auto` and `min-width: 2.6rem`, so A− and A+ keep their width and the percent follows them. The percent is `0.62rem` times the interface scale, in the muted color with tabular numbers, `0.2rem` after A+. A disabled button has `opacity: 0.4`, the plain surface and border, and no hover change, as in the doc footer.
+
 ## Footer and tabs
 
 | Element | Values |
@@ -126,7 +129,7 @@ With the flex row, tabs take their width from their labels. All five fit at XL i
 Four rules keep the tree aligned at every text size:
 
 1. The guide line runs under the center of the chevron.
-2. A file's badge starts in the column right after a sibling folder's chevron. That column holds the folder icon when icons are on, and the folder name when they are off.
+2. A file row's first item, its badge or else its name, starts where a folder row at the same depth draws its chevron. Folder icons on or off do not move it.
 3. Everything that belongs to a row grows with `--tree-scale`.
 4. One nesting level moves a row right by exactly the indent, in every indent mode.
 
@@ -138,7 +141,7 @@ Four rules keep the tree aligned at every text size:
 | Row padding | `var(--tree-row-py) 0.85rem var(--tree-row-py) var(--tree-row-px)` |
 | Chevron right margin | `0.3rem` |
 | Icon right margin | `0.35rem` |
-| File row left padding | `--tree-row-px + --tree-chev + 0.3rem` |
+| File row left padding | `--tree-row-px`, the same as a folder row, so a file's content starts under the chevron |
 | Guide-line x, `--tree-line-x` | `--tree-row-px + 6.5px × tree scale`, in every indent mode |
 | Nested list | `margin-left` is the guide-line x, `padding-left` is `max(0px, indent − guide-line x)`, and the left border is the guide line |
 

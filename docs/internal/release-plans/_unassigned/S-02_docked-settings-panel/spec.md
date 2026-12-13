@@ -4,11 +4,11 @@ title: Docked settings panel
 type: spec
 status: draft
 created: 2026-12-04
-updated: 2026-12-07
+updated: 2026-12-12
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
 ac-count: 13
-source-count: 6
+source-count: 7
 requires-human-review: true
 spec-dependencies: [S-01]
 priority: P2
@@ -19,10 +19,10 @@ priority: P2
 ## Task Summary
 
 **Status:** draft
-**Last updated:** 2026-12-07 (UTC) after the maintainer accepted the added rules
+**Last updated:** 2026-12-12 (UTC) after S-01 (settings groundwork) handed over two open points
 **Linked plan:** not yet planned
-**Open questions:** 0
-**Revisions:** 4
+**Open questions:** 2, D6 and D7
+**Revisions:** 5
 
 ### Acceptance Criteria Fulfillment
 
@@ -184,6 +184,7 @@ A reader presses the Dock button, and the panel moves between the file panel and
 | 2026-12-07 | walk follow-up | superseded | Split on the maintainer's decision of 2026-12-04. The draft's AC-7 to AC-16, and the groups half of its AC-17, moved to [S-03 (settings groups and reset)](../S-03_settings-groups-and-reset/spec.md) as its AC-1, AC-2 and AC-4 to AC-11. The draft's AC-1 to AC-6 are now AC-1, AC-2 and AC-4 to AC-7, and the rest of its AC-17 is AC-12. This spec keeps the panel's shell |
 | 2026-12-07 | walk follow-up | clarified | Recorded that the maintainer accepted the prototype details under Unverified Claims as written, on 2026-12-04 |
 | 2026-12-07 | maintainer review | clarified | The maintainer accepted four rules the follow-ups had added without a decision: the left-side fallback, the Esc scope, no close on a click outside, and closing below a 600px page area. Requirements 2, 9 and 14, AC-9 and AC-13 now cite [S6] in place of model inference. The 1260px arithmetic and the toolbar assumption stay unverified |
+| 2026-12-12 | S-01 implementation session | added | Added D6 (ring when the gear opens Settings with a mouse) and D7 (outline threshold beside a docked panel), on the maintainer's instruction. They are the two points that pull request 79 for S-01 (settings groundwork) left for this spec [S7]. Neither is decided |
 
 ## Sources & Evidence
 
@@ -193,6 +194,7 @@ A reader presses the Dock button, and the panel moves between the file panel and
 - **[S4]** Browser checks - `tests/browser_checks.js` - class A
 - **[S5]** The maintainer's decision walk of 2026-12-04: decisions D1 to D5 under Open Questions / Decisions below, the split of this spec into S-02 and S-03, and acceptance of the prototype details under Unverified Claims as written - class A
 - **[S6]** The maintainer's acceptance, on 2026-12-07, of four rules the walk follow-ups added: the left-side fallback for a stored dock side, Esc only while focus is in the panel, no close on a click outside, and closing the panel when the page area falls below 600px - class A
+- **[S7]** Pull request 79 for [S-01 (settings groundwork)](../S-01_settings-groundwork/spec.md), <https://github.com/prisant-labs/repo-pages/pull/79>: its open points 2 and 3, and the document column widths its keyboard checks log - class A
 
 ### Unverified Claims
 
@@ -224,6 +226,8 @@ These are measurements that nobody has taken yet:
 | D3 | Closed groups remembered | Option A, remembered state, now in S-03 | Decided | 2026-12-04 |
 | D4 | Opening and closing the docked panel | Option A | Decided | 2026-12-04 |
 | D5 | Decision 0004 accepted | Option A, accepted | Decided | 2026-12-04 |
+| D6 | Ring when the gear opens Settings with a mouse | - | Open | 2026-12-12 |
+| D7 | Outline threshold beside a docked panel | - | Open | 2026-12-12 |
 
 ### D1: Docking width (Decided)
 
@@ -355,3 +359,43 @@ These are measurements that nobody has taken yet:
 > * **Follow-up:** Set decision 0004's status to accepted, and replace the Full-panel settings sheet row in docs/settings-spec.md with a pointer to it.
 > * **Decided by / date:** jprisant / 2026-12-04
 > * **Applied:** 2026-12-07. Decision 0004 is accepted, and the row in `docs/settings-spec.md` points to it
+
+### D6: Ring when the gear opens Settings with a mouse (Open)
+
+**Summary.** When a mouse click on the gear opens Settings, should the button that receives focus show a focus ring?
+
+**Context.** S-01 (settings groundwork) removed the ring that a mouse press left on a button inside Settings or the doc footer. A `pointerdown` inside `#settingsDialog` or a `.md-footer` sets the class `pointer-pressed` on the root, and the next key press clears it [S7]. The gear sits outside both, so a mouse click on the gear still opens the popover with a ring on the first selected option. Pull request 79 left this as its open point 2 [S7]. Under D4, opening the docked panel moves focus to the selected tab, so the same ring would land on the tab. The ring was reported from the S-01 work, but it has not been measured in each browser engine.
+
+**Desired outcome.** A reader who opens Settings with a mouse sees one highlight, and a keyboard reader still sees where focus went.
+
+**Options / approaches.**
+
+* **Option A:** Extend the pointer rule to the gear. A panel opened with a mouse shows no ring until the next key press, and a panel opened from the keyboard keeps the ring.
+* **Option B:** Keep the ring. It shows a mouse reader where focus went, at the cost of a second highlight beside the selected tab's own.
+
+**Recommendation.** Option A, with medium confidence. It applies S-01's rule to one more button, and it matches "one highlight, not two" from round 2 of the design review [S1]. The check would follow S-01's pattern in `tests/run_keyboard_checks.mjs`, in both of its click modes.
+
+### D7: Outline threshold beside a docked panel (Open)
+
+**Summary.** Is a 660px page area still the right width at which to hide the outline, once a docked Settings panel can take 360px of the window?
+
+**Context.** S-01 (settings groundwork) hides the outline while the page area is 660px or less, a choice its pull request marked as provisional [S7]. S-01's D1 (outline threshold) estimated that a 768px tablet window would leave the document about 488px beside the 280px outline. The keyboard checks in pull request 79 measured the document column instead [S7]:
+
+| Page area | Window and file panel | Document column |
+|---|---|---|
+| 800px | 1100px window, default 300px file panel | 391px |
+| 768px | 768px window, file panel a drawer | 419px |
+| 661px | 661px window, file panel a drawer | 312px |
+| 550px | 1100px window, 550px file panel, viewer from before S-01 | 141px |
+
+This spec docks Settings only while the page area stays at least 600px (Requirement 12). Between 600px and 660px the outline is hidden. Just above 660px it returns, and the document keeps about 310px. A 488px column would need a page area of about 840px in the drawer range, and about 900px beside a docked file panel. Those two figures are inferred from the measurements above, not measured, so their confidence is low.
+
+**Desired outcome.** The outline shows only where the document beside it stays readable, and one rule serves both forms of Settings.
+
+**Options / approaches.**
+
+* **Option A:** Keep 660px. The default layouts stay as they are, and a docked panel can leave the document about 310px beside the outline.
+* **Option B:** Raise the threshold so that the column stays near 488px, at a page area of about 840px to 900px. This also hides the outline in the default 1100px window, where it shows today.
+* **Option C:** Let the outline narrow below 280px before it hides, so the document gives up less width.
+
+**Recommendation.** None yet. Measure the column with the panel docked while building S-02, and then choose. If the rule must stay the same for both forms of Settings, Option A changes the least.
