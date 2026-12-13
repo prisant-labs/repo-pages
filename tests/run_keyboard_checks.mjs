@@ -16,8 +16,11 @@
      node tests/run_keyboard_checks.mjs <https-url>  check the deployed demo
 
    Install Playwright first: npm install --no-save --no-package-lock playwright
-   Set RP_BROWSER_CHANNEL (for example msedge or chrome) to use an installed browser, or RP_BROWSER_ENGINE
-   (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both. */
+   Playwright's own Chromium needs npx playwright install chromium (or --only-shell for headless only).
+   Set RP_BROWSER_CHANNEL (for example chrome) to use an installed browser instead, but not msedge: installed
+   Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync their browser
+   data into it.
+   Set RP_BROWSER_ENGINE (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both. */
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { join, normalize, resolve } from "node:path";

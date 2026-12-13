@@ -1,8 +1,10 @@
 /* Chooses the browser engine for every check runner.
 
    RP_BROWSER_ENGINE picks chromium (the default), firefox or webkit. Install the engine first, for example
-   npx playwright install firefox webkit. RP_BROWSER_CHANNEL (for example msedge or chrome) picks an installed
-   browser, and it applies only to chromium. */
+   npx playwright install firefox webkit. RP_BROWSER_CHANNEL (for example chrome) picks an installed
+   browser instead of Playwright's own Chromium, and it applies only to chromium. Do not set it to msedge:
+   installed Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync their
+   browser data into it, so the checks avoid Edge. */
 import * as playwright from "playwright";
 
 export const engine = (process.env.RP_BROWSER_ENGINE || "chromium").toLowerCase();
