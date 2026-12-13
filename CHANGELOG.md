@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-12
+
+This release changes how built sites read. The outline now follows the width beside the file panel, Settings sizes document text with the same A− and A+ stepper as the doc footer, a click no longer leaves a focus ring, and a Markdown file whose parser throws shows as plain text instead of a blank page. It also updates the vendored `marked` to 18.4.0, DOMPurify to 3.5.1 and Mermaid to 12.4.1. It changes no action input or config key, and stored reader settings keep their keys and values, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.6.0` tag points to. The landing page, the docs site, the demo bar and the setup page's preset links below are changes to this project's own website, not to the sites the action builds.
+
 ### Added
 
 - **A docs site built by Repo Pages itself.** <https://projects.prisantlabs.com/repo-pages/docs/> is this repository, built by the real generator and viewer on every push to `main` that changes it. Its `.github/repo-pages.json` leaves out the internal records, `docs/ideas.md`, the Initech sample, raw HTML files and the vendored scripts. It carries `noindex` until the announcement, as the landing page, the demo and the setup page do. The landing page, the demo bar and the README link to its `#/p/docs/README.md` route.
