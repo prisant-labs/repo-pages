@@ -26,6 +26,8 @@ flowchart LR
     Page --> Shots["landing/screenshots.mjs"]
     Shots --> Landing
     Landing --> LandingCheck["tests/run_landing_checks.mjs"]
+    Gen --> Docs["landing/build_docs.py: this repository, under noindex"]
+    Docs --> LandingCheck
     LandingCheck --> Live
 ```
 
@@ -47,9 +49,11 @@ flowchart LR
 | Setup page | `setup/index.html` | A form that writes an adopter's workflow and config files. It is published beside the demo and is not part of any adopter's site |
 | Setup check | `tests/run_setup_checks.mjs`, `tests/setup_compare.py` | Runs the setup page in a browser and compares its results with the generator, the preflight, the template and the sample |
 | Landing page | `landing/` | A template filled at build time from the README's pitch, the setup page's `RELEASE` and `cards.json`, with pictures taken from the demo just built. It is published at the site root |
-| Landing check | `tests/run_landing_checks.mjs` | Checks the published layout: the landing page against its sources, contrast and phone width, the forwarding of old demo links, and the links between the demo and the setup page |
+| Landing check | `tests/run_landing_checks.mjs` | Checks the published layout: the landing page against its sources, contrast and phone width, the forwarding of old demo links, the links between the demo and the setup page, and the docs site |
+| Docs site | `landing/build_docs.py`, `.github/repo-pages.json` | Builds this repository with the real generator and viewer, leaving out what the config excludes, and adds `noindex`. It is published at `/repo-pages/docs/` |
+| Docs check | `tests/docs_compare.py` | Compares the README's action-input table and example config, and the settings tables in `settings-spec.md`, with `action.yml`, `CONFIG_TYPES`, `KEYS` and `PREF_SPEC` |
 | Refusal table | `generator/refusal_table.py`, `docs/preflight-refusals.md` | Runs the real preflight on fake GitHub answers and writes every refusal with its exact message. A generator test fails when the committed page differs |
-| Workflow | `.github/workflows/demo.yml` | Runs the tests, build and checks, then publishes the landing page, the demo and the setup page from `main` |
+| Workflow | `.github/workflows/demo.yml` | Runs the tests, build and checks, then publishes the landing page, the demo, the docs site and the setup page from `main` |
 | Vendor watch | `tests/vendor-watch/package.json` | Lists the vendored versions so Dependabot reports updates. Nothing installs it |
 | Action | `action.yml` | Checks, builds and deploys a repository, using this repository's viewer and generator |
 | Preflight | `generator/preflight.py` | Refuses a private repository whose site is public, and turns setup mistakes into errors that name the fix |
@@ -197,28 +201,43 @@ After each release, `RELEASE` in the page must name the new tag and `git rev-par
 
 ## The landing page
 
-The site root, <https://projects.prisantlabs.com/repo-pages/>, is a landing page. The demo lives at `/repo-pages/demo/` and the setup page at `/repo-pages/setup/`. The landing page is one HTML file with no network loads and no stored settings, and it carries `noindex` until the announcement, as the demo and the setup page do.
+The site root, <https://projects.prisantlabs.com/repo-pages/>, is a landing page. The demo lives at `/repo-pages/demo/`, the docs site at `/repo-pages/docs/` and the setup page at `/repo-pages/setup/`. The landing page is one HTML file with no network loads and no stored settings, and it carries `noindex` until the announcement, as the demo, the docs site and the setup page do.
 
 `landing/build_landing.py` fills `landing/index.html` from three sources, so the page cannot drift from them. The headline and pitch are the two paragraphs between the `pitch:start` and `pitch:end` markers in `README.md`. The release chip is the setup page's `RELEASE` constant, so a release needs no landing page edit. The feature cards come from `landing/cards.json`, whose sentences are quoted from `docs/features.md`. `landing/screenshots.mjs` takes the hero and card pictures from the demo just built, in both color schemes, so they always show the current viewer. The pictures are build output and are not committed.
 
 The demo used to live at the root, and its links are hash routes such as `#/p/README.md`, which no server sees. An inline script at the top of the landing page therefore sends any hash that starts with `#/` on to `demo/` with the same hash. GitHub Pages has no server redirects, so a script is the only way. The demo bar links to `../setup/#preset=docs`, and the setup page's Demo chip links to `../demo/`.
 
-`tests/run_landing_checks.mjs` reads the README, the setup page, `docs/features.md` and `cards.json` itself, then checks the built page against them. It also checks that every link and picture resolves, that the page requests nothing from another host, the skip link, text contrast in both themes, the width at 375px, the forwarding of four demo routes and three hashes that must stay, and the links between the demo and the setup page.
+`tests/run_landing_checks.mjs` reads the README, the setup page, `docs/features.md` and `cards.json` itself, then checks the built page against them. It also checks that every link and picture resolves, that the page requests nothing from another host, the skip link, text contrast in both themes, the width at 375px, the forwarding of four demo routes and three hashes that must stay, and the links between the demo and the setup page. For the docs site, it checks that `/docs/` returns 200 with `noindex` in the file as served, that the docs index route shows the first heading of `docs/README.md` with no page error, that the demo bar's Docs link opens that route, and that the site publishes no HTML, SVG or XML file and none of the internal records or `docs/ideas.md`.
+
+## The docs site
+
+<https://projects.prisantlabs.com/repo-pages/docs/> is this repository, built by Repo Pages itself, so the docs are also a working example of the product. `landing/build_docs.py` runs `generator/build_site.py` with `viewer/` on the repository, exactly as the action would, then adds a `noindex` tag to the site's page. The tag stays until the announcement, when the landing page, the demo, the docs site and the setup page all drop it together. The script stops if the clone is shallow, because every file would then show the same date, so the workflow checks out with `fetch-depth: 0`.
+
+What the site leaves out lives in `.github/repo-pages.json`, not in the workflow. The generator has no option for exclusions, so a workflow could only write a config during the run. The local build, the action's own build of this repository and the published site would then publish different files. A committed config is the mechanism adopters use, it is never published itself because the generator always excludes `.github/**`, and it uses only documented keys, so the docs site needs no new public setting. It leaves out:
+
+- `docs/internal/**` and `docs/ideas.md`, which are working records rather than reader docs.
+- `examples/initech/**` and `examples/initech-history.json`. The sample is the demo's, where its HTML runs sandboxed. Here its 88 files would bury the docs, and its HTML and SVG would be second copies served without a sandbox.
+- `**/*.html`. A raw HTML file is served as itself, without `noindex`: `viewer/index.html` would be an indexable page, and the landing template and the setup page would be second copies.
+- `viewer/vendor/*.js`. Those libraries are already in the site's `_viewer/vendor/`, and Mermaid alone is 3.07 MB.
+
+The site has no home-page key, so every link to it opens the `#/p/docs/README.md` route. A key that picks the home page would be a public setting, and nothing needs one yet. The landing page, the demo bar and the README link there. The site's own home page is the generator's usual overview. [Decision 0005 (docs site)](internal/decisions/0005-docs-site.md) records the options, the choices and the steps for removing `noindex` at the announcement.
 
 ## Continuous integration
 
-`.github/workflows/demo.yml` runs on every pull request, and on pushes to `main` that touch `viewer/`, `generator/`, `examples/`, `tests/`, `setup/`, `landing/`, `templates/`, `action.yml`, `README.md`, `docs/features.md` or the workflow. The README and `docs/features.md` are in the list because the landing page is built from them. It can also be started by hand. Pull requests have no path filter because a required check must report on every pull request, including docs-only ones.
+`.github/workflows/demo.yml` runs on every pull request, and on pushes to `main` that touch `viewer/`, `generator/`, `examples/`, `tests/`, `setup/`, `landing/`, `templates/`, `docs/`, a Markdown file at the root, `LICENSE`, `action.yml`, `.github/repo-pages.json` or the workflow. The docs site publishes `docs/` and the root files, and the landing page is built from the README and `docs/features.md`, so a change to any of them redeploys the site. It can also be started by hand. Pull requests have no path filter because a required check must report on every pull request, including docs-only ones.
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `build` | Every trigger | Runs the action in build-only mode, tests the generator, builds the demo into `_site/demo/`, runs the render check on the action's site and the browser and keyboard checks on the demo, copies the setup page to `_site/setup/`, runs the setup check on that copy, takes the landing page's pictures, builds the landing page at `_site/index.html`, runs the landing check, and uploads the folder |
+| `build` | Every trigger | Runs the action in build-only mode, tests the generator, runs the docs check, builds the demo into `_site/demo/` and the docs site into `_site/docs/`, runs the render check on the action's site and on the docs site's index, the browser and keyboard checks on the demo, copies the setup page to `_site/setup/`, runs the setup check on that copy, takes the landing page's pictures, builds the landing page at `_site/index.html`, runs the landing check, and uploads the folder |
 | `deploy` | `main` only, not pull requests | Publishes the uploaded folder to GitHub Pages |
 
 The demo comes from the viewer and generator in the same commit, so it cannot fall behind them. A failed test or check stops the run before anything is published.
 
 The "Protect main" ruleset requires the `build` check on every pull request. It also requires a pull request for every change to `main`, allows squash merges only, and blocks force pushes and branch deletion. Repository admins can bypass only the pull request requirement.
 
-The demo page is the viewer, the generator's output and the sample content. It is served at <https://projects.prisantlabs.com/repo-pages/demo/>, because the organization's site owns that domain. The landing page is served at <https://projects.prisantlabs.com/repo-pages/> and the setup page at <https://projects.prisantlabs.com/repo-pages/setup/>.
+The demo page is the viewer, the generator's output and the sample content. It is served at <https://projects.prisantlabs.com/repo-pages/demo/>, because the organization's site owns that domain. The landing page is served at <https://projects.prisantlabs.com/repo-pages/>, the docs site at <https://projects.prisantlabs.com/repo-pages/docs/> and the setup page at <https://projects.prisantlabs.com/repo-pages/setup/>.
+
+`tests/docs_compare.py` keeps the reference tables honest. It fails when the README's action-input table differs from `action.yml` in names or defaults, when the README's example `repo-pages.json` differs from `CONFIG_TYPES` in keys or types, or when the config paragraph above leaves out a key. It also fails when the settings tables in `settings-spec.md` differ from the viewer. Every key in the settings table must be in `KEYS`, and every `PREF_SPEC` key needs a row. That row's Control column must say "Toggle" for a true-or-false setting, or the number of options its list allows, and its bold value must sit where the default sits in that list. The storage table must list exactly the keys in `KEYS`. Each table must be found and have rows, so a reworded header fails rather than passing on nothing.
 
 ## Settings
 
@@ -242,8 +261,10 @@ node tests/run_keyboard_checks.mjs
 python3 generator/build_site.py --viewer viewer --out /tmp/repo-pages-site
 node tests/run_render_check.mjs /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
-# the published layout: landing page at the root, demo at demo/, setup page at setup/
+python3 tests/docs_compare.py
+# the published layout: landing page at the root, demo at demo/, docs at docs/, setup page at setup/
 python3 examples/build_demo.py --viewer viewer --generator generator/build_site.py --out _site/demo/index.html
+python3 landing/build_docs.py --out _site/docs
 mkdir -p _site/setup && cp setup/index.html _site/setup/
 node landing/screenshots.mjs _site
 python3 landing/build_landing.py --out _site/index.html

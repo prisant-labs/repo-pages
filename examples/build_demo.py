@@ -152,7 +152,7 @@ DEMO_BAR_HTML = f"""<div class="demo-bar" role="region" aria-label="About this d
   <nav aria-label="Demo links">
     <a class="db-primary" href="../setup/#preset=docs">Make a site like this</a>
     <a href="{PROJECT_URL}">Repo Pages on GitHub</a>
-    <a href="{PROJECT_URL}/tree/main/docs">Docs</a>
+    <a href="../docs/#/p/docs/README.md">Docs</a>
   </nav>
   <button type="button" class="db-close" aria-label="Dismiss the demo bar"><span class="db-t">Dismiss</span><span class="db-x" aria-hidden="true">&times;</span></button>
 </div>
