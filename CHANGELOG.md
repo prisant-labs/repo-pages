@@ -41,6 +41,7 @@ This release changes how built sites read. The outline now follows the width bes
 - Added `docs/README.md`, an index of the documentation grouped by what a reader wants to do.
 - Added [decision 0005 (docs site)](docs/internal/decisions/0005-docs-site.md), which records why the docs site is this repository built by Repo Pages, what it leaves out, and how every page drops `noindex` at the announcement.
 - Made each question in the README's FAQ a heading, so every answer has its own link. The FAQ section's own link is unchanged.
+- The contributor docs and the check runners now recommend Playwright's own Chromium, and they no longer suggest `RP_BROWSER_CHANNEL=msedge`. Installed Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync that user's browser data into it, so the checks avoid Edge. `RP_BROWSER_CHANNEL=chrome` still works. Built sites do not change.
 
 ## [1.5.2] - 2026-12-04
 
