@@ -95,7 +95,7 @@ jobs:
           test -f _site/demo/_viewer/vendor/THIRD_PARTY_NOTICES-mermaid
 
       # This repository, built by the real generator and viewer, with what .github/repo-pages.json
-      # leaves out. The script adds noindex until the announcement.
+      # leaves out.
       - name: Build the docs site
         run: |
           python landing/build_docs.py --out _site/docs
@@ -142,7 +142,7 @@ jobs:
           python landing/build_landing.py --out _site/index.html
 
       # Also proves the demo bar and the setup page reach each other, that old demo links forward,
-      # and that the docs site is there with noindex and without the files it leaves out.
+      # that no page carries noindex, and that the docs site is there without the files it leaves out.
       - name: Check the landing page and the site's layout
         run: node tests/run_landing_checks.mjs _site
 

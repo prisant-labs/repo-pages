@@ -26,7 +26,7 @@ flowchart LR
     Page --> Shots["landing/screenshots.mjs"]
     Shots --> Landing
     Landing --> LandingCheck["tests/run_landing_checks.mjs"]
-    Gen --> Docs["landing/build_docs.py: this repository, under noindex"]
+    Gen --> Docs["landing/build_docs.py: this repository"]
     Docs --> LandingCheck
     LandingCheck --> Live
 ```
@@ -50,7 +50,7 @@ flowchart LR
 | Setup check | `tests/run_setup_checks.mjs`, `tests/setup_compare.py` | Runs the setup page in a browser and compares its results with the generator, the preflight, the template and the sample |
 | Landing page | `landing/` | A template filled at build time from the README's pitch, the setup page's `RELEASE` and `cards.json`, with pictures taken from the demo just built. It is published at the site root |
 | Landing check | `tests/run_landing_checks.mjs` | Checks the published layout: the landing page against its sources, contrast and phone width, the forwarding of old demo links, the links between the demo and the setup page, and the docs site |
-| Docs site | `landing/build_docs.py`, `.github/repo-pages.json` | Builds this repository with the real generator and viewer, leaving out what the config excludes, and adds `noindex`. It is published at `/repo-pages/docs/` |
+| Docs site | `landing/build_docs.py`, `.github/repo-pages.json` | Builds this repository with the real generator and viewer, leaving out what the config excludes. It is published at `/repo-pages/docs/` |
 | Docs check | `tests/docs_compare.py` | Compares the README's action-input table and example config, and the settings tables in `settings-spec.md`, with `action.yml`, `CONFIG_TYPES`, `KEYS` and `PREF_SPEC` |
 | Refusal table | `generator/refusal_table.py`, `docs/preflight-refusals.md` | Runs the real preflight on fake GitHub answers and writes every refusal with its exact message. A generator test fails when the committed page differs |
 | Workflow | `.github/workflows/demo.yml` | Runs the tests, build and checks, then publishes the landing page, the demo, the docs site and the setup page from `main` |
@@ -147,7 +147,7 @@ The generator publishes the files the index records as regular files, and it nev
 2. It runs the real generator on that repository.
 3. It swaps three lines in the viewer, so files load from the page instead of the server, and a fourth, so the sidebar's GitHub button opens this repository instead of the sample's fictional remote. Per-file GitHub, History and commit links keep the fictional remote, because the sample lives under `examples/initech/` and the viewer builds those links with no folder prefix. Each swap must match exactly once, so the build stops if those lines change.
 4. It adds the demo bar between the two skip links and the viewer's layout. The bar says the content is fictional and links to the setup page on its "Public docs site" preset, this repository and its docs. Its place keeps the skip links the first two Tab stops. The body becomes a column, so the bar takes height from the layout instead of pushing it off the screen, and the bar publishes its height as `--demo-bar-h` for the floating Browse panel. On a phone the bar is one line with a Links button. Dismiss hides it for the browser session, under the `rp.demoBar` key in session storage. An ordinary build has no bar, and the render check fails if one appears.
-5. It writes one HTML file with `marked`, DOMPurify, the data file, the generated side files listed under `outputs`, and every published file inlined. It also adds a `noindex` tag, which matches the projects hub until the project is announced.
+5. It writes one HTML file with `marked`, DOMPurify, the data file, the generated side files listed under `outputs`, and every published file inlined.
 6. It copies the Mermaid library, `LICENSE-mermaid` and `THIRD_PARTY_NOTICES-mermaid` from the generator's `_viewer/vendor/` to `_viewer/vendor/` beside the page. That is the fixed URL an ordinary site serves the library from, so the demo needs no swap for it, and the viewer fetches it only on the first page that has a diagram. Through 1.4.0 the demo inlined the 3.07 MB library as inert text, so every visitor downloaded it: the page was 3,269 KB, and it is now about 540 KB. The demo workflow uploads all of `_site/`, so the library ships with the page, and it fails if any of the three files is missing.
 
 The page works opened straight from disk, but a browser refuses the library's fetch from a `file:` page, so a diagram there shows its source with a note. Serve the folder to see diagrams.
@@ -201,26 +201,26 @@ After each release, `RELEASE` in the page must name the new tag and `git rev-par
 
 ## The landing page
 
-The site root, <https://projects.prisantlabs.com/repo-pages/>, is a landing page. The demo lives at `/repo-pages/demo/`, the docs site at `/repo-pages/docs/` and the setup page at `/repo-pages/setup/`. The landing page is one HTML file with no network loads and no stored settings, and it carries `noindex` until the announcement, as the demo, the docs site and the setup page do.
+The site root, <https://projects.prisantlabs.com/repo-pages/>, is a landing page. The demo lives at `/repo-pages/demo/`, the docs site at `/repo-pages/docs/` and the setup page at `/repo-pages/setup/`. The landing page is one HTML file with no network loads and no stored settings, and like the demo, the docs site and the setup page, it carries no `noindex` tag, so search engines can list it.
 
 `landing/build_landing.py` fills `landing/index.html` from three sources, so the page cannot drift from them. The headline and pitch are the two paragraphs between the `pitch:start` and `pitch:end` markers in `README.md`. The release chip is the setup page's `RELEASE` constant, so a release needs no landing page edit. The feature cards come from `landing/cards.json`, whose sentences are quoted from `docs/features.md`. `landing/screenshots.mjs` takes the hero and card pictures from the demo just built, in both color schemes, so they always show the current viewer. The pictures are build output and are not committed.
 
 The demo used to live at the root, and its links are hash routes such as `#/p/README.md`, which no server sees. An inline script at the top of the landing page therefore sends any hash that starts with `#/` on to `demo/` with the same hash. GitHub Pages has no server redirects, so a script is the only way. The demo bar links to `../setup/#preset=docs`, and the setup page's Demo chip links to `../demo/`.
 
-`tests/run_landing_checks.mjs` reads the README, the setup page, `docs/features.md` and `cards.json` itself, then checks the built page against them. It also checks that every link and picture resolves, that the page requests nothing from another host, the skip link, text contrast in both themes, the width at 375px, the forwarding of four demo routes and three hashes that must stay, and the links between the demo and the setup page. For the docs site, it checks that `/docs/` returns 200 with `noindex` in the file as served, that the docs index route shows the first heading of `docs/README.md` with no page error, that the demo bar's Docs link opens that route, and that the site publishes no HTML, SVG or XML file and none of the internal records or `docs/ideas.md`.
+`tests/run_landing_checks.mjs` reads the README, the setup page, `docs/features.md` and `cards.json` itself, then checks the built page against them. It also checks that every link and picture resolves, that the page requests nothing from another host, the skip link, text contrast in both themes, the width at 375px, the forwarding of four demo routes and three hashes that must stay, and the links between the demo and the setup page. For the docs site, it checks that `/docs/` returns 200, that the docs index route shows the first heading of `docs/README.md` with no page error, that the demo bar's Docs link opens that route, and that the site publishes no HTML, SVG or XML file and none of the internal records or `docs/ideas.md`.
 
 ## The docs site
 
-<https://projects.prisantlabs.com/repo-pages/docs/> is this repository, built by Repo Pages itself, so the docs are also a working example of the product. `landing/build_docs.py` runs `generator/build_site.py` with `viewer/` on the repository, exactly as the action would, then adds a `noindex` tag to the site's page. The tag stays until the announcement, when the landing page, the demo, the docs site and the setup page all drop it together. The script stops if the clone is shallow, because every file would then show the same date, so the workflow checks out with `fetch-depth: 0`.
+<https://projects.prisantlabs.com/repo-pages/docs/> is this repository, built by Repo Pages itself, so the docs are also a working example of the product. `landing/build_docs.py` runs `generator/build_site.py` with `viewer/` on the repository, exactly as the action would. The script stops if the clone is shallow, because every file would then show the same date, so the workflow checks out with `fetch-depth: 0`.
 
 What the site leaves out lives in `.github/repo-pages.json`, not in the workflow. The generator has no option for exclusions, so a workflow could only write a config during the run. The local build, the action's own build of this repository and the published site would then publish different files. A committed config is the mechanism adopters use, it is never published itself because the generator always excludes `.github/**`, and it uses only documented keys, so the docs site needs no new public setting. It leaves out:
 
 - `docs/internal/**` and `docs/ideas.md`, which are working records rather than reader docs.
 - `examples/initech/**` and `examples/initech-history.json`. The sample is the demo's, where its HTML runs sandboxed. Here its 88 files would bury the docs, and its HTML and SVG would be second copies served without a sandbox.
-- `**/*.html`. A raw HTML file is served as itself, without `noindex`: `viewer/index.html` would be an indexable page, and the landing template and the setup page would be second copies.
+- `**/*.html`. A raw HTML file is served as itself, outside the viewer: `viewer/index.html` would be a second, unconfigured viewer, and the landing template and the setup page would be second copies.
 - `viewer/vendor/*.js`. Those libraries are already in the site's `_viewer/vendor/`, and Mermaid alone is 3.07 MB.
 
-The site has no home-page key, so every link to it opens the `#/p/docs/README.md` route. A key that picks the home page would be a public setting, and nothing needs one yet. The landing page, the demo bar and the README link there. The site's own home page is the generator's usual overview. [Decision 0005 (docs site)](internal/decisions/0005-docs-site.md) records the options, the choices and the steps for removing `noindex` at the announcement.
+The site has no home-page key, so every link to it opens the `#/p/docs/README.md` route. A key that picks the home page would be a public setting, and nothing needs one yet. The landing page, the demo bar and the README link there. The site's own home page is the generator's usual overview. [Decision 0005 (docs site)](internal/decisions/0005-docs-site.md) records the options and the choices, and how `noindex` came off every public page on 2026-12-14.
 
 ## Continuous integration
 

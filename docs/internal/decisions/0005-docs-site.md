@@ -66,6 +66,8 @@ These implementation choices were made on 2026-12-12. They stand once the mainta
 
 ### At the announcement
 
+Done on 2026-12-14, without an announcement. The maintainer judged that an announcement had no audience, and that search is how a stranger finds the project without one. The checklist below is kept as written; the landing check now fails if any public page carries `noindex`.
+
 Remove `noindex` from every public page in one pull request:
 
 1. `landing/index.html`: the robots tag and the comment above it.
