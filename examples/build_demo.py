@@ -373,8 +373,7 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
     # File contents go in last, so no later replacement can touch text inside a file.
     inject += script_tag(fill(EMBED_JS, {"DATA": js_literal(data), "FILES": js_literal(files), "GENERATED": js_literal(generated)}))
     html = html.replace(MAIN_SCRIPT, inject + MAIN_SCRIPT)
-    # Pre-launch, like the projects hub. Remove the robots tag when the project is announced.
-    html = html.replace("<title>Repo Pages</title>", f'<meta name="robots" content="noindex" />\n<title>{SITE_CONFIG["title"]} (demo)</title>', 1)
+    html = html.replace("<title>Repo Pages</title>", f'<title>{SITE_CONFIG["title"]} (demo)</title>', 1)
 
     mermaid_files(site)  # fail before anything is written, so the last good demo stays whole
     out.parent.mkdir(parents=True, exist_ok=True)

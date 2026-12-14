@@ -8,9 +8,7 @@ Build this repository's docs site, which .github/workflows/demo.yml publishes at
 It runs the real generator and viewer on this repository, as the action would, so the docs
 site is the product working on a real repository. What gets published is decided by
 .github/repo-pages.json, like any adopter's site, so a local build and the published one match.
-The build then adds a noindex tag to the site's one page, as the landing page, the demo and the
-setup page carry until the project is announced. It stops if the tag cannot go in
-exactly once, or if the clone is shallow, because a shallow clone gives every file the same date.
+It stops if the clone is shallow, because a shallow clone gives every file the same date.
 
   python landing/build_docs.py --out _site/docs
 
@@ -25,9 +23,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-TITLE = "<title>Repo Pages</title>"
-# Remove this tag, with the landing page's, the demo's and the setup page's, at the announcement.
-ROBOTS = '<meta name="robots" content="noindex" />'
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,14 +38,6 @@ def main(argv: list[str] | None = None) -> int:
 
     subprocess.run([sys.executable, str(ROOT / "generator" / "build_site.py"),
                     "--repo", str(ROOT), "--viewer", str(ROOT / "viewer"), "--out", str(out)], check=True)
-
-    page = out / "index.html"
-    # Bytes in and out, so the viewer's line endings survive on Windows.
-    html = page.read_bytes().decode("utf-8")
-    if html.count(TITLE) != 1 or "noindex" in html:
-        raise SystemExit(f"{page} does not hold exactly one {TITLE} and no noindex tag, so the tag cannot go in.")
-    page.write_bytes(html.replace(TITLE, f"{ROBOTS}\n{TITLE}", 1).encode("utf-8"))
-    print(f"Added noindex to {page}", file=sys.stderr)
     return 0
 
 

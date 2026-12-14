@@ -83,7 +83,7 @@ try {
   if (seen.h1s[0] !== want.headline) fail(`The headline "${seen.h1s[0]}" is not the README's "${want.headline}"`);
   if (seen.sub !== want.pitch) fail(`The pitch differs from the README's.\n  page:   ${seen.sub}\n  README: ${want.pitch}`);
   if (!release || !seen.eyebrow?.includes(`Release ${release}`)) fail(`The release chip says "${seen.eyebrow}", not Release ${release}`);
-  if (seen.robots !== "noindex") fail("The landing page lacks noindex, which it keeps until the announcement");
+  if (/noindex/i.test(seen.robots || "")) fail("The landing page still carries noindex, which every public page dropped on 2026-12-14");
   if (!seen.mainIsLandmark) fail("The landing page has no main#main for its skip link");
 
   // Every link and picture on this site resolves.
@@ -162,19 +162,23 @@ try {
     await demo.close();
   }
 
-  // The docs site: this repository built by Repo Pages, under noindex until the announcement, without the internal
+  // Every public page is open to search engines. Read each raw file, not the DOM, because a search engine reads the file.
+  for (const page of ["", "demo/", "docs/", "setup/"]) {
+    if (/<meta[^>]+name="robots"[^>]+noindex/i.test(await (await fetch(base + page)).text()))
+      fail(`/${page} still carries noindex, which every public page dropped on 2026-12-14`);
+  }
+
+  // The docs site: this repository built by Repo Pages, without the internal
   // records or docs/ideas.md, and opening on the docs index route.
   const docs = base + "docs/";
   if (await status(docs) !== 200) fail("There is no docs site at /docs/. Build it with landing/build_docs.py");
   else {
-    // Read from the raw file, not the DOM, because a search engine reads the file.
-    if (!/<meta name="robots" content="noindex"/.test(await (await fetch(docs)).text())) fail("The docs site lacks noindex, which it keeps until the announcement");
     const paths = ((await (await fetch(docs + "site-data.json")).json()).files || []).map(f => f.path);
     if (!paths.includes("docs/README.md")) fail("The docs site does not publish docs/README.md, its index");
     for (const p of paths) {
       if (p === "docs/ideas.md" || p.startsWith("docs/internal/")) fail(`The docs site publishes ${p}, which is not a reader doc`);
       // A raw page is served as itself, with no noindex and no sandbox. .github/repo-pages.json leaves them out.
-      if (/\.(x?html?|svg|xml)$/i.test(p)) fail(`The docs site publishes ${p}, a page that would be served without noindex`);
+      if (/\.(x?html?|svg|xml)$/i.test(p)) fail(`The docs site publishes ${p}, a page that would be served raw, outside the viewer`);
     }
     const internal = readdirSync(join(ROOT, "docs", "internal", "decisions")).find(n => n.endsWith(".md"));
     for (const p of ["docs/ideas.md", `docs/internal/decisions/${internal}`])
