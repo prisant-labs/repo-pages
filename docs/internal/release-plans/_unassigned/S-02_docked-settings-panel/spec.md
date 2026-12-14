@@ -226,8 +226,8 @@ These are measurements that nobody has taken yet:
 | D3 | Closed groups remembered | Option A, remembered state, now in S-03 | Decided | 2026-12-04 |
 | D4 | Opening and closing the docked panel | Option A | Decided | 2026-12-04 |
 | D5 | Decision 0004 accepted | Option A, accepted | Decided | 2026-12-04 |
-| D6 | Ring when the gear opens Settings with a mouse | - | Open | 2026-12-12 |
-| D7 | Outline threshold beside a docked panel | - | Open | 2026-12-12 |
+| D6 | Ring when the gear opens Settings with a mouse | Option A, no ring after a mouse open | Decided | 2026-12-14 |
+| D7 | Outline threshold beside a docked panel | Option A, keep 660px, provisional | Provisional | 2026-12-14 |
 
 ### D1: Docking width (Decided)
 
@@ -360,7 +360,7 @@ These are measurements that nobody has taken yet:
 > * **Decided by / date:** jprisant / 2026-12-04
 > * **Applied:** 2026-12-07. Decision 0004 is accepted, and the row in `docs/settings-spec.md` points to it
 
-### D6: Ring when the gear opens Settings with a mouse (Open)
+### D6: Ring when the gear opens Settings with a mouse (Decided)
 
 **Summary.** When a mouse click on the gear opens Settings, should the button that receives focus show a focus ring?
 
@@ -375,7 +375,17 @@ These are measurements that nobody has taken yet:
 
 **Recommendation.** Option A, with medium confidence. It applies S-01's rule to one more button, and it matches "one highlight, not two" from round 2 of the design review [S1]. The check would follow S-01's pattern in `tests/run_keyboard_checks.mjs`, in both of its click modes.
 
-### D7: Outline threshold beside a docked panel (Open)
+---
+
+> **Maintainer decision:** Decided 2026-12-14 by jprisant
+>
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** Chose the recommendation. It applies S-01's pointer rule to one more button, so a reader who opens Settings with a mouse sees one highlight.
+> * **Follow-up:** Add the gear to the pointer rule as a requirement and acceptance criterion of this spec, with a check in `tests/run_keyboard_checks.mjs` in both click modes, when S-02 is built.
+> * **Decided by / date:** jprisant / 2026-12-14
+
+### D7: Outline threshold beside a docked panel (Provisional)
 
 **Summary.** Is a 660px page area still the right width at which to hide the outline, once a docked Settings panel can take 360px of the window?
 
@@ -399,3 +409,13 @@ This spec docks Settings only while the page area stays at least 600px (Requirem
 * **Option C:** Let the outline narrow below 280px before it hides, so the document gives up less width.
 
 **Recommendation.** None yet. Measure the column with the panel docked while building S-02, and then choose. If the rule must stay the same for both forms of Settings, Option A changes the least.
+
+---
+
+> **Maintainer decision:** Provisional 2026-12-14 by jprisant
+>
+> * **Status:** Provisional
+> * **Choice:** Option A
+> * **Reasoning:** Chose Option A as the walk presented it: "A, marked provisional", because it changes the least and lets S-02 start before the docked column is measured.
+> * **Follow-up:** Measure the document column with the panel docked while building S-02. Keep 660px if the column reads well, and reopen this decision if it does not.
+> * **Decided by / date:** jprisant / 2026-12-14
