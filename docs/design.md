@@ -179,7 +179,7 @@ The option rows use flexbox rather than a fixed grid, so they can wrap at large 
 
 - The row wraps, with a `0.25rem` gap.
 - Each button has `flex: 1 0 0`, `min-width: max-content`, `white-space: nowrap` and padding `0.3rem 0.4rem`.
-- A row of five options, which is only Start on tab, adds the class `tight`. It has a `0.15rem` gap and no side padding, and each button has `flex: 1 1 auto`. This keeps the row on one line at default text size in the 300px panel, and the buttons share what is left over.
+- A row of five options, which is only Start on tab, adds the class `tight`. It has a `0.15rem` gap and no side padding, and each button has `flex: 1 1 auto`. This keeps the row on one line at default text size in the 300px panel, and the buttons share what is left over. In the popover the group cards take some of that width, so there the Settings body keeps `0.5rem` of side padding instead of `0.75rem`, a group's body keeps `0.4rem` instead of `0.65rem`, and the row has no gap. At the default 300px file panel that leaves 38px to spare in Windows fonts, against 33px before the cards. Linux fonts set the five labels wider, and the browser checks run on Linux in CI.
 - The date buttons use short labels, `7d`, `30d` and `90d`, and spell out the window in their tooltips.
 - Buttons are equal width while they fit. When they stop fitting, they wrap to a second line and keep their labels whole.
 - The selected style is the existing one: accent border, accent text and the accent hover background.

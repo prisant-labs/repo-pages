@@ -364,6 +364,11 @@
   .indent-track { display: flex; flex-wrap: wrap; gap: 0.25rem; }
   .indent-opt { flex: 1 0 0; min-width: max-content; white-space: nowrap; padding: 0.3rem 0.4rem; border: 1px solid var(--nav-border); border-radius: 5px; background: var(--surface); font-size: calc(0.62rem * var(--ui-scale)); font-weight: 600; color: var(--text-muted); cursor: pointer; text-align: center; }
   .indent-track.tight { gap: 0.15rem; }
+  /* The popover is as narrow as the file panel, and the group cards take room the five-option row needs: there the body
+     and the cards keep less side padding, and the row's buttons touch, so it stays on one line in wider fonts too. */
+  .settings-backdrop .settings-modal-body { padding-left: 0.5rem; padding-right: 0.5rem; }
+  .settings-backdrop .settings-group-body { padding-left: 0.4rem; padding-right: 0.4rem; }
+  .settings-backdrop .indent-track.tight { gap: 0; }
   .indent-track.tight .indent-opt { flex: 1 1 auto; padding-left: 0; padding-right: 0; } /* five labels share the row; each button gets its label width plus an even share of what is left */
   .indent-opt:not(.selected):hover { border-color: var(--text-muted); color: var(--text); }
   /* An option with an icon takes its own width and shares the spare room, and in a track too narrow for it alone its word wraps, so no label clips */
