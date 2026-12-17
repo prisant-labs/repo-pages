@@ -11,6 +11,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Changed
 
+- **The "On this page" outline needs a wider page.** It now hides when the page area is 740px or less, instead of 660px, so it no longer squeezes a document into a very narrow column. The page area is the width beside the file panel and a docked Settings panel. The outline therefore hides in two ranges where it showed before: windows from 661px to 740px wide and, with the default file panel, from 961px to 1040px.
 - **Opening Settings moves focus to its selected tab.** It used to move to the first selected option. Opened or closed with a mouse, Settings leaves no focus ring until the next key press.
 - **A switch that is off is easier to see.** Its track now has at least 3 to 1 contrast with the panel in both themes. It had about 1.2 to 1.
 - **The file's links no longer run off the header row.** When the second header row runs out of room, the GitHub, Raw and History links keep their icons and names and drop their words. On a Markdown file paired with an HTML page, History used to run past the edge in a 900px window.

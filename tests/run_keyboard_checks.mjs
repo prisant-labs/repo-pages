@@ -335,7 +335,7 @@ try {
   }
   await page.evaluate(() => { PREFS.theme = "system"; applyTheme(); document.querySelectorAll("[data-rp-probe]").forEach(e => e.removeAttribute("data-rp-probe")); if (window.rpMacClick) document.removeEventListener("mousedown", window.rpMacClick, true); });
 
-  // The "On this page" outline follows the page area, the width beside the file panel, and hides at 660px or less.
+  // The "On this page" outline follows the page area, the width beside the file panel, and hides at 740px or less.
   {
     const tocAt = () => page.evaluate(() => {
       const t = document.querySelector(".toc"), body = document.getElementById("mainBody"), col = document.querySelector(".doc-wrap .md-body");
@@ -358,15 +358,15 @@ try {
     check("collapsing the file panel gives the page area the window and brings the outline back, at 1100px and 900px", folded.shown && folded.page === 1100 && folded900.shown && folded900.page === 900, JSON.stringify([folded, folded900]));
     await at(1100); await keyFocus(page, "#mainBody"); await page.keyboard.press("["); await page.waitForTimeout(450);
     await page.dblclick("#navResize"); await page.waitForTimeout(150);
-    const tablet = await at(768), low = await at(661), under = await at(660), phone = await at(375);
+    const tablet = await at(768), low = await at(741), under = await at(740), phone = await at(375);
     check("in a 768px window, where the file panel is a drawer, the outline shows beside the document", tablet.shown && tablet.page === 768 && !tablet.sideways, JSON.stringify(tablet));
-    check("in the drawer range the outline shows from a 661px window and hides at 660px and on a phone", low.shown && !under.shown && !phone.shown, JSON.stringify([low, under, phone]));
-    console.log(`outline column widths: 768px window ${tablet.column}px, 661px window ${low.column}px, 1100px window ${w1100.column}px`);
+    check("in the drawer range the outline shows from a 741px window and hides at 740px and on a phone", low.shown && !under.shown && !phone.shown, JSON.stringify([low, under, phone]));
+    console.log(`outline column widths: 768px window ${tablet.column}px, 741px window ${low.column}px, 1100px window ${w1100.column}px`);
     // The Hide outline button follows the same page-area rule as the outline, so it never shows for a hidden outline or hides beside a shown one.
     const samples = { w1100, w900, wide, folded, folded900, tablet, low, under, phone };
     const apart = Object.entries(samples).filter(([, v]) => v.button !== v.shown).map(([k, v]) => `${k}: outline ${v.shown}, button ${v.button}`);
     check("the Hide outline button shows exactly when the outline does, at every window and file panel width above", apart.length === 0, apart.join("; "));
-    check("where the outline shows in the drawer range, at 768px and 661px, the Hide outline button fits in the header", tablet.fits && low.fits, JSON.stringify([tablet, low]));
+    check("where the outline shows in the drawer range, at 768px and 741px, the Hide outline button fits in the header", tablet.fits && low.fits, JSON.stringify([tablet, low]));
     await at(1280, 300);
   }
 
@@ -535,10 +535,18 @@ try {
       await page.evaluate(() => { PREFS.uiScale = 1; applyPrefs(); });
       return { ok: got.every(g => g.over <= 0 && g.names === "GitHub,Raw,History"), got };
     });
-    // D7: how wide the document column is beside a docked panel. Logged, not checked.
+    await attempt("the outline hides at a 740px page area and shows at 741px, with Settings docked and without it", async () => {
+      await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc")); const got = [];
+      for (const [w, docked] of [[1040, false], [1041, false], [1400, true], [1401, true]]) {
+        await at(w); const s = docked ? await gear() : await settingsAt(page);
+        got.push([s.form, s.page.w, ...(await page.evaluate(() => [getComputedStyle(document.querySelector(".toc")).display !== "none", Math.round(document.querySelector(".doc-wrap .md-body").getBoundingClientRect().width)]))]); await shut();
+      }
+      return { ok: got.map(g => g.slice(0, 3).join()).join(" ") === ",740,false ,741,true dock,740,false dock,741,true" && got.every(g => g[3] >= 330), got };
+    });
+    // How wide the document column is beside a docked panel. Logged, not checked.
     const widths = [];
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc"));
-    for (const w of [1260, 1320, 1321, 1366, 1440, 1536, 1680, 1920]) { await at(w); const s = await gear(); widths.push(`${w}px window: page area ${s.page.w}px, ` + await page.evaluate(() => `outline ${getComputedStyle(document.querySelector(".toc")).display === "none" ? "hidden" : "shown"}, column ${Math.round(document.querySelector(".doc-wrap .md-body").getBoundingClientRect().width)}px`)); await shut(); }
+    for (const w of [1260, 1366, 1400, 1401, 1440, 1536, 1680, 1920]) { await at(w); const s = await gear(); widths.push(`${w}px window: page area ${s.page.w}px, ` + await page.evaluate(() => `outline ${getComputedStyle(document.querySelector(".toc")).display === "none" ? "hidden" : "shown"}, column ${Math.round(document.querySelector(".doc-wrap .md-body").getBoundingClientRect().width)}px`)); await shut(); }
     console.log("beside a docked Settings panel: " + widths.join("; "));
     page.setDefaultTimeout(30000);
     await settingsTab(page, "general"); await at(1280);

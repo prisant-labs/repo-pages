@@ -7,7 +7,7 @@ created: 2026-12-04
 updated: 2026-12-16
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
-ac-count: 18
+ac-count: 19
 source-count: 8
 requires-human-review: true
 spec-dependencies: [S-01]
@@ -18,11 +18,11 @@ priority: P2
 
 ## Task Summary
 
-**Status:** committed. Every criterion is met on the branch `feat/docked-settings-panel`. D7 waits for the maintainer
+**Status:** committed. Every criterion is met on the branch `feat/docked-settings-panel`
 **Last updated:** 2026-12-16 by the implementation session
 **Linked plan:** none. The spec was implemented directly
-**Open questions:** 1. D7 (outline threshold) is provisional, and its measurement recommends reopening it
-**Revisions:** 8
+**Open questions:** 0. D1 to D7 are decided
+**Revisions:** 9
 
 ### Acceptance Criteria Fulfillment
 
@@ -44,6 +44,7 @@ priority: P2
 - [x] **AC-16** - Opening Find leaves the docked panel open and closes the popover · met 2026-12-16, keyboard checks "opening Find leaves a docked Settings panel open and inert" and "opening Find closes the Settings popover"
 - [x] **AC-17** - Settings is closed after a reload and opens on General, and the selected tab is kept until then · met 2026-12-16, keyboard check "a docked panel stays open across files, and the tab is kept until the page reloads"
 - [x] **AC-18** - The second header row fits a 600px page area · met 2026-12-16, keyboard check "the second header row never runs past a 600px page area"
+- [x] **AC-19** - The outline hides at a page area of 740px or less, with Settings docked or not · met 2026-12-16, keyboard check "the outline hides at a 740px page area and shows at 741px"
 
 ### Currently In Progress
 
@@ -129,6 +130,7 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 21. While the file panel is collapsed, the floating Browse panel opens beside a docked panel, not over it, and a click in Settings leaves Browse open [model-inference].
 22. Until S-03 adds groups, the settings keep their rows and order. Appearance becomes the General tab, and Tree and Lists are two headings in the Sidebar tab [S8].
 23. When the second header row would run past the page area, the GitHub, Raw and History links drop their words and keep their icons and names [S8].
+24. The outline hides when the page area is 740px wide or narrower, whatever form Settings takes. This replaces the 660px in S-01 (settings groundwork) (D7).
 
 ## Acceptance Criteria
 
@@ -174,6 +176,8 @@ AC-16: With the panel docked, opening Find leaves the panel open and inert, and 
 AC-17: After a reload Settings is closed, and the gear opens it on General. Before a reload, the gear opens it on the last selected tab. [S8]
 
 AC-18: With a 600px page area, at M and XL interface text, the second header row does not scroll sideways, and its GitHub, Raw and History links keep their names. [S8]
+
+AC-19: With the page area at 740px, the "On this page" outline and its Hide outline button are hidden. At 741px both show. Both hold with Settings docked and with it closed. [D7]
 ```
 
 ## Behavior / Examples
@@ -213,6 +217,7 @@ A reader presses the Dock button, and the panel moves between the file panel and
 | 2026-12-14 | maintainer decision walk | clarified | Recorded D6 as decided and D7 as provisional |
 | 2026-12-16 | S-02 implementation session | added | Requirements 17 to 23 and AC-14 to AC-18: D6, three rules the spec did not cover (file panel collapse, Find, what a reload keeps) and the header row, which the maintainer approved before the build [S8]. Requirement 21 follows from them and was not asked about |
 | 2026-12-16 | S-02 implementation session | clarified | AC-4 now allows for the Dock button, whose label is text in the title band. D1's two open measurements are taken, and D7 has the docked column widths |
+| 2026-12-16 | maintainer review | added | D7 decided: the outline threshold rises from 660px to a 740px page area. Added Requirement 24 and AC-19 |
 
 ## Sources & Evidence
 
@@ -256,7 +261,7 @@ These two were open until the build measured them on 2026-12-16:
 | D4 | Opening and closing the docked panel | Option A | Decided | 2026-12-04 |
 | D5 | Decision 0004 accepted | Option A, accepted | Decided | 2026-12-04 |
 | D6 | Ring when the gear opens Settings with a mouse | Option A, no ring after a mouse open | Decided | 2026-12-14 |
-| D7 | Outline threshold beside a docked panel | Option A, keep 660px, provisional | Provisional | 2026-12-14 |
+| D7 | Outline threshold beside a docked panel | Option D, 740px page area | Decided | 2026-12-16 |
 
 ### D1: Docking width (Decided)
 
@@ -414,7 +419,7 @@ These two were open until the build measured them on 2026-12-16:
 > * **Follow-up:** Add the gear to the pointer rule as a requirement and acceptance criterion of this spec, with a check in `tests/run_keyboard_checks.mjs` in both click modes, when S-02 is built.
 > * **Decided by / date:** jprisant / 2026-12-14
 
-### D7: Outline threshold beside a docked panel (Provisional)
+### D7: Outline threshold beside a docked panel (Decided)
 
 **Summary.** Is a 660px page area still the right width at which to hide the outline, once a docked Settings panel can take 360px of the window?
 
@@ -429,7 +434,7 @@ These two were open until the build measured them on 2026-12-16:
 
 This spec docks Settings only while the page area stays at least 600px (Requirement 12). Between 600px and 660px the outline is hidden. Just above 660px it returns, and the document keeps about 310px. A 488px column would need a page area of about 840px in the drawer range, and about 900px beside a docked file panel. Those two figures are inferred from the measurements above, not measured, so their confidence is low.
 
-**Measured on 2026-12-16**, with Settings docked, the default 300px file panel and the demo's TPS reports page:
+**Measured on 2026-12-16**, with Settings docked, the default 300px file panel, the demo's TPS reports page and the 660px threshold of that time:
 
 | Window | Page area | Outline | Document column | Characters a line |
 |---|---|---|---|---|
@@ -450,17 +455,18 @@ Beside a docked file panel, the column is 409px narrower than the page area whil
 * **Option A:** Keep 660px. The default layouts stay as they are, and a docked panel can leave the document about 310px beside the outline.
 * **Option B:** Raise the threshold so that the column stays near 488px, at a page area of about 840px to 900px. This also hides the outline in the default 1100px window, where it shows today.
 * **Option C:** Let the outline narrow below 280px before it hides, so the document gives up less width.
+* **Option D:** Raise the threshold to 740px. Added on 2026-12-16, after the measurements.
 
 **Recommendation.** None yet. Measure the column with the panel docked while building S-02, and then choose. If the rule must stay the same for both forms of Settings, Option A changes the least.
 
-**Recommendation after measuring, 2026-12-16.** Reopen D7, with medium confidence, and hide the outline at a page area of 740px or less. The column then never falls under about 331px beside the file panel, which is about 45 characters a line. A 1366px window with Settings docked would hide the outline and give the document 614px. A 1440px one would keep it, and so would the default 1100px window and a 768px tablet. The cost is that the outline also hides without Settings in two ranges where it shows today: windows from 961px to 1040px, and windows from 661px to 740px, where the file panel is a drawer. The drawer range is the weaker case, because its column there is already 312px to about 391px.
+**Recommendation after measuring, 2026-12-16.** Reopen D7, with medium confidence, and take Option D: hide the outline at a page area of 740px or less. The column then never falls under about 331px beside the file panel, which is about 45 characters a line. A 1366px window with Settings docked would hide the outline and give the document 614px. A 1440px one would keep it, and so would the default 1100px window and a 768px tablet. The cost is that the outline also hides without Settings in two ranges where it shows today: windows from 961px to 1040px, and windows from 661px to 740px, where the file panel is a drawer. The drawer range is the weaker case, because its column there is already 312px to about 391px.
 
 ---
 
-> **Maintainer decision:** Provisional 2026-12-14 by jprisant
+> **Maintainer decision:** Decided 2026-12-16 by jprisant
 >
-> * **Status:** Provisional
-> * **Choice:** Option A
-> * **Reasoning:** Chose Option A as the walk presented it: "A, marked provisional", because it changes the least and lets S-02 start before the docked column is measured.
-> * **Follow-up:** Measure the document column with the panel docked while building S-02. Keep 660px if the column reads well, and reopen this decision if it does not.
-> * **Decided by / date:** jprisant / 2026-12-14
+> * **Status:** Decided. It replaces the provisional Option A of 2026-12-14, which kept 660px until the docked column was measured
+> * **Choice:** Option D, hide the outline at a page area of 740px or less
+> * **Reasoning:** Approved the recommendation after the measurements and the comparison pictures, with its cost stated.
+> * **Decided by / date:** jprisant / 2026-12-16
+> * **Applied:** 2026-12-16, in Requirement 24 and AC-19, and in S-01 (settings groundwork) as a superseded revision

@@ -531,7 +531,7 @@
   .toc a:hover, .toc a.active { color: var(--accent); }
   .toc a.l3 { padding-left: 0.8rem; }
   .toc.hidden { display: none; }
-  .page-narrow .toc, .page-narrow .toc-toggle { display: none; } /* the page area, beside the file panel, is 660px or narrower: the outline and its Hide outline button go together */
+  .page-narrow .toc, .page-narrow .toc-toggle { display: none; } /* the page area, beside the file panel and a docked Settings panel, is 740px or narrower: the outline and its Hide outline button go together */
   .md-body { font-size: calc(0.86rem * var(--md-text-scale)); line-height: 1.7; overflow-wrap: break-word; }
   .md-body h1 { font-size: calc(1.5rem * var(--md-text-scale)); line-height: 1.25; margin: 0 0 0.8rem; }
   .md-body h2 { font-size: calc(1.12rem * var(--md-text-scale)); margin: 1.8rem 0 0.5rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--nav-border); }
@@ -2451,8 +2451,8 @@ document.addEventListener("pointerdown", e => document.documentElement.classList
 document.addEventListener("keydown", () => document.documentElement.classList.remove("pointer-pressed"), true);
 
 // The page area is the width beside the file panel and a docked Settings panel: the whole window when there is neither.
-// The outline needs more than 660px of it, so a wide file panel hides the outline and a collapsed one brings it back.
-const PAGE_AREA = $(".main-content"), OUTLINE_MIN_PAGE_AREA = 661;
+// The outline needs more than 740px of it, so a wide file panel hides the outline and a collapsed one brings it back.
+const PAGE_AREA = $(".main-content"), OUTLINE_MIN_PAGE_AREA = 741;
 const pageAreaWidth = () => PAGE_AREA.getBoundingClientRect().width;
 function applyPageArea() {
   document.documentElement.classList.toggle("page-narrow", pageAreaWidth() < OUTLINE_MIN_PAGE_AREA);
