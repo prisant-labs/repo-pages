@@ -81,6 +81,8 @@ The gear opens Settings in a panel beside the file panel, so a reader can change
 | Sidebar | Tree text, Folder indentation, Row density, Sort, Vertical guide lines, Alternating row colors, Folder icons, File type badges, Item counts on folders, Wrap long names, Reveal the open file, Start on tab, New and Updated show |
 | Documents | Text size (A−, A+ and the percent), Width, Doc theme |
 
+General and Sidebar hold their settings in groups, each drawn as a card that opens and closes from its header. A closed group's header lists its current values on one line, such as "Text M · Default indent · Default rows", so a reader can check a group without opening it. The viewer remembers which groups the reader closed. Documents has one group, so it shows its settings with no header. Theme, Doc theme, Width and Sort show a small icon beside each option's word. On/off settings sit one per line, with their sub-options directly under them while they are on.
+
 ### Publishing a repository
 
 - A GitHub Action that publishes any repository from one workflow file, with checks before it publishes and a list of what went public. The same summary lists the broken links and images in published Markdown, with file and line, and never fails the build over them.

@@ -73,34 +73,36 @@ The sentence's last two words stay together, so its last line never holds one wo
 
 ### Rows
 
-A dash in the Hint column means the row has no hint. The Sidebar tab has two headings, Tree and Lists. The other two tabs have none, because a heading would separate nothing.
+A dash in the Hint column means the row has no hint. General and Sidebar hold their rows in groups, drawn as cards, and the first column names the tab and the group. Documents has one group, so it shows its rows with no group header.
 
-| Tab and heading | Label | Options, in order | Hint |
+| Tab and group | Label | Options, in order | Hint |
 |---|---|---|---|
-| General | Theme | Light, Dark, System | System follows your computer. The button beside the build stamp switches between light and dark. |
-| General | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab. |
-| General | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
-| Sidebar, Tree | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
-| Sidebar, Tree | Folder indentation | Compact, Default, Custom | - |
-| Sidebar, Tree | Indentation, for Custom only | Number field with the unit `rem` | - |
-| Sidebar, Tree | Row density | Compact, Default, Comfortable | - |
-| Sidebar, Tree | Sort | Name, Recently updated | - |
-| Sidebar, Tree | Vertical guide lines | Toggle | - |
-| Sidebar, Tree | Alternating row colors | Toggle | - |
-| Sidebar, Tree, sub-option | Stripes | Full row, From indent | - |
-| Sidebar, Tree, sub-option | Strength | Subtle, Medium | - |
-| Sidebar, Tree | Folder icons | Toggle | A closed or open folder beside each folder name. |
-| Sidebar, Tree, sub-option | Style | Outline, Filled | - |
-| Sidebar, Tree, sub-option | Color | Muted, Accent | - |
-| Sidebar, Tree | File type badges | Toggle | - |
-| Sidebar, Tree | Item counts on folders | Toggle | - |
-| Sidebar, Tree | Wrap long names | Toggle | - |
-| Sidebar, Tree | Reveal the open file | Toggle | Opens its folders and scrolls the tree to it. |
+| General, Look | Theme | Light (sun icon), Dark (moon icon), System (monitor icon) | System follows your computer. The button beside the build stamp switches between light and dark. |
+| General, Look | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab. |
+| General, Keyboard | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
+| Sidebar, Text and spacing | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
+| Sidebar, Text and spacing | Folder indentation | Compact, Default, Custom | - |
+| Sidebar, Text and spacing | Indentation, for Custom only | Number field with the unit `rem` | - |
+| Sidebar, Text and spacing | Row density | Compact, Default, Comfortable | - |
+| Sidebar, Lines and stripes | Vertical guide lines | Toggle | - |
+| Sidebar, Lines and stripes | Alternating row colors | Toggle | - |
+| Sidebar, Lines and stripes, sub-option | Stripes | Full row, From indent | - |
+| Sidebar, Lines and stripes, sub-option | Strength | Subtle, Medium | - |
+| Sidebar, Icons and badges | Folder icons | Toggle | A closed or open folder beside each folder name. |
+| Sidebar, Icons and badges, sub-option | Style | Outline, Filled | - |
+| Sidebar, Icons and badges, sub-option | Color | Muted, Accent | - |
+| Sidebar, Icons and badges | File type badges | Toggle | - |
+| Sidebar, Icons and badges | Item counts on folders | Toggle | - |
+| Sidebar, Order and names | Sort | Name (lines icon), Recently updated (clock icon) | - |
+| Sidebar, Order and names | Wrap long names | Toggle | - |
+| Sidebar, Order and names | Reveal the open file | Toggle | Opens its folders and scrolls the tree to it. |
 | Sidebar, Lists | Start on tab | Folders, New, Updated, Authors, History | The tab the panel opens on when you load the site. |
 | Sidebar, Lists | New and Updated show | Latest, 7d, 30d, 90d | Latest is the last 40 commits. 7d is the last 7 days. |
 | Documents | Text size | A−, A+, then the percent | - |
-| Documents | Width | Narrow, Normal, Full | - |
-| Documents | Doc theme | Match, Light, Dark | - |
+| Documents | Width | Narrow, Normal, Full, each with the footer's shape for it | - |
+| Documents | Doc theme | Match (half-filled circle), Light (sun icon), Dark (moon icon) | - |
+
+Icons appear only in those four rows, because the shape carries meaning there. Folder indentation, Row density and the on/off rows stay as words. An icon is 0.8rem at the interface text size, sits before the word, and is hidden from screen readers.
 
 The footer holds "Reset to defaults", aligned right.
 
@@ -118,6 +120,19 @@ The title band holds an 18px gear, the word "Settings", the Dock button in the d
 The three tabs share the width. A label never clips. In a popover too narrow for all three at XL interface text, "Documents" wraps to a second line.
 
 The window map is 84 by 52 px and is hidden from screen readers, because the Changes list says the same. It draws Settings where it is now: left or right of the file panel, or over it.
+
+### Settings groups
+
+A group is a card: a 1px border in `--nav-border`, an 8px radius and the `--surface` fill. Its header is a button with a 12px chevron that points down while the group is open and right while it is closed. The title is 0.7rem and bold. The cards sit 0.6rem apart.
+
+| Part | Values |
+|---|---|
+| Header | A button across the card, padded 0.4rem by 0.3rem. Its focus ring is inset, so the card's border does not clip it |
+| Summary | 0.6rem in `--text-muted`, on the title's line when it fits and on the next line when it does not. It wraps and is never cut off, at any interface text size. It shows only while the group is closed |
+| Body | A 1px rule under the header, then 0.55rem above and 0.7rem below the rows and 0.65rem at the sides, with 0.75rem between rows |
+| One group | A tab with one group shows its rows with 0.75rem between them, and no card, rule or header |
+
+Options with an icon take their own width and share the spare room, so a long word such as "Recently updated" never forces a clip. In a track too narrow for one alone, the word wraps.
 
 ### Settings colors
 

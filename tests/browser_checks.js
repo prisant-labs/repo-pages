@@ -220,7 +220,7 @@ window.rpChecks = async function rpChecks() {
       // Each tab holds its own settings, after an introduction: its sentence, the parts it changes and a map with parts lit.
       const want = {
         general: ["theme,uiScale,singleKeys", "The interface as a whole: its colors, the size of panel text, and single-key shortcuts.", "Whole window"],
-        sidebar: ["treeScale,indent,density,sort,guideLines,zebra,folderIcons,typeBadges,folderCounts,wrapNames,reveal,defaultTab,recentDays", "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", "Folder tree,Lists"],
+        sidebar: ["treeScale,indent,density,guideLines,zebra,folderIcons,typeBadges,folderCounts,sort,wrapNames,reveal,defaultTab,recentDays", "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", "Folder tree,Lists"],
         documents: ["mdText,mdWidth,mdTheme", "How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document.", "Documents"]
       };
       const bad = [], heights = new Set();
@@ -253,6 +253,112 @@ window.rpChecks = async function rpChecks() {
       check("the popover offers no Dock button", !!q("#settingsDockBtn") && !q("#settingsDockBtn").getClientRects().length);
       settingsTabTo("sidebar");
       check("a tab takes focus when it is pressed", document.activeElement.id === "stab-sidebar", document.activeElement.id);
+    }
+    {
+      // Groups (S-03 part 1). Closed groups are remembered state, so every check here leaves the set and its storage as it found them.
+      // A check that throws counts as one failure with its own name, so a viewer without groups fails each of them and not the run.
+      const grp = (name, fn) => { try { const r = fn(); check(name, r.ok, JSON.stringify(r.got)); } catch (e) { check(name, false, e.message.split("\n")[0]); } };
+      const clearClosed = () => { if (typeof closedGroups !== "undefined") closedGroups.clear(); localStorage.removeItem(KEYS.settingsClosed); };
+      const header = id => q(`#settingsBody [data-group="${id}"]`);
+      const tabTo = name => { settingsTabTo(name); return q("#settingsBody"); };
+      const label = el => (el.querySelector(".settings-label, .settings-toggle-name") || {}).textContent;
+      const controlsIn = el => [...new Set([...el.querySelectorAll("[data-pref], [data-toggle], [data-mdtext]")].map(b => b.dataset.pref || b.dataset.toggle || "mdText"))].join();
+      clearClosed();
+      try {
+        // Quick look joins the Sidebar's groups in S-03 part 2, at the head of the list.
+        const groups = { general: "Look:theme,uiScale|Keyboard:singleKeys", sidebar: "Text and spacing:treeScale,indent,density|Lines and stripes:guideLines,zebra|Icons and badges:folderIcons,typeBadges,folderCounts|Order and names:sort,wrapNames,reveal|Lists:defaultTab,recentDays", documents: "" };
+        grp("each Settings tab holds its groups and their settings, in order", () => {
+          const got = Object.keys(groups).map(t => { tabTo(t); return qa("#settingsBody .settings-group").map(g => `${g.querySelector(".settings-group-title").textContent}:${controlsIn(g.querySelector(".settings-group-body"))}`).join("|"); });
+          return { ok: got.join("\n") === Object.values(groups).join("\n"), got };
+        });
+        grp("every setting in the registry but the map's two sets one Settings row, and every row sits in one group", () => {
+          const used = Object.values(SETTING_ITEMS).flatMap(i => i.keys), want = Object.keys(PREF_SPEC).filter(k => !k.startsWith("map")).sort();
+          const placed = Object.values(SETTINGS_TABS).flatMap(t => t.groups.flatMap(g => g.items)).sort(), rows = Object.keys(SETTING_ITEMS).sort();
+          return { ok: used.slice().sort().join() === want.join() && placed.join() === rows.join(), got: [used.length, want.length, placed.length, rows.length] };
+        });
+        grp("a group header is a button that names its group, controls the group's body, and the body is a group named by the title", () => {
+          tabTo("sidebar"); const h = header("text"), body = h && q("#settingsBody #" + h.getAttribute("aria-controls")), name = body && q("#" + body.getAttribute("aria-labelledby"));
+          return { ok: !!h && h.tagName === "BUTTON" && h.textContent.startsWith("Text and spacing") && !!body && body.getAttribute("role") === "group" && !!name && name.textContent === "Text and spacing" && h.getAttribute("aria-expanded") === "true" && !body.hidden, got: [h && h.tagName, h && h.textContent, !!body, name && name.textContent] };
+        });
+        grp("pressing a group header hides and shows its settings, sets aria-expanded to match, and keeps focus on the header", () => {
+          tabTo("sidebar"); const got = [];
+          for (const want of [false, true]) {
+            const h = header("text"); h.focus(); h.click(); const now = header("text"), row = q('#settingsBody [data-pref="treeScale"]'), body = q("#settingsBody #" + now.getAttribute("aria-controls"));
+            got.push([now.getAttribute("aria-expanded"), body.hidden, row.getClientRects().length > 0, document.activeElement === now]);
+            if (now.getAttribute("aria-expanded") !== String(want) || body.hidden === want || (row.getClientRects().length > 0) !== want || document.activeElement !== now) return { ok: false, got };
+          }
+          return { ok: true, got };
+        });
+        grp("closing a group saves its name under rp.settings.closed, and Reset all leaves it closed and saved", () => {
+          tabTo("sidebar"); header("lines").click();
+          const saved = () => localStorage.getItem("rp.settings.closed"), first = saved(), again = typeof loadClosedGroups === "function" ? [...loadClosedGroups()].join() : "";
+          q("#settingsReset").click();
+          const h = header("lines"), after = saved(); header("lines").click();
+          return { ok: first === '["lines"]' && again === "lines" && !!h && h.getAttribute("aria-expanded") === "false" && after === '["lines"]' && saved() === "[]" && KEYS.settingsClosed === "rp.settings.closed" && !Object.values(PREF_SPEC).some(s => s[0] === KEYS.settingsClosed), got: [first, again, after, saved()] };
+        });
+        grp("a stored list of closed groups is validated on load: unknown names, the headerless Documents group and other shapes of value are dropped", () => {
+          const table = [["x", ""], ["{}", ""], ["[1]", ""], ["null", ""], ['"text"', ""], ['["__proto__","constructor","toString"]', ""], ['["reading"]', ""], ['["text","nope"]', "text"], ['["lines","lines",7,"icons"]', "lines,icons"]], bad = [];
+          for (const [raw, want] of table) { localStorage.setItem(KEYS.settingsClosed, raw); const got = [...loadClosedGroups()].join(); if (got !== want) bad.push(`${raw} gave "${got}", not "${want}"`); }
+          return { ok: !bad.length, got: bad };
+        });
+        grp("a closed group's header shows its settings' values on one line, separated by middle dots, and an open group's does not", () => {
+          tabTo("sidebar"); const open = q("#settingsBody .settings-group-sum"); header("text").click(); header("lines").click(); header("icons").click();
+          const sums = id => { const s = header(id).querySelector(".settings-group-sum"); return s && s.textContent; }, got = [sums("text"), sums("lines"), sums("icons")];
+          setPrefs({ treeScale: 1.25, indent: "compact", density: "comfortable", guideLines: false, zebra: false }); refreshSettings();
+          const changed = [sums("text"), sums("lines")];
+          setPrefs({ guideLines: true, zebra: true, typeBadges: false, folderCounts: false, folderIcons: true }); refreshSettings();
+          const more = [sums("lines"), sums("icons")];
+          setPrefs({ treeScale: 1, indent: "default", density: "default", guideLines: true, zebra: false, typeBadges: true, folderCounts: true, folderIcons: false }); clearClosed(); refreshSettings();
+          return { ok: !open && got.join() === "Text M \u00b7 Default indent \u00b7 Default rows,Guide lines,Badges \u00b7 Counts" && changed.join() === "Text XL \u00b7 Compact indent \u00b7 Comfortable rows,All off" && more.join() === "Guide lines \u00b7 Stripes,Folder icons", got: [open && open.textContent, got, changed, more] };
+        });
+        grp("the Documents tab shows Text size, Width and Doc theme directly under its introduction, with no group header", () => {
+          const withHeaders = [tabTo("general"), tabTo("sidebar")].every(b => b.querySelector(".settings-group-btn")), body = tabTo("documents"), rows = body.children[1];
+          return { ok: withHeaders && !body.querySelector(".settings-group-btn, .settings-group") && !!rows && rows.classList.contains("settings-rows") && [...rows.querySelectorAll(".settings-label")].map(e => e.textContent).join() === "Text size,Width,Doc theme", got: [withHeaders, body.children.length, rows && rows.className] };
+        });
+        grp("Theme, Doc theme, Width and Sort options have an icon before the word, hidden from screen readers, and no other option row has one", () => {
+          const icons = { general: ["theme"], sidebar: ["sort"], documents: ["mdWidth", "mdTheme"] }, bad = []; let n = 0;
+          for (const [tab, keys] of Object.entries(icons)) {
+            const body = tabTo(tab); if (tab === "sidebar") { setPrefs({ zebra: true, folderIcons: true }); refreshSettings(); }
+            for (const b of body.querySelectorAll("button")) {
+              const svgs = b.querySelectorAll("svg"), k = b.dataset.pref;
+              if (k && keys.includes(k)) { n++; if (svgs.length !== 1 || svgs[0].getAttribute("aria-hidden") !== "true" || b.firstElementChild !== svgs[0] || b.textContent.trim() !== SETTING_CHOICES[k].find(c => String(c[0]) === b.dataset.val)[1]) bad.push(`${k} ${b.dataset.val}`); }
+              else if (svgs.length && !b.classList.contains("settings-group-btn")) bad.push(`${k || b.className} has an icon`);
+            }
+            if (tab === "sidebar") { setPrefs({ zebra: false, folderIcons: false }); refreshSettings(); }
+          }
+          return { ok: n === 11 && !bad.length, got: [n, bad] };
+        });
+        grp("on/off settings sit one per line in one column, and each one's sub-options follow it in its group, only while it is on", () => {
+          tabTo("sidebar"); const bad = [], offSubs = qa("#settingsBody .settings-sub").length;
+          setPrefs({ zebra: true, folderIcons: true }); refreshSettings();
+          const sw = qa("#settingsBody .settings-toggle").map(e => e.getBoundingClientRect()), tops = sw.map(r => Math.round(r.top));
+          if (new Set(tops).size !== tops.length || tops.some((t, i) => i && t <= tops[i - 1]) || new Set(sw.map(r => Math.round(r.left))).size !== 1) bad.push("not one per line in one column");
+          for (const [k, sub] of [["zebra", "zebraSpan"], ["folderIcons", "iconStyle"]]) {
+            const toggle = q(`#settingsBody [data-toggle="${k}"]`).closest(".settings-toggle-row"), box = q(`#settingsBody [data-pref="${sub}"]`).closest(".settings-sub"), above = box.previousElementSibling;
+            if (box.parentElement !== toggle.parentElement || !toggle.parentElement.classList.contains("settings-group-body") || !(above === toggle || (above.classList.contains("settings-hint") && above.previousElementSibling === toggle))) bad.push(`${sub} is not directly under ${k}`);
+            if (box.getBoundingClientRect().top < toggle.getBoundingClientRect().bottom) bad.push(`${sub} is not below ${k}`);
+          }
+          setPrefs({ zebra: false, folderIcons: false }); refreshSettings();
+          const offAgain = qa("#settingsBody .settings-sub").length;
+          return { ok: !offSubs && !offAgain && !bad.length && tops.length >= 6, got: [offSubs, offAgain, tops.length, bad] };
+        });
+        grp("a document's element that imitates a group header or its parts changes nothing in Settings, and Settings never reads it", () => {
+          const md = q(".md-body"); if (!md) return { ok: true, got: "skipped: no Markdown open" };
+          const made = [];
+          const add = (tag, attrs, text) => { const e = document.createElement(tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (text) e.textContent = text; md.append(e); made.push(e); return e; };
+          const fakeBtn = add("button", { class: "settings-group-btn", "data-group": "text", "aria-expanded": "true", id: "sgroup-text-btn" }, "Fake"), fakeBody = add("div", { class: "settings-group-body", id: "sgroup-text" }, "fake body");
+          add("span", { id: "sgroup-text-title", class: "settings-group-title" }, "Fake title");
+          try {
+            tabTo("sidebar"); const real = header("text"); real.click();
+            const closed = header("text").getAttribute("aria-expanded") === "false" && closedGroups.has("text") && fakeBtn.getAttribute("aria-expanded") === "true" && !fakeBody.hidden && !fakeBtn.hasAttribute("aria-controls");
+            const stored = localStorage.getItem(KEYS.settingsClosed); fakeBtn.click();
+            const same = localStorage.getItem(KEYS.settingsClosed) === stored && closedGroups.size === 1 && header("text").getAttribute("aria-expanded") === "false" && qa("#settingsBody .settings-group-btn").length === 5;
+            // A control inside Settings with a name that is no group, or no closable one, does nothing either.
+            const odd = ["__proto__", "constructor", "reading", "nope"].map(n => { const b = document.createElement("button"); b.dataset.group = n; q("#settingsBody").append(b); b.click(); return closedGroups.size === 1 && localStorage.getItem(KEYS.settingsClosed) === stored; });
+            return { ok: closed && same && odd.every(Boolean), got: [closed, same, odd] };
+          } finally { made.forEach(e => e.remove()); clearClosed(); refreshSettings(); }
+        });
+      } finally { clearClosed(); settingsTabTo("sidebar"); }
     }
     const oneLine = k => new Set(qa(`#settingsBody [data-pref="${k}"]`).map(b => b.offsetTop)).size === 1;
     check("Start on tab stays on one line", oneLine("defaultTab"));
@@ -2396,6 +2502,7 @@ window.rpChecks = async function rpChecks() {
     state.view = savedView; state.open = savedOpen;
     Object.keys(localStorage).filter(k => k.startsWith("rp.")).forEach(k => localStorage.removeItem(k));
     Object.entries(saved).forEach(([k, v]) => localStorage.setItem(k, v));
+    if (typeof closedGroups !== "undefined") { closedGroups.clear(); loadClosedGroups().forEach(id => closedGroups.add(id)); }
     if (typeof closeSettings === "function") closeSettings();
     applyMdReaderPrefs(); applyTheme(); applyPrefs();
     if (location.hash !== savedHash) location.hash = savedHash;

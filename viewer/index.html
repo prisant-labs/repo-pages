@@ -164,7 +164,7 @@
   /* After a pointer press, Settings and the doc footer redraw and focus the pressed button's replacement by script, which
      the browser rings beside the selected style. The class lasts until the next key press, so keyboard readers keep the ring. */
   .pointer-pressed #settingsDialog button:focus-visible, .pointer-pressed #settingsBtn:focus-visible, .pointer-pressed .md-footer button:focus-visible { outline: none; }
-  .settings-tab:focus-visible, .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .settings-tab:focus-visible, .settings-group-btn:focus-visible, .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .seg button.active:focus-visible, .type-filter-btn.active:focus-visible { outline-color: var(--surface); }
   .nav-toolbar input:focus-visible, .custom-indent-input-wrap input:focus-visible, .csv-bar input:focus-visible, .search-page .search-box input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (forced-colors: active) { .nav-panel .nav-resize:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } } /* beats the outline: none below */
@@ -318,8 +318,19 @@
   .settings-tab:hover { color: var(--text); }
   .settings-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
   /* The body scrolls once a tab's settings are taller than the panel */
-  .settings-modal-body { flex: 1; padding: 0.65rem 0.75rem 0.8rem; display: flex; flex-direction: column; gap: 0.8rem; overflow-y: auto; min-height: 0; }
-  .settings-modal-section { font-size: calc(0.6rem * var(--ui-scale)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding-bottom: 0.3rem; border-bottom: 1px solid var(--nav-border); margin-top: 0.15rem; }
+  .settings-modal-body { flex: 1; padding: 0.65rem 0.75rem 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; overflow-y: auto; min-height: 0; }
+  /* A group is a card that opens and closes from its header. A closed one shows its values under the title, and wraps them rather than cutting them off. */
+  .settings-group { border: 1px solid var(--nav-border); border-radius: 8px; background: var(--surface); }
+  .settings-group-head { display: flex; align-items: flex-start; gap: 0.3rem; padding: 0.1rem 0.35rem 0.1rem 0.25rem; }
+  .settings-group-btn { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0.4rem; padding: 0.4rem 0.3rem; background: none; border: none; color: var(--text); cursor: pointer; font: inherit; text-align: left; }
+  .settings-group-btn > svg { width: 12px; height: 12px; margin-top: calc((1.25 * 0.7rem * var(--ui-scale) - 12px) / 2); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; color: var(--text-muted); transition: transform 0.15s; }
+  .settings-group-btn[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+  .settings-group-text { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+  .settings-group-title { font-size: calc(0.7rem * var(--ui-scale)); font-weight: 700; line-height: 1.25; }
+  .settings-group-sum { flex: 1 1 auto; min-width: 0; font-size: calc(0.6rem * var(--ui-scale)); line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }
+  .settings-group-body { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.55rem 0.65rem 0.7rem; border-top: 1px solid var(--nav-border); }
+  .settings-group-body[hidden] { display: none; }
+  .settings-rows { display: flex; flex-direction: column; gap: 0.75rem; } /* a tab with one group shows its rows with no card */
   /* Each tab's introduction: a sentence, the parts of the window it changes, and a small map with those parts lit */
   .settings-intro { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.65rem; padding: 0.55rem 0.6rem; border: 1px solid var(--nav-border); border-radius: 8px; background: var(--surface); }
   .settings-intro-text { flex: 1 1 9rem; min-width: 0; }
@@ -348,6 +359,10 @@
   .indent-track.tight { gap: 0.15rem; }
   .indent-track.tight .indent-opt { flex: 1 1 auto; padding-left: 0; padding-right: 0; } /* five labels share the row; each button gets its label width plus an even share of what is left */
   .indent-opt:not(.selected):hover { border-color: var(--text-muted); color: var(--text); }
+  /* An option with an icon takes its own width and shares the spare room, and in a track too narrow for it alone its word wraps, so no label clips */
+  .indent-opt.has-icon { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; flex: 1 1 auto; min-width: 0; white-space: normal; }
+  .settings-opt-icon { width: calc(0.8rem * var(--ui-scale)); height: calc(0.8rem * var(--ui-scale)); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .settings-opt-icon.fill { fill: currentColor; stroke: none; }
   .indent-opt.selected { background: linear-gradient(var(--hover-accent), var(--hover-accent)) var(--surface); border-color: var(--accent); color: var(--accent); }
   /* The document text stepper: A−, A+, then the percent, as in the doc footer */
   .settings-stepper { align-items: center; }
@@ -803,7 +818,7 @@ const KEYS = {
   zebraSpan: "rp.tree.zebraSpan", zebraStrength: "rp.tree.zebraStrength", folderIcons: "rp.tree.folderIcons", iconStyle: "rp.tree.iconStyle",
   iconColor: "rp.tree.iconColor", typeBadges: "rp.tree.typeBadges", folderCounts: "rp.tree.folderCounts", wrapNames: "rp.tree.wrapNames",
   reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays", singleKeys: "rp.keys.single",
-  mapColor: "rp.map.color", mapScale: "rp.map.scale", settingsSide: "rp.settings.side"
+  mapColor: "rp.map.color", mapScale: "rp.map.scale", settingsSide: "rp.settings.side", settingsClosed: "rp.settings.closed"
 };
 function load(key, valid, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v !== null && valid(v) ? v : fallback; } catch (e) { return fallback; }
@@ -2551,12 +2566,12 @@ const settingsTabBtns = Array.from(settingsDialog.querySelectorAll(".settings-ta
 const settingPct = v => Math.round(v * 100) + "%";
 const sizeChoices = sizes => sizes.map((v, i) => [v, ["S", "M", "L", "XL"][i], settingPct(v)]);
 const SIZE_CHOICES = sizeChoices(TEXT_SIZES);
-const SETTING_CHOICES = {}; // pref -> [value, label, title][], so a button's data-val maps back to a typed value
+const SETTING_CHOICES = {}; // pref -> [value, label, title, icon][], so a button's data-val maps back to a typed value
 function settingSeg(k, choices) {
   SETTING_CHOICES[k] = choices;
-  return `<div class="indent-track${choices.length > 4 ? " tight" : ""}">${choices.map(([v, label, title]) => {
+  return `<div class="indent-track${choices.length > 4 ? " tight" : ""}">${choices.map(([v, label, title, icon]) => {
     const on = PREFS[k] === v;
-    return `<button class="indent-opt ${on ? "selected" : ""}" data-pref="${k}" data-val="${v}" aria-pressed="${on}"${title ? ` title="${title}"` : ""}>${label}</button>`;
+    return `<button class="indent-opt${icon ? " has-icon" : ""} ${on ? "selected" : ""}" data-pref="${k}" data-val="${v}" aria-pressed="${on}"${title ? ` title="${title}"` : ""}>${icon || ""}${label}</button>`;
   }).join("")}</div>`;
 }
 // Each row of options is a group named by its label, so a screen reader says "Row density, Compact" and not just "Compact".
@@ -2569,45 +2584,119 @@ const settingToggle = (k, label, hint) => `<div class="settings-toggle-row"><spa
 const settingSub = rows => `<div class="settings-sub">${rows}</div>`;
 const SINGLE_KEYS_HINT = "<kbd>/</kbd> finds files, <kbd>?</kbd> lists the files in this folder, <kbd>[</kbd> hides or shows the panel and <kbd>t</kbd> moves to the file tree. Ctrl+K and Cmd+K find files either way.";
 
-// Each tab: its introduction, the parts of the window it changes, the map's lit parts, and its rows. The last two words
-// of an introduction stay together, so its last line never holds one word alone.
+// The icons that sit before the words of Theme, Doc theme, Width and Sort, where the shape carries meaning. They are
+// hidden from screen readers, because each button already has its word.
+const optIcon = (inner, fill) => `<svg class="settings-opt-icon${fill ? " fill" : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${inner}</svg>`;
+const OPT_ICONS = {
+  sun: optIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: optIcon('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'),
+  monitor: optIcon('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+  match: optIcon('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>'),
+  byName: optIcon('<path d="M4 6h16M4 12h11M4 18h6"/>'),
+  byDate: optIcon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  narrow: optIcon('<path d="M9 5h6v14H9z"/>', true), normal: optIcon('<path d="M6 5h12v14H6z"/>', true), full: optIcon('<path d="M2 5h20v14H2z"/>', true)
+};
+const upperFirst = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+const sizeName = v => ["S", "M", "L", "XL"][TEXT_SIZES.indexOf(v)] || settingPct(v);
+const LIST_TAB_NAMES = { folders: "Folders", added: "New", updated: "Updated", authors: "Authors", history: "History" };
+
+// Every row of Settings, by name: the PREF_SPEC keys it sets (its sub-options' too), how it is drawn, and what a closed
+// group says about it. A toggle says nothing while it is off, so a closed group lists only what is on. The Documents
+// rows have no summary, because that tab has one group and so no header to close.
+const SETTING_ITEMS = {
+  theme: {
+    keys: ["theme"], say: () => upperFirst(PREFS.theme),
+    row: () => settingRow("Theme", settingSeg("theme", [["light", "Light", "", OPT_ICONS.sun], ["dark", "Dark", "", OPT_ICONS.moon], ["system", "System", "", OPT_ICONS.monitor]]), { hint: "System follows your computer. The button beside the build stamp switches between light and dark." })
+  },
+  uiScale: {
+    keys: ["uiScale"], say: () => "Text " + sizeName(PREFS.uiScale),
+    row: () => settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab." })
+  },
+  singleKeys: { keys: ["singleKeys"], say: () => PREFS.singleKeys ? "Single keys on" : "Single keys off", row: () => settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT) },
+  treeScale: {
+    keys: ["treeScale"], say: () => "Text " + sizeName(PREFS.treeScale),
+    row: () => settingRow("Tree text", settingSeg("treeScale", SIZE_CHOICES), { value: settingPct(PREFS.treeScale), hint: "The folder tree and the New, Updated, Authors and History lists." })
+  },
+  indent: {
+    keys: ["indent", "indentCustom"], say: () => upperFirst(PREFS.indent) + " indent",
+    row: () => settingRow("Folder indentation", settingSeg("indent", [["compact", "Compact"], ["default", "Default"], ["custom", "Custom"]]) + (PREFS.indent === "custom" ? `<div class="custom-indent-row"><label class="custom-indent-label" for="customIndentInput">Indentation</label><div class="custom-indent-input-wrap"><input type="number" id="customIndentInput" min="0.5" max="4.0" step="0.05" value="${PREFS.indentCustom}" /><span class="custom-indent-unit">rem</span></div></div>` : ""))
+  },
+  density: { keys: ["density"], say: () => upperFirst(PREFS.density) + " rows", row: () => settingRow("Row density", settingSeg("density", [["compact", "Compact"], ["default", "Default"], ["comfortable", "Comfortable"]])) },
+  sort: {
+    keys: ["sort"], say: () => PREFS.sort === "name" ? "By name" : "By update",
+    row: () => settingRow("Sort", settingSeg("sort", [["name", "Name", "", OPT_ICONS.byName], ["updated", "Recently updated", "", OPT_ICONS.byDate]]))
+  },
+  guideLines: { keys: ["guideLines"], say: () => PREFS.guideLines && "Guide lines", row: () => settingToggle("guideLines", "Vertical guide lines") },
+  zebra: {
+    keys: ["zebra", "zebraSpan", "zebraStrength"], say: () => PREFS.zebra && "Stripes",
+    row: () => settingToggle("zebra", "Alternating row colors") + (PREFS.zebra ? settingSub(settingRow("Stripes", settingSeg("zebraSpan", [["full", "Full row"], ["indent", "From indent"]])) + settingRow("Strength", settingSeg("zebraStrength", [["subtle", "Subtle"], ["medium", "Medium"]]))) : "")
+  },
+  folderIcons: {
+    keys: ["folderIcons", "iconStyle", "iconColor"], say: () => PREFS.folderIcons && "Folder icons",
+    row: () => settingToggle("folderIcons", "Folder icons", "A closed or open folder beside each folder name.") + (PREFS.folderIcons ? settingSub(settingRow("Style", settingSeg("iconStyle", [["outline", "Outline"], ["filled", "Filled"]])) + settingRow("Color", settingSeg("iconColor", [["muted", "Muted"], ["accent", "Accent"]]))) : "")
+  },
+  typeBadges: { keys: ["typeBadges"], say: () => PREFS.typeBadges && "Badges", row: () => settingToggle("typeBadges", "File type badges") },
+  folderCounts: { keys: ["folderCounts"], say: () => PREFS.folderCounts && "Counts", row: () => settingToggle("folderCounts", "Item counts on folders") },
+  wrapNames: { keys: ["wrapNames"], say: () => PREFS.wrapNames && "Wrap", row: () => settingToggle("wrapNames", "Wrap long names") },
+  reveal: { keys: ["reveal"], say: () => PREFS.reveal && "Reveal", row: () => settingToggle("reveal", "Reveal the open file", "Opens its folders and scrolls the tree to it.") },
+  defaultTab: {
+    keys: ["defaultTab"], say: () => "Starts on " + LIST_TAB_NAMES[PREFS.defaultTab],
+    row: () => settingRow("Start on tab", settingSeg("defaultTab", [["folders", "Folders"], ["added", "New"], ["updated", "Updated"], ["authors", "Authors"], ["history", "History"]]), { hint: "The tab the panel opens on when you load the site." })
+  },
+  recentDays: {
+    keys: ["recentDays"], say: () => PREFS.recentDays ? `${PREFS.recentDays} days` : "Latest 40 commits",
+    row: () => settingRow("New and Updated show", settingSeg("recentDays", [[0, "Latest"], [7, "7d", "The last 7 days"], [30, "30d", "The last 30 days"], [90, "90d", "The last 90 days"]]), { hint: "Latest is the last 40 commits. 7d is the last 7 days." })
+  },
+  mdText: { keys: ["mdTextScale"], row: () => settingRow("Text size", `<div class="indent-track settings-stepper">${mdTextStepper("settingsTextPct", "indent-opt")}</div>`) },
+  mdWidth: {
+    keys: ["mdWidth"],
+    row: () => settingRow("Width", settingSeg("mdWidth", [["narrow", "Narrow", "", OPT_ICONS.narrow], ["normal", "Normal", "", OPT_ICONS.normal], ["full", "Full", "", OPT_ICONS.full]]))
+  },
+  mdTheme: {
+    keys: ["mdTheme"],
+    row: () => settingRow("Doc theme", settingSeg("mdTheme", [["match", "Match", "", OPT_ICONS.match], ["light", "Light", "", OPT_ICONS.sun], ["dark", "Dark", "", OPT_ICONS.moon]]))
+  }
+};
+
+// Each tab: its introduction, the parts of the window it changes, the map's lit parts, and its groups, in order. A group
+// has a stable id, which is what the viewer remembers when the reader closes it, and the names of its rows. The last two
+// words of an introduction stay together, so its last line never holds one word alone. A tab with one group draws its
+// rows with no card and no header, because a header would separate nothing.
 const SETTINGS_TABS = {
   general: {
     intro: "The interface as a whole: its colors, the size of panel text, and single-key shortcuts.", changes: ["Whole window"], lit: "head tabs tree foot bar lines",
-    rows: () => `
-    ${settingRow("Theme", settingSeg("theme", [["light", "Light"], ["dark", "Dark"], ["system", "System"]]), { hint: "System follows your computer. The button beside the build stamp switches between light and dark." })}
-    ${settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab." })}
-    ${settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT)}`
+    groups: [{ id: "look", title: "Look", items: ["theme", "uiScale"] }, { id: "keyboard", title: "Keyboard", items: ["singleKeys"] }]
   },
   sidebar: {
     intro: "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", changes: ["Folder tree", "Lists"], lit: "tabs tree",
-    rows: () => `
-    <div class="settings-modal-section">Tree</div>
-    ${settingRow("Tree text", settingSeg("treeScale", SIZE_CHOICES), { value: settingPct(PREFS.treeScale), hint: "The folder tree and the New, Updated, Authors and History lists." })}
-    ${settingRow("Folder indentation", settingSeg("indent", [["compact", "Compact"], ["default", "Default"], ["custom", "Custom"]]) + (PREFS.indent === "custom" ? `<div class="custom-indent-row"><label class="custom-indent-label" for="customIndentInput">Indentation</label><div class="custom-indent-input-wrap"><input type="number" id="customIndentInput" min="0.5" max="4.0" step="0.05" value="${PREFS.indentCustom}" /><span class="custom-indent-unit">rem</span></div></div>` : ""))}
-    ${settingRow("Row density", settingSeg("density", [["compact", "Compact"], ["default", "Default"], ["comfortable", "Comfortable"]]))}
-    ${settingRow("Sort", settingSeg("sort", [["name", "Name"], ["updated", "Recently updated"]]))}
-    ${settingToggle("guideLines", "Vertical guide lines")}
-    ${settingToggle("zebra", "Alternating row colors")}
-    ${PREFS.zebra ? settingSub(settingRow("Stripes", settingSeg("zebraSpan", [["full", "Full row"], ["indent", "From indent"]])) + settingRow("Strength", settingSeg("zebraStrength", [["subtle", "Subtle"], ["medium", "Medium"]]))) : ""}
-    ${settingToggle("folderIcons", "Folder icons", "A closed or open folder beside each folder name.")}
-    ${PREFS.folderIcons ? settingSub(settingRow("Style", settingSeg("iconStyle", [["outline", "Outline"], ["filled", "Filled"]])) + settingRow("Color", settingSeg("iconColor", [["muted", "Muted"], ["accent", "Accent"]]))) : ""}
-    ${settingToggle("typeBadges", "File type badges")}
-    ${settingToggle("folderCounts", "Item counts on folders")}
-    ${settingToggle("wrapNames", "Wrap long names")}
-    ${settingToggle("reveal", "Reveal the open file", "Opens its folders and scrolls the tree to it.")}
-    <div class="settings-modal-section">Lists</div>
-    ${settingRow("Start on tab", settingSeg("defaultTab", [["folders", "Folders"], ["added", "New"], ["updated", "Updated"], ["authors", "Authors"], ["history", "History"]]), { hint: "The tab the panel opens on when you load the site." })}
-    ${settingRow("New and Updated show", settingSeg("recentDays", [[0, "Latest"], [7, "7d", "The last 7 days"], [30, "30d", "The last 30 days"], [90, "90d", "The last 90 days"]]), { hint: "Latest is the last 40 commits. 7d is the last 7 days." })}`
+    groups: [
+      { id: "text", title: "Text and spacing", items: ["treeScale", "indent", "density"] },
+      { id: "lines", title: "Lines and stripes", items: ["guideLines", "zebra"] },
+      { id: "icons", title: "Icons and badges", items: ["folderIcons", "typeBadges", "folderCounts"] },
+      { id: "order", title: "Order and names", items: ["sort", "wrapNames", "reveal"] },
+      { id: "lists", title: "Lists", items: ["defaultTab", "recentDays"] }
+    ]
   },
   documents: {
     intro: "How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document.", changes: ["Documents"], lit: "lines",
-    rows: () => `
-    ${settingRow("Text size", `<div class="indent-track settings-stepper">${mdTextStepper("settingsTextPct", "indent-opt")}</div>`)}
-    ${settingRow("Width", settingSeg("mdWidth", [["narrow", "Narrow"], ["normal", "Normal"], ["full", "Full"]]))}
-    ${settingRow("Doc theme", settingSeg("mdTheme", [["match", "Match"], ["light", "Light"], ["dark", "Dark"]]))}`
+    groups: [{ id: "reading", title: "Reading", items: ["mdText", "mdWidth", "mdTheme"] }]
   }
 };
+const groupKeys = g => g.items.flatMap(name => SETTING_ITEMS[name].keys); // every preference a group sets, sub-options included
+const groupSummary = g => g.items.map(name => SETTING_ITEMS[name].say()).filter(Boolean).join(" \u00b7 ") || "All off";
+// Closed groups are remembered state, not a setting: it has a KEYS entry and no PREF_SPEC entry, so Reset leaves it alone.
+// Only a group with a header can close. A stored name that is not one of those is dropped, whatever else the list holds.
+const CLOSABLE_GROUPS = new Set(Object.values(SETTINGS_TABS).filter(t => t.groups.length > 1).flatMap(t => t.groups.map(g => g.id)));
+const loadClosedGroups = () => new Set(load(KEYS.settingsClosed, Array.isArray, []).filter(id => typeof id === "string" && CLOSABLE_GROUPS.has(id)));
+const closedGroups = loadClosedGroups();
+const GROUP_CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>';
+function renderGroup(g) {
+  const closed = closedGroups.has(g.id), box = "sgroup-" + g.id;
+  return `<div class="settings-group"><div class="settings-group-head"><button class="settings-group-btn" id="${box}-btn" data-group="${g.id}" aria-expanded="${!closed}" aria-controls="${box}">${GROUP_CHEVRON}`
+    + `<span class="settings-group-text"><span class="settings-group-title" id="${box}-title">${g.title}</span>${closed ? `<span class="settings-group-sum">${groupSummary(g)}</span>` : ""}</span></button></div>`
+    + `<div class="settings-group-body" id="${box}" role="group" aria-labelledby="${box}-title"${closed ? " hidden" : ""}>${g.items.map(name => SETTING_ITEMS[name].row()).join("")}</div></div>`;
+}
+const settingsRows = t => t.groups.length === 1 ? `<div class="settings-rows">${t.groups[0].items.map(name => SETTING_ITEMS[name].row()).join("")}</div>` : t.groups.map(renderGroup).join("");
 let settingsTab = "general"; // kept until the page reloads
 // The window in miniature, with Settings where it is now: left or right of the file panel, or over it as the popover.
 function settingsMap(lit) {
@@ -2623,7 +2712,7 @@ function renderSettings() {
   settingRowSeq = 0;
   settingsTabBtns.forEach(b => { const on = b.dataset.stab === settingsTab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
   settingsBody.setAttribute("aria-labelledby", "stab-" + settingsTab);
-  settingsBody.innerHTML = `<div class="settings-intro"><div class="settings-intro-text"><p>${t.intro.replace(/\S+ \S+$/, '<span class="settings-keep">$&</span>')}</p><div class="settings-changes"><span id="settingsChanges">Changes:</span><ul role="list" aria-labelledby="settingsChanges">${t.changes.map(c => `<li>${c}</li>`).join("")}</ul></div></div>${settingsMap(t.lit)}</div>` + t.rows();
+  settingsBody.innerHTML = `<div class="settings-intro"><div class="settings-intro-text"><p>${t.intro.replace(/\S+ \S+$/, '<span class="settings-keep">$&</span>')}</p><div class="settings-changes"><span id="settingsChanges">Changes:</span><ul role="list" aria-labelledby="settingsChanges">${t.changes.map(c => `<li>${c}</li>`).join("")}</ul></div></div>${settingsMap(t.lit)}</div>` + settingsRows(t);
 }
 // Redraw Settings if it is open, keeping focus on the control that was pressed.
 function refreshSettings(focusSel) {
@@ -2689,8 +2778,12 @@ document.addEventListener("keydown", e => {
   e.stopImmediatePropagation(); closeSettings(true);
 });
 settingsBody.addEventListener("click", e => {
-  const b = e.target.closest("[data-pref], [data-toggle], [data-mdtext]"); if (!b) return;
-  if (b.dataset.mdtext) { // the document text stepper, which shares the doc footer's steps
+  const b = e.target.closest("[data-pref], [data-toggle], [data-mdtext], [data-group]"); if (!b || !settingsBody.contains(b)) return;
+  if (b.dataset.group) { // a group header; the name is checked against the groups that can close
+    const id = b.dataset.group; if (!CLOSABLE_GROUPS.has(id)) return;
+    if (closedGroups.has(id)) closedGroups.delete(id); else closedGroups.add(id);
+    save(KEYS.settingsClosed, [...closedGroups]); refreshSettings(`[data-group="${id}"]`);
+  } else if (b.dataset.mdtext) { // the document text stepper, which shares the doc footer's steps
     const next = mdTextNext(Number(b.dataset.mdtext)); if (next === undefined) return;
     changeDocPref("mdTextScale", next); refreshSettings();
     focusEnabled(settingsBody, `[data-mdtext="${b.dataset.mdtext}"]`, "[data-mdtext]");

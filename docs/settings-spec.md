@@ -73,6 +73,7 @@ The gear opens Settings in one of two forms, with the same content. [Decision 00
 | Losing the room | A docked panel closes when a narrower window or a wider file panel takes the page area under 600px. The next press of the gear opens the popover. An open popover stays a popover when the window widens |
 | Side | The docked panel starts left of the file panel. The Dock button moves it between the file panel and the page, and back. Focus stays on the button, and the viewer remembers the side |
 | Tabs | General, Sidebar and Documents. Each opens with a sentence, the parts of the window it changes and a small map. [design.md](design.md#settings-contents-tab-by-tab) lists every row in order |
+| Groups | General and Sidebar hold their settings in groups, drawn as cards. A tab with one group, Documents, shows its settings with no group header. See [Groups](#groups) |
 | Open | The gear toggles Settings, and shows its active state while Settings is open. Settings opens on General. After that it opens on the last tab used, until the page reloads. It is always closed after a reload |
 | Close | The gear, the × button, or Esc. Esc closes the popover from anywhere, and a docked panel only while focus is in it. A click outside closes the popover, when it lands on the file panel, and never a docked panel |
 | Focus | Opening moves focus to the selected tab. Closing returns it to the gear, or to the File panel button in the header while the file panel is collapsed and hides the gear |
@@ -86,9 +87,23 @@ The gear opens Settings in one of two forms, with the same content. [Decision 00
 | Tall content | The body scrolls once a tab's settings are taller than the panel. The title band, the tabs and the Reset footer stay in place |
 | Changes made elsewhere | The footer light/dark button and the doc footer controls redraw open Settings, so both show the same values |
 
+### Groups
+
+Groups sit inside tabs, so the panel grows by adding groups before it adds tabs. The same groups appear in the docked panel and in the popover. [design.md](design.md#settings-contents-tab-by-tab) lists them, with their rows, in order.
+
+| Behavior | Rule |
+|---|---|
+| Header | Each group's header is a button with `aria-expanded`. Enter, Space or a click opens or closes the group. Focus stays on the header, and the body keeps its scroll position |
+| Body | The settings of a group are in a `group` named by its title. A closed group's settings are hidden, so they leave the Tab order |
+| Summary | A closed group's header shows its settings' current values on one line, separated by middle dots, such as "Text M · Default indent · Default rows". An on/off setting appears only while it is on, and a group with nothing on reads "All off". The line wraps, so large interface text never cuts it off. An open group shows no summary |
+| One group | A tab with one group, Documents, shows its settings with no header and no card, because a header would separate nothing |
+| Remembered | The viewer remembers which groups the reader closed, under `rp.settings.closed`. See [Other remembered state](#other-remembered-state) |
+
+Every setting in `PREF_SPEC`, except the map's two, belongs to exactly one row, and every row to exactly one group. The browser checks fail otherwise.
+
 ### Reset to defaults
 
-Reset restores every setting in the table above, including the theme and the three document settings. It covers all three tabs, whichever is open. It does not touch open folders, sidebar width, the collapsed state, the Settings side, notes mode or history.
+Reset restores every setting in the table above, including the theme and the three document settings. It covers all three tabs, whichever is open. It does not touch open folders, sidebar width, the collapsed state, the Settings side, closed groups, notes mode or history.
 
 Reset does not switch the active tab. Start on tab takes effect on the next page load.
 
@@ -257,6 +272,7 @@ These preferences are not rows in Settings. Reset does not touch them.
 | Sidebar collapsed | true, false | false (docked) | `[` toggles it. The viewer restores it without the slide animation |
 | Sidebar width | Pixels, 200 to 550 | 300 | Drag the sidebar edge to resize. Left and Right arrow keys on the focused edge move it 20px a press, and a double-click resets it |
 | Settings side | `left`, `right` | `left` | Where a docked Settings panel sits beside the file panel. The Dock button changes it. Any other stored value gives `left` |
+| Closed Settings groups | List of group names: `look`, `keyboard`, `text`, `lines`, `icons`, `order`, `lists` | Empty, so every group is open | The groups the reader closed in Settings. The viewer keeps only names of groups that have a header, so Documents' group, an unknown name or a value that is not a list is dropped, and the groups then open. Reset does not reopen them |
 | Open folders | Set of folder paths | Top-level folders open on first visit | Restored on return visits |
 | Notes mode | `hide`, `sidebar` | `hide` | The default for any file with paired notes |
 | History | List of recently viewed files | Empty | Shown in the History tab, with "Clear history". Each stored entry is checked before use |
@@ -288,7 +304,7 @@ These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real ke
 - **The map.** `#/map` and `#/map/<folder>` show one `h1` in the header, "Map of" and the folder, and announce "Opened Map of" and the folder. A folder that does not exist shows an alert, the heading "Map: name is not a folder", and its own announcement. Every cell is a real link (`a`) named by its path, its size and its type, or for a folder its file count and size. A cell too small for text has the name and no text. The cell that holds the files too small to draw is named with its file count and is a link that zooms in, or at the top level a button that moves focus to the table. Exactly one cell has `tabindex="0"`, and a redraw keeps it on the same cell. Down and Right move to the next cell in layout order, Up and Left to the previous one, and Home and End to the first and last. Layout order is each folder strip followed by its children, so it is not always the order across the screen. The cell that gets focus scrolls into view with `block: nearest`. Shift, Alt, Ctrl and Cmd pass through. Enter on a file cell opens the file, and Enter on a folder cell zooms the map. Both move focus to the content, and so does Back when a cell had focus. Left and Right never step files from a cell. The details line is not a live region, so moving across cells does not repeat it. A table of the folder's contents sits under the map as the way to reach each item without it, and it says how many rows it leaves out and offers Show all. Focus rings on a cell are two rings, so they show on any fill. The color and area toolbar comes before the map in the Tab order, as two groups of buttons that Space and Enter press, and pressing one leaves focus on it.
 - **Popovers.** The info and Referenced by popovers are dialogs named "File info" and "Referenced by N files". Opening one moves focus into it. Esc, or Tab past the last item, or Shift+Tab past the first, closes it and returns focus to its button.
 - **Focus after a route change.** The header row is rebuilt on every route, so a focused Next, Previous, counter or panel button is found again by its id. When Next becomes disabled, focus moves to Previous. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
-- **Settings.** The tabs are a `tablist` with the same keys as the sidebar tabs, and the body is the selected tab's `tabpanel`. Every way to close Settings returns focus to the gear, or to the File panel button while the gear is hidden. Settings is not modal, so Tab can leave it without closing it. A docked panel comes before or after the file panel in the Tab order, as it does on the screen. Left and Right never step files from Settings, even after a click on its plain text.
+- **Settings.** The tabs are a `tablist` with the same keys as the sidebar tabs, and the body is the selected tab's `tabpanel`. Every way to close Settings returns focus to the gear, or to the File panel button while the gear is hidden. Settings is not modal, so Tab can leave it without closing it. A docked panel comes before or after the file panel in the Tab order, as it does on the screen. A group header is a button with `aria-expanded` that controls the group's body, and the body is a `group` named by the header's title. Options in Theme, Doc theme, Width and Sort have an icon before the word. The icon is hidden from screen readers, so each button's name is its word. Left and Right never step files from Settings, even after a click on its plain text.
 - **Doc footer and the Text size stepper.** When A+ or A− reaches its limit and becomes disabled, focus moves to the other one, in the doc footer and in Settings alike.
 - **Focus after a pointer press.** A click on the gear moves focus into Settings, and a click on × moves it back to the gear. Neither shows a focus ring until the next key press. Settings and the doc footer also redraw after a change and put focus back on the pressed button. After a pointer press, that button shows no focus ring, because its selected style already marks it. The ring stays hidden only until the reader presses a key, so Tab, Enter or any other key brings it back at once. The rule covers the gear and the buttons in Settings and the doc footer, and the Custom indentation field keeps its ring. In tests with Chromium, Firefox and WebKit, the redrawn button was ringed when the click itself focused nothing. Safari and Firefox on macOS do not focus a button on a click, so that is probably where the double highlight appears. Nobody has checked it on a Mac.
 - **Announcements.** A route change puts "Opened" and the page name in a hidden status region. The toast is a polite status, and error banners are alerts. The search page's count goes to a second hidden status region in the page shell, which updates after typing pauses for half a second, because the page itself is redrawn on every keystroke. The CSV filter's row count is a polite status that keeps its element.
@@ -325,7 +341,7 @@ All keys come from the `KEYS` constant in the viewer. The prefix changes in one 
 | `rp.nav.defaultTab`, `rp.nav.recentDays` | Lists |
 | `rp.md.theme`, `rp.md.textScale`, `rp.md.width` | Documents |
 | `rp.map.color`, `rp.map.scale` | Map |
-| `rp.tree.open`, `rp.nav.collapsed`, `rp.nav.width`, `rp.settings.side`, `rp.notes.mode`, `rp.history` | Remembered state |
+| `rp.tree.open`, `rp.nav.collapsed`, `rp.nav.width`, `rp.settings.side`, `rp.settings.closed`, `rp.notes.mode`, `rp.history` | Remembered state |
 
 Browser storage is shared by origin. Project sites under one domain share an origin, so they also share these preferences. That includes every site under a single custom domain. A per-site prefix would keep them apart, and that is not built.
 
