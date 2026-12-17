@@ -11,6 +11,9 @@ window.rpChecks = async function rpChecks() {
   const skip = name => res.skip.push(name);
   const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
   const px = (el, p = "fontSize") => parseFloat(getComputedStyle(el)[p]);
+  // Settings docks or opens as the popover, by the width of the page area. These checks mean the same in both forms unless they say otherwise.
+  const settingsOpen = () => q("#settingsDialog").getClientRects().length > 0;
+  const settingsTabTo = name => { const t = q("#stab-" + name); if (t) t.click(); };
   if (typeof PREFS === "undefined" || typeof applyPrefs !== "function") return JSON.stringify({ pass: 0, fail: ["update not applied: PREFS or applyPrefs is missing"], skip: [] });
 
   // Keep everything so the reader's page is left as it was
@@ -181,7 +184,7 @@ window.rpChecks = async function rpChecks() {
       // Changing Sort redraws a folder page that is already open
       location.hash = "#/f/" + path; await wait(250);
       q("#settingsBtn").click(); await wait(100);
-      q('#settingsBody [data-pref="sort"][data-val="updated"]').click(); await wait(100);
+      settingsTabTo("sidebar"); q('#settingsBody [data-pref="sort"][data-val="updated"]').click(); await wait(100);
       const onPage = qa("table.files tr[data-file]").map(el => fileTime(BY_PATH[el.dataset.file]));
       check("an open folder page re-sorts", onPage.length > 1 && newestFirst(onPage));
       q('#settingsBody [data-pref="sort"][data-val="name"]').click(); closeSettings();
@@ -205,12 +208,48 @@ window.rpChecks = async function rpChecks() {
     check("stripe token in dark", !!getComputedStyle(document.documentElement).getPropertyValue("--zebra-strong").trim());
     PREFS.theme = "system"; applyTheme(); check("system removes the attribute", !document.documentElement.hasAttribute("data-theme"));
 
-    // Popover
+    // Popover. A file panel this wide leaves too little page area to dock, so the gear opens the popover. It stays open
+    // when the width goes back, so the checks below read it at the reader's own width.
+    const rootStyle = document.documentElement.style, navWidthWas = rootStyle.getPropertyValue("--nav-width");
+    rootStyle.setProperty("--nav-width", Math.max(200, window.innerWidth - 900) + "px"); await wait(60);
     q("#settingsBtn").click(); await wait(250);
+    rootStyle.setProperty("--nav-width", navWidthWas || "300px"); await wait(60);
     const modal = q(".settings-modal").getBoundingClientRect(), panel = q("#navPanel").getBoundingClientRect();
-    check("popover stays inside the panel", modal.top >= panel.top && modal.bottom <= panel.bottom);
-    check("popover has four sections", qa("#settingsBody .settings-modal-section").map(s => s.textContent).join() === "Appearance,Tree,Lists,Documents");
-    check("focus on the selected option", document.activeElement.classList.contains("selected"));
+    check("popover stays inside the panel", !!q("#navPanel #settingsDialog") && modal.top >= panel.top && modal.bottom <= panel.bottom && modal.left >= panel.left && modal.right <= panel.right, JSON.stringify([modal, panel]));
+    {
+      // Each tab holds its own settings, after an introduction: its sentence, the parts it changes and a map with parts lit.
+      const want = {
+        general: ["theme,uiScale,singleKeys", "The interface as a whole: its colors, the size of panel text, and single-key shortcuts.", "Whole window"],
+        sidebar: ["treeScale,indent,density,sort,guideLines,zebra,folderIcons,typeBadges,folderCounts,wrapNames,reveal,defaultTab,recentDays", "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", "Folder tree,Lists"],
+        documents: ["mdText,mdWidth,mdTheme", "How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document.", "Documents"]
+      };
+      const bad = [], heights = new Set();
+      for (const [name, [rows, sentence, changes]] of Object.entries(want)) {
+        settingsTabTo(name);
+        const first = q("#settingsBody").firstElementChild, p = first && first.querySelector("p");
+        const got = [...new Set(qa("#settingsBody [data-pref], #settingsBody [data-toggle], #settingsBody [data-mdtext]").map(b => b.dataset.pref || b.dataset.toggle || "mdText"))].join();
+        if (got !== rows) bad.push(`${name} holds ${got}`);
+        if (!p || p.textContent !== sentence) bad.push(`${name} opens with ${p && p.textContent}`);
+        if (!first || [...first.querySelectorAll("li")].map(l => l.textContent).join() !== changes) bad.push(`${name} changes list`);
+        if (!first || !first.querySelector(".settings-map .lit") || !first.querySelector(".settings-map .wm-part:not(.lit)") && name !== "general") bad.push(`${name} map`);
+        if (p) { // the last line of the sentence holds at least two words
+          const r = document.createRange(), words = [], walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+          for (let n; (n = walk.nextNode());) for (const m of n.data.matchAll(/\S+/g)) { r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const b = r.getClientRects(); words.push(Math.round(b[b.length - 1].bottom)); }
+          if (words.filter(b => Math.abs(b - words[words.length - 1]) < 4).length < 2) bad.push(`${name} ends on one word`);
+        }
+        heights.add(Math.round(q("#settingsTabs") ? q("#settingsTabs").getBoundingClientRect().top : 0));
+      }
+      check("each Settings tab opens with its introduction and holds its own settings", !bad.length, bad.join("; "));
+      check("the popover's tabs stay in place from tab to tab", heights.size === 1 && !heights.has(0), [...heights].join());
+      const tabs = qa("#settingsTabs [role=tab]");
+      settingsTabTo("general");
+      check("the Settings tabs are a tab list with one Tab stop, and the body is the selected tab's panel", q("#settingsTabs") && q("#settingsTabs").getAttribute("role") === "tablist" && !!q("#settingsTabs").getAttribute("aria-label")
+        && tabs.map(t => t.textContent).join() === "General,Sidebar,Documents" && tabs.map(t => t.tabIndex).join() === "0,-1,-1" && tabs.map(t => t.getAttribute("aria-selected")).join() === "true,false,false"
+        && tabs.every(t => t.getAttribute("aria-controls") === "settingsBody") && q("#settingsBody").getAttribute("role") === "tabpanel" && q("#settingsBody").getAttribute("aria-labelledby") === "stab-general");
+      check("the popover offers no Dock button", !!q("#settingsDockBtn") && !q("#settingsDockBtn").getClientRects().length);
+      settingsTabTo("sidebar");
+      check("a tab takes focus when it is pressed", document.activeElement.id === "stab-sidebar", document.activeElement.id);
+    }
     const oneLine = k => new Set(qa(`#settingsBody [data-pref="${k}"]`).map(b => b.offsetTop)).size === 1;
     check("Start on tab stays on one line", oneLine("defaultTab"));
     check("New and Updated show stays on one line", oneLine("recentDays"));
@@ -218,9 +257,9 @@ window.rpChecks = async function rpChecks() {
     q('#settingsBody [data-toggle="zebra"]').click();
     check("sub-options shown when on", !!q('#settingsBody [data-pref="zebraSpan"]'));
     check("focus stays on the pressed control", document.activeElement.dataset.toggle === "zebra");
-    q('#settingsBody [data-pref="mdWidth"][data-val="narrow"]').click();
+    settingsTabTo("documents"); q('#settingsBody [data-pref="mdWidth"][data-val="narrow"]').click();
     check("document width shared with the doc footer", document.documentElement.getAttribute("data-md-width") === "narrow");
-    q('#settingsBody [data-toggle="zebra"]').click();
+    settingsTabTo("sidebar"); q('#settingsBody [data-toggle="zebra"]').click(); settingsTabTo("documents");
     // Document Text size is a stepper, A−, A+ and then the percent, over the doc footer's four steps.
     const stepper = q("#settingsBody .settings-stepper"), stepBtn = dir => q(`#settingsBody .settings-stepper [data-mdtext="${dir}"]`);
     const stepperText = () => stepper ? [...stepper.children].map(e => e.textContent).join() : "no stepper";
@@ -269,7 +308,8 @@ window.rpChecks = async function rpChecks() {
       }
     } else check("the document defaults come from the registry", false, "no registry entry or loadPref");
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    check("Esc closes and returns focus", !q("#settingsBackdrop").classList.contains("open") && document.activeElement.id === "settingsBtn");
+    check("Esc closes and returns focus", !settingsOpen() && document.activeElement.id === "settingsBtn");
+    settingsTabTo("general");
 
     // Search index. Each row's ordinal, level and text must be the heading marked renders at that position.
     await loadMarkdownLibs();
@@ -523,13 +563,12 @@ window.rpChecks = async function rpChecks() {
       const press = (key, opts = {}) => document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...opts }));
       document.activeElement && document.activeElement.blur();
       const before = () => ({ pal: q("#paletteBackdrop").classList.contains("show"), nav: q("#navPanel").className, menu: q("#menu").classList.contains("show"), focus: document.activeElement });
-      // The switch lives in Appearance, validates, defaults on and returns on Reset.
-      q("#settingsBtn").click();
-      const sections = qa("#settingsBody > *"), at = sections.findIndex(el => el.textContent === "Appearance"), next = sections.findIndex((el, i) => i > at && el.matches(".settings-modal-section"));
-      const toggle = q('#settingsBody [data-toggle="singleKeys"]'), inAppearance = !!toggle && sections.slice(at, next).some(el => el.contains(toggle));
+      // The switch lives in the General tab, validates, defaults on and returns on Reset.
+      q("#settingsBtn").click(); settingsTabTo("general");
+      const toggle = q('#settingsBody [data-toggle="singleKeys"]');
       const hint = toggle && toggle.closest(".settings-toggle-row").nextElementSibling;
       const hintKeys = hint && hint.matches(".settings-hint") ? [...hint.querySelectorAll("kbd")].map(k => k.textContent) : [];
-      check("Single-key shortcuts is a switch in Appearance", inAppearance && toggle.getAttribute("role") === "switch" && PREF_SPEC.singleKeys && PREF_SPEC.singleKeys[2] === true && !PREF_SPEC.singleKeys[1]("off"));
+      check("Single-key shortcuts is a switch in the General tab", !!toggle && !!q("#stab-general") && q("#stab-general").getAttribute("aria-selected") === "true" && toggle.getAttribute("role") === "switch" && PREF_SPEC.singleKeys && PREF_SPEC.singleKeys[2] === true && !PREF_SPEC.singleKeys[1]("off"));
       check("the Single-key shortcuts hint lists every key it turns off, and Ctrl+K", typeof SINGLE_KEYS !== "undefined" && hintKeys.join() === [...SINGLE_KEYS].join() && /Ctrl\+K/.test(hint.textContent), hintKeys.join());
       if (toggle) toggle.click();
       const offStored = localStorage.getItem(KEYS.singleKeys || "-");
@@ -643,9 +682,14 @@ window.rpChecks = async function rpChecks() {
       // Settings: the dialog is named by its title, and every row of options is a named group
       const gear = q("#settingsBtn");
       gear.click();
-      const dlg = q("#settingsDialog"), tracks = qa("#settingsBody .indent-track");
+      const dlg = q("#settingsDialog"), tracks = [], unnamed = [];
+      for (const name of ["general", "sidebar", "documents"]) { // the labels are redrawn with each tab, so each tab is read while it shows
+        settingsTabTo(name);
+        qa("#settingsBody .indent-track").forEach(t => { tracks.push(t); if (t.getAttribute("role") !== "group" || !named(t.getAttribute("aria-labelledby"))) unnamed.push(name); });
+      }
+      settingsTabTo("general");
       check("settings dialog is named by its title", dlg && named(dlg.getAttribute("aria-labelledby")) === "Settings");
-      check("each settings option row is a named group", tracks.length > 0 && tracks.every(t => t.getAttribute("role") === "group" && named(t.getAttribute("aria-labelledby"))), `${tracks.filter(t => !named(t.getAttribute("aria-labelledby"))).length} unnamed`);
+      check("each settings option row is a named group", tracks.length === 11 && !unnamed.length, `${tracks.length} rows, unnamed in ${unnamed.join()}`);
       check("gear says the settings are open", gear.getAttribute("aria-expanded") === "true" && gear.getAttribute("aria-controls") === "settingsDialog");
       closeSettings();
       check("gear says the settings are closed", gear.getAttribute("aria-expanded") === "false");
@@ -1205,7 +1249,7 @@ window.rpChecks = async function rpChecks() {
         return (groups.length === 2 && names.join() === "Color,Area" && btns.length === 4 && btns.every(b => b.type === "button" && b.hasAttribute("aria-pressed") && b.tabIndex >= 0 && b.textContent.trim()) && per.every(l => l.length === 2 && l.filter(b => b.getAttribute("aria-pressed") === "true").length === 1) && !!bar && !bar.contains(q(".map-tools")))
           || JSON.stringify({ n: groups.length, names, btns: btns.length });
       });
-      await attempt("the toolbar is not in the settings popover", () => { const s = q("#settingsBody"); return !!s && !!q(".map-tools") && !s.querySelector("[data-pref=mapColor], [data-pref=mapScale]") && !/Last change|Actual size/.test(s.textContent) || "missing toolbar or found in the popover"; });
+      await attempt("the map toolbar's settings are in no Settings tab", () => { const s = q("#settingsBody"); q("#settingsBtn").click(); const found = ["general", "sidebar", "documents"].filter(t => { settingsTabTo(t); return s.querySelector("[data-pref=mapColor], [data-pref=mapScale]") || /Last change|Actual size/.test(s.textContent); }); settingsTabTo("general"); closeSettings(); return !!q(".map-tools") && !found.length || "missing toolbar or found in " + found.join(); });
       await attempt("choosing a color or an area changes the setting, its storage, the pressed button and the status, and keeps the page and the button", async () => {
         if (!await visit("#/map", rootMap)) return "no map";
         const hash = location.hash, btn = q('.map-tools [data-pref="mapColor"][data-val="age"]'), out = [];

@@ -63,6 +63,7 @@
   :root {
     font-size: 115%;
     --nav-width: 300px;
+    --settings-width: 360px; /* the docked Settings panel */
     --content-max-width: 1100px;
     --md-max-width: 1600px; /* Markdown width at Normal; Narrow and Full are in the doc footer */
     --md-text-scale: 1; /* Markdown text size; the doc footer's A- and A+ set it */
@@ -87,6 +88,7 @@
     --tok-kw: #7c3aed; --tok-str: #047857; --tok-com: #9ca3af; --tok-num: #c2410c;
     --scroll-thumb: rgba(0,0,0,0.2); --scroll-thumb-hover: rgba(0,0,0,0.38);
     --zebra: rgba(0,0,0,0.022); --zebra-strong: rgba(0,0,0,0.045); --tree-line: #a0a5ab;
+    --settings-bg: #edf1f9; --settings-band: #e1e9f8; --settings-line: #c9d3e6; --settings-muted: #5c5f66; --settings-off: #7c828c; /* Settings: tint, title band, lines, muted text at 4.5:1 and a switch that is off at 3:1 */
     color-scheme: light;
   }
   [data-theme="dark"] {
@@ -103,6 +105,7 @@
     --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
     --scroll-thumb: rgba(255,255,255,0.16); --scroll-thumb-hover: rgba(255,255,255,0.32);
     --zebra: rgba(255,255,255,0.022); --zebra-strong: rgba(255,255,255,0.045); --tree-line: #585858;
+    --settings-bg: #1e2125; --settings-band: #222933; --settings-line: #363d48; --settings-muted: #a4a4a4; --settings-off: #7d828a;
     color-scheme: dark;
   }
   @media (prefers-color-scheme: dark) {
@@ -120,6 +123,7 @@
       --tok-kw: #c4b5fd; --tok-str: #6ee7b7; --tok-com: #6b7280; --tok-num: #fdba74;
       --scroll-thumb: rgba(255,255,255,0.16); --scroll-thumb-hover: rgba(255,255,255,0.32);
       --zebra: rgba(255,255,255,0.022); --zebra-strong: rgba(255,255,255,0.045); --tree-line: #585858;
+      --settings-bg: #1e2125; --settings-band: #222933; --settings-line: #363d48; --settings-muted: #a4a4a4; --settings-off: #7d828a;
       color-scheme: dark;
     }
   }
@@ -159,8 +163,8 @@
   #mainBody:focus { outline: none; } /* the skip target: the ring would frame the whole page */
   /* After a pointer press, Settings and the doc footer redraw and focus the pressed button's replacement by script, which
      the browser rings beside the selected style. The class lasts until the next key press, so keyboard readers keep the ring. */
-  .pointer-pressed #settingsDialog button:focus-visible, .pointer-pressed .md-footer button:focus-visible { outline: none; }
-  .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .pointer-pressed #settingsDialog button:focus-visible, .pointer-pressed #settingsBtn:focus-visible, .pointer-pressed .md-footer button:focus-visible { outline: none; }
+  .settings-tab:focus-visible, .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .seg button.active:focus-visible, .type-filter-btn.active:focus-visible { outline-color: var(--surface); }
   .nav-toolbar input:focus-visible, .custom-indent-input-wrap input:focus-visible, .csv-bar input:focus-visible, .search-page .search-box input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (forced-colors: active) { .nav-panel .nav-resize:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } } /* beats the outline: none below */
@@ -178,6 +182,7 @@
   .nav-panel.collapsed { margin-left: calc(-1 * var(--nav-width)); opacity: 0; pointer-events: none; }
   /* Browse: the collapsed panel floats over the page. Same element, so the docked and floating views cannot drift */
   .nav-panel.collapsed.floating { position: fixed; left: 12px; top: 92px; height: calc(100vh - 104px); margin-left: 0; opacity: 1; pointer-events: auto; border: 1px solid var(--nav-border); border-radius: 10px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.08); z-index: 120; transition: none; animation: settings-modal-up 0.15s ease-out; }
+  .settings-docked .nav-panel.collapsed.floating { left: calc(var(--settings-width) + 12px); } /* beside a docked Settings panel, not over it */
   .float-only { display: none; }
   .nav-panel.floating .float-only { display: flex; }
   .nav-panel.floating .dock-only { display: none; }
@@ -284,19 +289,51 @@
   .palette .recent-name { font-size: calc(0.74rem * var(--ui-scale)); }
   .palette .recent-path { font-size: calc(0.6rem * var(--ui-scale)); }
 
-  /* Settings modal (opened by the gear in the nav footer) */
+  /* Settings (opened by the gear in the nav footer). One dialog element with two hosts: .settings-dock, a full-height
+     column beside the file panel, when the page area can spare the width, and otherwise .settings-backdrop, a popover in the file panel. */
+  .settings-dock { position: relative; width: var(--settings-width); min-width: var(--settings-width); border-right: 1px solid var(--settings-line); }
+  .settings-dock.left { z-index: 21; } /* above the file panel, which slides under it as it collapses */
+  .settings-dock[hidden] { display: none; }
   .settings-backdrop { position: absolute; inset: 0; z-index: 100; display: none; }
   .settings-backdrop.open { display: block; }
-  .settings-modal { position: absolute; bottom: calc(0.5rem + 26px + 0.5rem); left: 0.85rem; width: calc(var(--nav-width) - 1.7rem); max-height: calc(100% - 26px - 1.6rem); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--nav-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08); overflow: hidden; animation: settings-modal-up 0.18s cubic-bezier(0.4, 0, 0.2, 1); }
+  .settings-modal { --text-muted: var(--settings-muted); --nav-border: var(--settings-line); display: flex; flex-direction: column; height: 100%; background: var(--settings-bg); overflow: hidden; }
+  .settings-modal:focus { outline: none; } /* a click on its plain text focuses the dialog, so Esc and the arrow keys know where the reader is */
+  /* The popover takes the height it can get, whichever tab is open, so the tabs do not move under the pointer */
+  .settings-backdrop .settings-modal { position: absolute; bottom: calc(0.5rem + 26px + 0.5rem); left: 0.85rem; width: calc(var(--nav-width) - 1.7rem); height: calc(100% - 26px - 1.6rem); border: 1px solid var(--nav-border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08); animation: settings-modal-up 0.18s cubic-bezier(0.4, 0, 0.2, 1); }
   @keyframes settings-modal-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-  .settings-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.75rem 0.5rem; border-bottom: 1px solid var(--nav-border); flex-shrink: 0; }
-  .settings-modal-title { font-size: calc(0.72rem * var(--ui-scale)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-  .settings-modal-close { width: 20px; height: 20px; border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--text-muted); }
+  .settings-modal-header { display: flex; align-items: center; gap: 0.4rem; padding: 0.6rem 0.75rem 0.55rem; background: var(--settings-band); border-bottom: 1px solid var(--nav-border); flex-shrink: 0; }
+  .settings-modal-icon { display: block; width: 18px; height: 18px; fill: var(--accent); flex-shrink: 0; }
+  .settings-modal-title { margin-right: auto; font-size: calc(0.86rem * var(--ui-scale)); font-weight: 700; color: var(--text); }
+  .settings-dock-btn { display: none; align-items: center; gap: 0.25rem; padding: 0.15rem 0.45rem; border: 1px solid var(--nav-border); border-radius: 5px; background: var(--surface); color: var(--text-muted); cursor: pointer; font-size: calc(0.62rem * var(--ui-scale)); font-weight: 600; white-space: nowrap; }
+  .settings-dock .settings-dock-btn { display: inline-flex; } /* the popover has no side to choose */
+  .settings-dock-btn:hover { color: var(--text); border-color: var(--text-muted); }
+  .settings-dock-btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .settings-dock.right .settings-dock-btn svg { transform: scaleX(-1); }
+  .settings-modal-close { width: 24px; height: 24px; border: none; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--text-muted); flex-shrink: 0; }
   .settings-modal-close:hover { background: var(--hover); color: var(--text); }
-  .settings-modal-close svg { width: 12px; height: 12px; fill: currentColor; }
-  /* The body scrolls once the settings are taller than the panel, so the popover never runs off the top */
-  .settings-modal-body { padding: 0.65rem 0.75rem 0.8rem; display: flex; flex-direction: column; gap: 0.8rem; overflow-y: auto; min-height: 0; }
+  .settings-modal-close svg { width: 14px; height: 14px; fill: currentColor; }
+  /* Three tabs share the width. A label never clips: in a narrow popover with large text, the last tab wraps to a second line. */
+  .settings-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--nav-border); flex-shrink: 0; }
+  .settings-tab { flex: 1 0 auto; padding: 0.5rem 0.3rem 0.4rem; background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-muted); cursor: pointer; font-size: calc(0.68rem * var(--ui-scale)); font-weight: 600; white-space: nowrap; }
+  .settings-tab:hover { color: var(--text); }
+  .settings-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+  /* The body scrolls once a tab's settings are taller than the panel */
+  .settings-modal-body { flex: 1; padding: 0.65rem 0.75rem 0.8rem; display: flex; flex-direction: column; gap: 0.8rem; overflow-y: auto; min-height: 0; }
   .settings-modal-section { font-size: calc(0.6rem * var(--ui-scale)); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding-bottom: 0.3rem; border-bottom: 1px solid var(--nav-border); margin-top: 0.15rem; }
+  /* Each tab's introduction: a sentence, the parts of the window it changes, and a small map with those parts lit */
+  .settings-intro { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.65rem; padding: 0.55rem 0.6rem; border: 1px solid var(--nav-border); border-radius: 8px; background: var(--surface); }
+  .settings-intro-text { flex: 1 1 9rem; min-width: 0; }
+  .settings-intro p { font-size: calc(0.66rem * var(--ui-scale)); line-height: 1.45; color: var(--text); }
+  .settings-keep { display: inline-block; } /* moves to the next line whole, and still wraps where it is wider than the panel */
+  .settings-changes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.4rem; font-size: calc(0.6rem * var(--ui-scale)); color: var(--text-muted); }
+  .settings-changes ul { display: contents; list-style: none; }
+  .settings-changes li { padding: 0.04rem 0.4rem; border: 1px solid var(--nav-border); border-radius: 999px; color: var(--text); font-weight: 600; }
+  .settings-map { display: block; width: 84px; flex-shrink: 0; }
+  .settings-map .wm-frame { fill: var(--bg); stroke: var(--text-muted); }
+  .settings-map .wm-nav { fill: var(--nav-bg); }
+  .settings-map .wm-set { fill: var(--settings-bg); stroke: var(--text-muted); stroke-width: 0.6; }
+  .settings-map .wm-part { fill: var(--nav-border); }
+  .settings-map .wm-part.lit { fill: var(--accent); }
   .settings-row { display: flex; flex-direction: column; gap: 0.35rem; }
   .settings-label { font-size: calc(0.72rem * var(--ui-scale)); font-weight: 600; color: var(--text); }
   .settings-label-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
@@ -310,8 +347,8 @@
   .indent-opt { flex: 1 0 0; min-width: max-content; white-space: nowrap; padding: 0.3rem 0.4rem; border: 1px solid var(--nav-border); border-radius: 5px; background: var(--surface); font-size: calc(0.62rem * var(--ui-scale)); font-weight: 600; color: var(--text-muted); cursor: pointer; text-align: center; }
   .indent-track.tight { gap: 0.15rem; }
   .indent-track.tight .indent-opt { flex: 1 1 auto; padding-left: 0; padding-right: 0; } /* five labels share the row; each button gets its label width plus an even share of what is left */
-  .indent-opt:hover { background: var(--hover); border-color: var(--text-muted); }
-  .indent-opt.selected { background: var(--hover-accent); border-color: var(--accent); color: var(--accent); }
+  .indent-opt:not(.selected):hover { border-color: var(--text-muted); color: var(--text); }
+  .indent-opt.selected { background: linear-gradient(var(--hover-accent), var(--hover-accent)) var(--surface); border-color: var(--accent); color: var(--accent); }
   /* The document text stepper: A−, A+, then the percent, as in the doc footer */
   .settings-stepper { align-items: center; }
   .settings-stepper .indent-opt { flex: 0 0 auto; min-width: 2.6rem; }
@@ -326,7 +363,7 @@
   .custom-indent-unit { font-size: calc(0.63rem * var(--ui-scale)); color: var(--text-muted); }
   .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
   .settings-toggle-name { font-size: calc(0.72rem * var(--ui-scale)); font-weight: 600; color: var(--text); }
-  .settings-toggle { width: 34px; height: 20px; background: var(--nav-border); border-radius: 10px; cursor: pointer; position: relative; transition: background 0.2s; flex-shrink: 0; border: none; }
+  .settings-toggle { width: 34px; height: 20px; background: var(--settings-off); border-radius: 10px; cursor: pointer; position: relative; transition: background 0.2s; flex-shrink: 0; border: none; }
   .settings-toggle.on { background: var(--accent); }
   .settings-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: left 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
   .settings-toggle.on::after { left: 16px; }
@@ -399,6 +436,7 @@
   .ref-x { display: block; color: var(--text-muted); line-height: 1.45; }
   .ref-file:hover, .ref-mention:hover, .ref-file:focus-visible, .ref-mention:focus-visible { background: var(--hover-accent); }
   .ref-more { color: var(--text-muted); border-top: 1px solid var(--nav-border); padding-top: 0.4rem; }
+  .header-row-2.tight .src-text { display: none; }
   .row2-right { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; }
   .src-link { display: inline-flex; align-items: center; gap: 0.25rem; font-size: calc(0.68rem * var(--ui-scale)); color: var(--text-muted); text-decoration: none; padding: 0.15rem 0.45rem; border-radius: 5px; border: 1px solid transparent; white-space: nowrap; cursor: pointer; background: none; }
   .src-link:hover { border-color: var(--nav-border); color: var(--accent); background: var(--surface); }
@@ -707,16 +745,24 @@
       <button class="icon-btn" id="themeToggle" title="Toggle light/dark" aria-label="Dark theme" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 01-4.4 2.26 5.403 5.403 0 01-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg></button>
     </div>
     <div class="settings-backdrop" id="settingsBackdrop">
-      <div class="settings-modal" id="settingsDialog" role="dialog" aria-labelledby="settingsTitle">
+      <div class="settings-modal" id="settingsDialog" role="dialog" aria-labelledby="settingsTitle" tabindex="-1">
         <div class="settings-modal-header">
+          <svg class="settings-modal-icon" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
           <span class="settings-modal-title" id="settingsTitle">Settings</span>
+          <button class="settings-dock-btn" id="settingsDockBtn"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span></span></button>
           <button class="settings-modal-close" id="settingsClose" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
         </div>
-        <div class="settings-modal-body" id="settingsBody"></div><!-- built by the Settings modal script -->
+        <div class="settings-tabs" id="settingsTabs" role="tablist" aria-label="Settings sections">
+          <button class="settings-tab" id="stab-general" data-stab="general" role="tab" aria-selected="true" aria-controls="settingsBody">General</button>
+          <button class="settings-tab" id="stab-sidebar" data-stab="sidebar" role="tab" aria-selected="false" aria-controls="settingsBody" tabindex="-1">Sidebar</button>
+          <button class="settings-tab" id="stab-documents" data-stab="documents" role="tab" aria-selected="false" aria-controls="settingsBody" tabindex="-1">Documents</button>
+        </div>
+        <div class="settings-modal-body" id="settingsBody" role="tabpanel" aria-labelledby="stab-general"></div><!-- built by renderSettings -->
         <div class="settings-modal-footer"><button class="settings-reset" id="settingsReset">Reset to defaults</button></div>
       </div>
     </div>
   </nav>
+  <div class="settings-dock left" id="settingsDock" hidden></div><!-- holds #settingsDialog while it is docked; placeDock puts it on the reader's side -->
 
   <div class="main-content">
     <header class="header-row-1">
@@ -757,7 +803,7 @@ const KEYS = {
   zebraSpan: "rp.tree.zebraSpan", zebraStrength: "rp.tree.zebraStrength", folderIcons: "rp.tree.folderIcons", iconStyle: "rp.tree.iconStyle",
   iconColor: "rp.tree.iconColor", typeBadges: "rp.tree.typeBadges", folderCounts: "rp.tree.folderCounts", wrapNames: "rp.tree.wrapNames",
   reveal: "rp.tree.reveal", defaultTab: "rp.nav.defaultTab", recentDays: "rp.nav.recentDays", singleKeys: "rp.keys.single",
-  mapColor: "rp.map.color", mapScale: "rp.map.scale"
+  mapColor: "rp.map.color", mapScale: "rp.map.scale", settingsSide: "rp.settings.side"
 };
 function load(key, valid, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v !== null && valid(v) ? v : fallback; } catch (e) { return fallback; }
@@ -1898,9 +1944,9 @@ function renderHeader() {
     }
     right += `<span id="refsSlot"></span>`; // filled once refs.json has loaded, and only when the file has references
     if (f.ext === "html") right += `<a class="src-link" href="${fileUrl(f.path)}" target="_blank" rel="noopener">${ICON_EXT}New tab</a>`;
-    right += `<a class="src-link hide-sm" href="${ghUrl("blob", f.path)}" target="_blank" rel="noopener">${ICON_EXT}GitHub</a>`;
-    right += `<a class="src-link hide-sm" href="${fileUrl(f.path)}" target="_blank" rel="noopener">${ICON_RAW}Raw</a>`;
-    right += `<a class="src-link hide-sm" href="${CONFIG.repoUrl}/commits/${CONFIG.branch}/${fileUrl(f.path)}" target="_blank" rel="noopener">${ICON_HIST}History</a>`;
+    right += `<a class="src-link hide-sm" title="GitHub" aria-label="GitHub" href="${ghUrl("blob", f.path)}" target="_blank" rel="noopener">${ICON_EXT}<span class="src-text">GitHub</span></a>`;
+    right += `<a class="src-link hide-sm" title="Raw" aria-label="Raw" href="${fileUrl(f.path)}" target="_blank" rel="noopener">${ICON_RAW}<span class="src-text">Raw</span></a>`;
+    right += `<a class="src-link hide-sm" title="History" aria-label="History" href="${CONFIG.repoUrl}/commits/${CONFIG.branch}/${fileUrl(f.path)}" target="_blank" rel="noopener">${ICON_HIST}<span class="src-text">History</span></a>`;
     // Arrows and the counter only when the folder has more than one file.
     row2.innerHTML = `${NAV_REOPEN}
       ${many ? `<button class="arrow-btn" id="prevBtn" ${prev ? "" : "disabled"} title="${prev ? "Previous: " + esc(prev.name) : ""}" aria-label="Previous file in this folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>
@@ -1930,7 +1976,7 @@ function renderHeader() {
   }
   $("#navReopen").onclick = toggleNav;
   $("#browseBtn").onclick = () => setFloating(!$("#navPanel").classList.contains("floating"));
-  syncBrowseBtn(); syncPanelInert();
+  syncBrowseBtn(); syncPanelInert(); fitHeaderRow();
 }
 // The info popover holds either the file info or the references. A second press on the same button closes it.
 // It is a dialog: focus moves in on open, and Esc or a Tab past either end closes it and returns focus to the button.
@@ -1966,6 +2012,7 @@ function fillRefs(f) {
     // On a phone only the count shows, so the accessible name carries the words.
     slot.innerHTML = `<button class="src-link" id="refsBtn" aria-haspopup="dialog" aria-controls="infoPopover" aria-expanded="false" aria-label="Referenced by ${n} ${n === 1 ? "file" : "files"}" title="Documents on this site that link to this file">${ICON_LINK}<span class="hide-sm">Referenced by</span> ${n}</button>`;
     $("#refsBtn").onclick = e => { e.stopPropagation(); showRefs(entry, e.currentTarget); };
+    fitHeaderRow();
   });
 }
 function showRefs(entry, anchor) {
@@ -2399,15 +2446,23 @@ document.addEventListener("click", e => {
   refreshSettings();
 });
 
-// A pointer press in Settings or a doc footer: hide the ring on the redrawn control until the next key press.
-document.addEventListener("pointerdown", e => document.documentElement.classList.toggle("pointer-pressed", !!e.target.closest("#settingsDialog, .md-footer")), true);
+// A pointer press in Settings, on the gear that opens it or in a doc footer: hide the ring on the redrawn control until the next key press.
+document.addEventListener("pointerdown", e => document.documentElement.classList.toggle("pointer-pressed", !!e.target.closest("#settingsDialog, #settingsBtn, .md-footer")), true);
 document.addEventListener("keydown", () => document.documentElement.classList.remove("pointer-pressed"), true);
 
-// The page area is the width beside the file panel: the whole window when the panel is collapsed or a drawer.
+// The page area is the width beside the file panel and a docked Settings panel: the whole window when there is neither.
 // The outline needs more than 660px of it, so a wide file panel hides the outline and a collapsed one brings it back.
 const PAGE_AREA = $(".main-content"), OUTLINE_MIN_PAGE_AREA = 661;
 const pageAreaWidth = () => PAGE_AREA.getBoundingClientRect().width;
-function applyPageArea() { document.documentElement.classList.toggle("page-narrow", pageAreaWidth() < OUTLINE_MIN_PAGE_AREA); }
+function applyPageArea() {
+  document.documentElement.classList.toggle("page-narrow", pageAreaWidth() < OUTLINE_MIN_PAGE_AREA);
+  fitHeaderRow();
+}
+// The file's links drop their words, not their icons or names, when the second header row would run past the page area.
+function fitHeaderRow() {
+  const row = $("#headerRow2"); row.classList.remove("tight");
+  if (row.scrollWidth > row.clientWidth) row.classList.add("tight");
+}
 if (typeof ResizeObserver === "function") new ResizeObserver(applyPageArea).observe(PAGE_AREA); else window.addEventListener("resize", applyPageArea);
 applyPageArea();
 
@@ -2485,11 +2540,13 @@ function applyPrefs() {
     "no-folder-counts": !PREFS.folderCounts, "wrap-names": PREFS.wrapNames
   };
   Object.entries(classes).forEach(([c, on]) => panel.classList.toggle(c, on));
+  fitHeaderRow();
   if (FILES.length) renderSidebar(); // before the file list loads there is nothing to redraw
 }
 applyTheme(); applyPrefs();
 
 const settingsBackdrop = $("#settingsBackdrop"), settingsBtn = $("#settingsBtn"), settingsBody = $("#settingsBody");
+const settingsDialog = $("#settingsDialog"), settingsDock = $("#settingsDock");
 const settingPct = v => Math.round(v * 100) + "%";
 const sizeChoices = sizes => sizes.map((v, i) => [v, ["S", "M", "L", "XL"][i], settingPct(v)]);
 const SIZE_CHOICES = sizeChoices(TEXT_SIZES);
@@ -2511,13 +2568,19 @@ const settingToggle = (k, label, hint) => `<div class="settings-toggle-row"><spa
 const settingSub = rows => `<div class="settings-sub">${rows}</div>`;
 const SINGLE_KEYS_HINT = "<kbd>/</kbd> finds files, <kbd>?</kbd> lists the files in this folder, <kbd>[</kbd> hides or shows the panel and <kbd>t</kbd> moves to the file tree. Ctrl+K and Cmd+K find files either way.";
 
-function renderSettings() {
-  settingRowSeq = 0;
-  settingsBody.innerHTML = `
-    <div class="settings-modal-section">Appearance</div>
+// Each tab: its introduction, the parts of the window it changes, the map's lit parts, and its rows. The last two words
+// of an introduction stay together, so its last line never holds one word alone.
+const SETTINGS_TABS = {
+  general: {
+    intro: "The interface as a whole: its colors, the size of panel text, and single-key shortcuts.", changes: ["Whole window"], lit: "head tabs tree foot bar lines",
+    rows: () => `
     ${settingRow("Theme", settingSeg("theme", [["light", "Light"], ["dark", "Dark"], ["system", "System"]]), { hint: "System follows your computer. The button beside the build stamp switches between light and dark." })}
-    ${settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size below." })}
-    ${settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT)}
+    ${settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab." })}
+    ${settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT)}`
+  },
+  sidebar: {
+    intro: "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", changes: ["Folder tree", "Lists"], lit: "tabs tree",
+    rows: () => `
     <div class="settings-modal-section">Tree</div>
     ${settingRow("Tree text", settingSeg("treeScale", SIZE_CHOICES), { value: settingPct(PREFS.treeScale), hint: "The folder tree and the New, Updated, Authors and History lists." })}
     ${settingRow("Folder indentation", settingSeg("indent", [["compact", "Compact"], ["default", "Default"], ["custom", "Custom"]]) + (PREFS.indent === "custom" ? `<div class="custom-indent-row"><label class="custom-indent-label" for="customIndentInput">Indentation</label><div class="custom-indent-input-wrap"><input type="number" id="customIndentInput" min="0.5" max="4.0" step="0.05" value="${PREFS.indentCustom}" /><span class="custom-indent-unit">rem</span></div></div>` : ""))}
@@ -2534,39 +2597,96 @@ function renderSettings() {
     ${settingToggle("reveal", "Reveal the open file", "Opens its folders and scrolls the tree to it.")}
     <div class="settings-modal-section">Lists</div>
     ${settingRow("Start on tab", settingSeg("defaultTab", [["folders", "Folders"], ["added", "New"], ["updated", "Updated"], ["authors", "Authors"], ["history", "History"]]), { hint: "The tab the panel opens on when you load the site." })}
-    ${settingRow("New and Updated show", settingSeg("recentDays", [[0, "Latest"], [7, "7d", "The last 7 days"], [30, "30d", "The last 30 days"], [90, "90d", "The last 90 days"]]), { hint: "Latest is the last 40 commits. 7d is the last 7 days." })}
-    <div class="settings-modal-section">Documents</div>
+    ${settingRow("New and Updated show", settingSeg("recentDays", [[0, "Latest"], [7, "7d", "The last 7 days"], [30, "30d", "The last 30 days"], [90, "90d", "The last 90 days"]]), { hint: "Latest is the last 40 commits. 7d is the last 7 days." })}`
+  },
+  documents: {
+    intro: "How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document.", changes: ["Documents"], lit: "lines",
+    rows: () => `
     ${settingRow("Text size", `<div class="indent-track settings-stepper">${mdTextStepper("settingsTextPct", "indent-opt")}</div>`)}
     ${settingRow("Width", settingSeg("mdWidth", [["narrow", "Narrow"], ["normal", "Normal"], ["full", "Full"]]))}
-    ${settingRow("Doc theme", settingSeg("mdTheme", [["match", "Match"], ["light", "Light"], ["dark", "Dark"]]), { hint: "The same settings as the doc footer." })}`;
+    ${settingRow("Doc theme", settingSeg("mdTheme", [["match", "Match"], ["light", "Light"], ["dark", "Dark"]]))}`
+  }
+};
+let settingsTab = "general"; // kept until the page reloads
+// The window in miniature, with Settings where it is now: left or right of the file panel, or over it as the popover.
+function settingsMap(lit) {
+  const part = (name, x, y, w, h) => `<rect class="wm-part${lit.split(" ").includes(name) ? " lit" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="1"/>`;
+  const form = settingsForm(), left = form === "dock" && settingsSide === "left", nav = left ? 17 : 1, page = form === "dock" ? 37 : 21, w = 83 - page;
+  const set = form === "dock" ? `<rect class="wm-set" x="${left ? 1 : 21}" y="1" width="16" height="50"/>` : `<rect class="wm-set" x="3" y="24" width="16" height="21" rx="1"/>`;
+  return `<svg class="settings-map" viewBox="0 0 84 52" aria-hidden="true"><rect class="wm-frame" x=".5" y=".5" width="83" height="51" rx="3"/><rect class="wm-nav" x="${nav}" y="1" width="20" height="50"/>`
+    + part("head", nav + 1.5, 2.5, 17, 4) + part("tabs", nav + 1.5, 8, 17, 3) + part("tree", nav + 1.5, 12.5, 17, 33) + part("foot", nav + 1.5, 47, 17, 3)
+    + part("bar", page + 3, 2.5, w - 6, 4) + [11, 17, 23, 29, 35, 41].map((y, i) => part("lines", page + 5, y, i === 5 ? 16 : w - 10, 2.5)).join("") + set + "</svg>";
 }
-// Redraw the modal if it is open, keeping focus on the control that was pressed.
+function renderSettings() {
+  const t = SETTINGS_TABS[settingsTab];
+  settingRowSeq = 0;
+  document.querySelectorAll(".settings-tab").forEach(b => { const on = b.dataset.stab === settingsTab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  settingsBody.setAttribute("aria-labelledby", "stab-" + settingsTab);
+  settingsBody.innerHTML = `<div class="settings-intro"><div class="settings-intro-text"><p>${t.intro.replace(/\S+ \S+$/, '<span class="settings-keep">$&</span>')}</p><div class="settings-changes"><span id="settingsChanges">Changes:</span><ul role="list" aria-labelledby="settingsChanges">${t.changes.map(c => `<li>${c}</li>`).join("")}</ul></div></div>${settingsMap(t.lit)}</div>` + t.rows();
+}
+// Redraw Settings if it is open, keeping focus on the control that was pressed.
 function refreshSettings(focusSel) {
-  if (!settingsBackdrop.classList.contains("open")) return;
+  if (!settingsForm()) return;
   const top = settingsBody.scrollTop;
   renderSettings();
   settingsBody.scrollTop = top;
   const el = focusSel && settingsBody.querySelector(focusSel); if (el) el.focus();
 }
-function closeSettings(refocus) {
-  const was = settingsBackdrop.classList.contains("open");
-  settingsBackdrop.classList.remove("open"); settingsBtn.classList.remove("active"); settingsBtn.setAttribute("aria-expanded", "false");
-  if (was && refocus) settingsBtn.focus();
+function selectSettingsTab(name) { settingsTab = name; renderSettings(); settingsBody.scrollTop = 0; }
+
+/* Settings docks beside the file panel only while the page area keeps at least 600px. Otherwise it opens as the popover. */
+const DOCK_MIN_PAGE_AREA = 600;
+const settingsForm = () => !settingsDock.hidden ? "dock" : settingsBackdrop.classList.contains("open") ? "popover" : "";
+let settingsSide = load(KEYS.settingsSide, oneOf(["left", "right"]), "left"); // remembered state, not a setting: Reset leaves it
+// The panel's place in the document follows its side, so the Tab order matches what the reader sees.
+function placeDock() {
+  const nav = $("#navPanel"), right = settingsSide === "right";
+  if (right) nav.after(settingsDock); else nav.before(settingsDock);
+  settingsDock.classList.toggle("left", !right); settingsDock.classList.toggle("right", right);
+  $("#settingsDockBtn span").textContent = right ? "Dock left" : "Dock right";
+  $("#settingsDockBtn").title = right ? "Move Settings to the left of the file panel" : "Move Settings between the file panel and the page";
 }
+placeDock();
+function openSettings() {
+  const dock = Math.round(pageAreaWidth()) - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--settings-width")) >= DOCK_MIN_PAGE_AREA;
+  (dock ? settingsDock : settingsBackdrop).append(settingsDialog);
+  if (dock) { settingsDock.hidden = false; $(".layout").classList.add("settings-docked"); } else settingsBackdrop.classList.add("open");
+  settingsBtn.classList.add("active"); settingsBtn.setAttribute("aria-expanded", "true");
+  selectSettingsTab(settingsTab);
+  $("#stab-" + settingsTab).focus();
+}
+// Focus goes back to the gear, or to the File panel button while the file panel, and the gear in it, is hidden.
+function closeSettings(refocus) {
+  if (!settingsForm()) return;
+  settingsDock.hidden = true; $(".layout").classList.remove("settings-docked"); settingsBackdrop.classList.remove("open");
+  settingsBtn.classList.remove("active"); settingsBtn.setAttribute("aria-expanded", "false");
+  if (refocus) { const b = $("#navPanel").inert ? $("#navReopen") : settingsBtn; if (b) b.focus(); }
+}
+// A docked panel closes when the window or the file panel leaves the page area too little room.
+function checkDock() {
+  if (settingsForm() === "dock" && Math.round(pageAreaWidth()) < DOCK_MIN_PAGE_AREA) closeSettings(settingsDock.contains(document.activeElement));
+}
+if (typeof ResizeObserver === "function") new ResizeObserver(checkDock).observe(PAGE_AREA); else window.addEventListener("resize", checkDock);
 // Sort also orders the file counter and an open folder page, which the sidebar redraw does not reach.
 function applySortToPage() {
   const r = state.route; if (!r) return;
   if (r.kind === "p") renderHeader(); else if (r.kind === "f") renderRoute(true);
 }
 
-settingsBtn.onclick = e => {
-  e.stopPropagation();
-  const open = settingsBackdrop.classList.toggle("open"); settingsBtn.classList.toggle("active", open); settingsBtn.setAttribute("aria-expanded", open);
-  if (open) { renderSettings(); settingsBody.scrollTop = 0; const first = settingsBody.querySelector(".selected"); if (first) first.focus(); }
-};
+settingsBtn.onclick = e => { e.stopPropagation(); if (settingsForm()) closeSettings(true); else openSettings(); };
 settingsBackdrop.onclick = e => { if (e.target === settingsBackdrop) closeSettings(true); };
 $("#settingsClose").onclick = () => closeSettings(true);
-document.addEventListener("keydown", e => { if (e.key === "Escape" && settingsBackdrop.classList.contains("open")) { e.stopImmediatePropagation(); closeSettings(true); } });
+$("#settingsDockBtn").onclick = () => {
+  settingsSide = settingsSide === "left" ? "right" : "left"; save(KEYS.settingsSide, settingsSide);
+  placeDock(); refreshSettings(); $("#settingsDockBtn").focus(); // moving the panel in the document drops its focus
+};
+document.querySelectorAll(".settings-tab").forEach(t => t.onclick = () => { selectSettingsTab(t.dataset.stab); t.focus(); });
+$("#settingsTabs").addEventListener("keydown", e => tabKeys(e, ".settings-tab", t => selectSettingsTab(t.dataset.stab)));
+// Esc closes the popover from anywhere. A docked panel is not modal, so there Esc closes it only while focus is inside.
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !(settingsForm() === "popover" || settingsDock.contains(document.activeElement))) return;
+  e.stopImmediatePropagation(); closeSettings(true);
+});
 settingsBody.addEventListener("click", e => {
   const b = e.target.closest("[data-pref], [data-toggle], [data-mdtext]"); if (!b) return;
   if (b.dataset.mdtext) { // the document text stepper, which shares the doc footer's steps
@@ -2837,13 +2957,13 @@ function renderSearchPage(q) {
 // palOpener: what had focus before the palette opened. Esc and a backdrop click give focus back to it.
 let palSel = 0, palRes = [], palOpener = null, palWant = null, palFound = null, palTimer = 0;
 const palKey = r => r.h ? "h:" + r.f.path + ":" + r.h.ord : r.p ? "p:" + r.f.path + ":" + r.p.line + ":" + r.p.words.length : "f:" + r.f.path; // a result's identity, so the highlight stays on it while results arrive
-// Find is modal: opening it closes Settings, a popover, a menu, the floating panel and the drawer first, so Esc
+// Find is modal: opening it closes the Settings popover, an info popover, a menu, the floating panel and the drawer first, so Esc
 // later closes only Find. Focus returns to whatever those hand it to, such as the gear. The rest of the page is inert.
 let palInert = [];
 function openPalette(q) {
   const bd = $("#paletteBackdrop");
   if (!bd.classList.contains("show")) {
-    if ($("#settingsBackdrop").classList.contains("open")) closeSettings(true);
+    if (settingsForm() === "popover") closeSettings(true); // a docked panel stays, inert like the rest of the page
     if ($("#infoPopover").classList.contains("show")) closePopover(true);
     if ($("#menu").classList.contains("show")) closeMenu(true);
     if ($("#navPanel").classList.contains("floating")) setFloating(false);
@@ -3104,6 +3224,14 @@ function syncTypeFilter() { document.querySelectorAll(".type-filter-btn").forEac
 function syncNavTabs() {
   document.querySelectorAll(".nav-tab").forEach(t => { const on = t.dataset.view === state.view; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; if (on) $("#navView").setAttribute("aria-labelledby", t.id); });
 }
+// A tab list's keys: Left and Right wrap, Home and End go to the ends, and a moved-to tab is selected at once. Left and Right never step files from here.
+function tabKeys(e, selector, select) {
+  const tabs = [...document.querySelectorAll(selector)], i = tabs.indexOf(document.activeElement);
+  if (i < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const n = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+  if (n === undefined) return;
+  e.preventDefault(); e.stopPropagation(); tabs[n].focus(); select(tabs[n]);
+}
 function selectNavTab(t) { state.view = t.dataset.view; syncNavTabs(); renderSidebar(); }
 // A panel that is out of sight must not take focus: collapsed and not floating on a wide window, or a closed
 // drawer on a narrow one. If focus was inside, it moves to the control that brings the panel back.
@@ -3181,10 +3309,10 @@ function syncBrowseBtn() {
   const b = $("#browseBtn"), on = $("#navPanel").classList.contains("floating");
   if (b) { b.classList.toggle("active", on); b.setAttribute("aria-expanded", on); }
 }
-// A click outside the floating panel closes it. Capture phase: a folder toggle re-renders the tree,
+// A click outside the floating panel closes it, except in a docked Settings panel, whose changes show in the tree. Capture phase: a folder toggle re-renders the tree,
 // so later handlers would see a target that is no longer inside the panel.
 document.addEventListener("click", e => {
-  if ($("#navPanel").classList.contains("floating") && !e.target.closest("#navPanel, #browseBtn, #menu, #paletteBackdrop")) setFloating(false);
+  if ($("#navPanel").classList.contains("floating") && !e.target.closest("#navPanel, #browseBtn, #menu, #paletteBackdrop, #settingsDock")) setFloating(false);
 }, true);
 document.addEventListener("click", e => {
   const anchor = e.target.closest("[data-anchor]");
@@ -3233,14 +3361,7 @@ window.addEventListener("resize", () => { closeMenu(); syncPanelInert(); });
 window.addEventListener("blur", () => closeMenu()); // a click inside an HTML page's frame never reaches this document
 $("#mainBody").addEventListener("scroll", () => closeMenu(), { passive: true });
 document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => selectNavTab(t));
-// Left and Right wrap, Home and End go to the ends, and a moved-to tab is selected at once. Left and Right never step files from here.
-document.querySelector(".nav-tabs").addEventListener("keydown", e => {
-  const tabs = [...document.querySelectorAll(".nav-tab")], i = tabs.indexOf(document.activeElement);
-  if (i < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const n = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
-  if (n === undefined) return;
-  e.preventDefault(); e.stopPropagation(); tabs[n].focus(); selectNavTab(tabs[n]);
-});
+document.querySelector(".nav-tabs").addEventListener("keydown", e => tabKeys(e, ".nav-tab", selectNavTab));
 document.querySelectorAll(".type-filter-btn").forEach(b => b.onclick = () => { state.group = b.dataset.g; syncTypeFilter(); renderSidebar(); });
 $("#filterInput").oninput = e => { state.filter = e.target.value; renderSidebar(); };
 $("#expandAll").onclick = () => { DIRS.forEach(d => state.open.add(d)); saveOpen(); renderSidebar(); };
@@ -3315,7 +3436,7 @@ document.addEventListener("keydown", e => {
     else if (e.key === "[") toggleNav();
     else { e.preventDefault(); focusTree(); }
   }
-  else if (e.key === "Escape") { closePalette(); if (!$("#settingsBackdrop").classList.contains("open")) setFloating(false); }
+  else if (e.key === "Escape") { closePalette(); setFloating(false); }
   // Left and Right step files only from the page itself or the content, never from the tree, a tab, a menu, a dialog or a field.
   else if (state.route && state.route.kind === "p" && (e.key === "ArrowRight" || e.key === "ArrowLeft") && stepsFiles(document.activeElement)) { const b = $(e.key === "ArrowRight" ? "#nextBtn" : "#prevBtn"); if (b && !b.disabled) b.click(); }
 });
