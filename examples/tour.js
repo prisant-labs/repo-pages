@@ -33,7 +33,9 @@
   const isExtra = i => !!extra && seq[i] === extra;
   const isLast = i => i === seq.length - 1;
   const numberOf = i => (isExtra(i) ? 0 : isLast(i) ? total : i + 1);
-  const routeOf = s => s.route || (s.path ? "#/p/" + s.path.split("/").map(encodeURIComponent).join("/") : "");
+  // A file stop's route comes from the viewer's own helper, so the tour and the viewer can never disagree on the format.
+  // This runs only after the viewer has started, when pageHref exists.
+  const routeOf = s => s.route || (s.path ? pageHref(s.path) : "");
   const onRoute = s => { const r = routeOf(s), h = location.hash; return !!r && (h === r || h.startsWith(r + "#")); };
 
   // What each stop outlines: paths of direct children from a captured container. The first match that is on screen wins.
