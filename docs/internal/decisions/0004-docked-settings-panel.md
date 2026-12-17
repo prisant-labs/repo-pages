@@ -7,7 +7,7 @@ date: 2026-12-04
 
 ## Context and problem statement
 
-Settings opens as a popover inside the file panel. It has four sections in one scrolling column, and its width follows the file panel [settings spec](../../settings-spec.md#settings-popover). The popover already holds 24 settings, and more are proposed. A single column that grows downward makes settings harder to find. While the popover is open, it also covers part of the tree that many of its settings change.
+Settings opens as a popover inside the file panel. It has four sections in one scrolling column, and its width follows the file panel [settings spec](../../settings-spec.md#settings-panel). The popover already holds 24 settings, and more are proposed. A single column that grows downward makes settings harder to find. While the popover is open, it also covers part of the tree that many of its settings change.
 
 The settings spec lists "Full-panel settings sheet" under "Deliberately left out", with the note "Rejected in favor of the popover". No tracked document describes that sheet. A docked panel also replaces the popover with a full-height panel, so this record treats it as a reversal of that row and not as a new idea.
 

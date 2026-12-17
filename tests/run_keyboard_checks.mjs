@@ -4,8 +4,8 @@
    tests/browser_checks.js runs inside the page, so it can only send synthetic events and cannot Tab.
    These checks press real keys through Playwright: skip links, the hidden panel, the phone drawer,
    the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, the CSV chart plot and its Sort by value button, outline focus,
-   the popover and menu focus rules, Next and Previous, the settings close paths, the doc footer and the Settings
-   text stepper, focus after a pointer press, the outline's page-area rule at several window and file panel widths,
+   the popover and menu focus rules, Next and Previous, the docked Settings panel and the Settings popover with their
+   tabs, close paths and contrast, the doc footer and the Settings text stepper, focus after a pointer press, the outline's page-area rule at several window and file panel widths,
    and visible focus rings in light, dark and forced-colors modes. docs/settings-spec.md has the rules.
 
    It needs the Initech demo, because it opens the sample's files by path.
@@ -77,6 +77,14 @@ async function tabStops(page, n) {
   for (let i = 0; i < n; i++) { await page.keyboard.press("Tab"); seen.push(await active(page)); }
   return seen;
 }
+
+// Settings: "dock" beside the file panel, "popover" inside it, or "" when closed. Read from the page, so it works on any viewer.
+const settingsAt = page => page.evaluate(() => {
+  const d = document.getElementById("settingsDialog"), box = s => { const e = document.querySelector(s), r = e && e.getBoundingClientRect(); return r ? { x: Math.round(r.left), w: Math.round(r.width), y: Math.round(r.top), h: Math.round(r.height) } : null; };
+  const a = document.activeElement, open = d.getClientRects().length > 0, tab = document.querySelector('#settingsTabs [aria-selected="true"]');
+  return { form: !open ? "" : d.closest("#navPanel") ? "popover" : "dock", focus: a.id, inside: d.contains(a), tab: tab ? tab.id : "", panel: box("#settingsDock"), nav: box("#navPanel"), page: box(".main-content"), layout: box(".layout") };
+});
+const settingsTab = (page, name) => page.evaluate(n => { const t = document.getElementById("stab-" + n); if (t) t.click(); }, name);
 
 // A ring is visible when it is at least 2px wide, has 3:1 contrast with what it is drawn on, and no
 // overflow: hidden ancestor clips it. An inset ring is drawn on the control; an outset ring on its surroundings.
@@ -239,17 +247,21 @@ try {
   a = await active(page);
   check("a menu choice moves focus to the content", a.id === "mainBody", a.id);
 
-  // Settings: the close button, Esc and a backdrop click each return focus to the gear.
-  for (const how of ["close button", "Esc", "backdrop"]) {
+  // Settings: each way to close it returns focus to the gear. A docked panel has no backdrop, so the gear is its third way.
+  for (const [form, width, ways] of [["popover", 1100, ["close button", "Esc", "backdrop"]], ["dock", 1440, ["close button", "Esc", "gear"]]]) for (const how of ways) {
+    await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(150);
     await page.evaluate(() => document.getElementById("settingsBtn").focus());
     await page.keyboard.press("Enter"); await page.waitForTimeout(100);
+    const opened = await settingsAt(page);
     if (how === "close button") { await page.evaluate(() => document.getElementById("settingsClose").focus()); await page.keyboard.press("Enter"); }
     else if (how === "Esc") await page.keyboard.press("Escape");
+    else if (how === "gear") { await page.evaluate(() => document.getElementById("settingsBtn").focus()); await page.keyboard.press("Enter"); }
     else await page.evaluate(() => document.getElementById("settingsBackdrop").click());
     await page.waitForTimeout(100);
-    a = await active(page);
-    check(`settings ${how} returns focus to the gear`, a.id === "settingsBtn" && !(await page.evaluate(() => document.getElementById("settingsBackdrop").classList.contains("open"))), a.id);
+    const shut = await settingsAt(page);
+    check(`Settings ${form}, ${how} closes it and returns focus to the gear`, opened.form === form && opened.inside && opened.focus === "stab-general" && shut.form === "" && shut.focus === "settingsBtn", JSON.stringify([opened.form, opened.focus, shut.form, shut.focus]));
   }
+  await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(150);
 
   // A doc footer button that becomes disabled hands focus to its neighbor.
   await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector('.md-footer [data-mdtext="1"]'));
@@ -265,6 +277,7 @@ try {
     const stepFocus = () => page.evaluate(() => { const a = document.activeElement; return { text: a.dataset.mdtext, inStepper: !!a.closest("#settingsBody .settings-stepper"), pct: (document.querySelector("#settingsBody .settings-stepper .md-text-pct") || {}).textContent }; });
     const enabled = dir => page.evaluate(d => { const b = document.querySelector(`#settingsBody .settings-stepper [data-mdtext="${d}"]`); return !!b && !b.disabled; }, dir);
     await page.evaluate(() => document.getElementById("settingsBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+    await settingsTab(page, "documents");
     if (await keyFocus(page, '#settingsBody .settings-stepper [data-mdtext="1"]')) {
       for (let i = 0; i < 6 && await enabled(1); i++) { await page.keyboard.press("Enter"); await page.waitForTimeout(80); }
       const top = await stepFocus();
@@ -294,7 +307,19 @@ try {
       return { ...(await page.evaluate(RING, "[data-rp-probe]")), to };
     };
     const option = '#settingsBody [data-pref="density"][data-val="comfortable"]';
+    // The gear opens Settings and moves focus into it. Opened and closed with the mouse, neither place shows a ring; the next key brings it back.
     await page.click("#settingsBtn"); await page.waitForTimeout(150);
+    const ringOn = () => page.evaluate(() => { const a = document.activeElement; return { id: a.id, inside: !!a.closest("#settingsDialog"), outline: getComputedStyle(a).outlineStyle }; });
+    const gearIn = await ringOn(), gearTab = await ringAfterTab();
+    check(`${how}, a click on the gear moves focus into Settings with no ring`, gearIn.inside && gearIn.outline === "none", JSON.stringify(gearIn));
+    check(`${how}, Tab after the gear's click shows the standard ring`, gearTab.ok, JSON.stringify(gearTab));
+    await page.click("#settingsClose"); await page.waitForTimeout(80);
+    const gearBack = await ringOn();
+    check(`${how}, a click on the close button returns focus to the gear with no ring`, gearBack.id === "settingsBtn" && gearBack.outline === "none", JSON.stringify(gearBack));
+    await page.evaluate(() => document.getElementById("settingsBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(100);
+    const byKey = await ringOn();
+    check(`${how}, Settings opened from the keyboard shows the ring`, byKey.inside && byKey.outline !== "none", JSON.stringify(byKey));
+    await settingsTab(page, "sidebar");
     await page.click(option); await page.waitForTimeout(80);
     const opt = await pressed(option), optTab = await ringAfterTab();
     check(`${how}, a click on a Settings option leaves focus on it with no ring`, opt.on && opt.outline === "none", JSON.stringify(opt));
@@ -310,7 +335,7 @@ try {
   }
   await page.evaluate(() => { PREFS.theme = "system"; applyTheme(); document.querySelectorAll("[data-rp-probe]").forEach(e => e.removeAttribute("data-rp-probe")); if (window.rpMacClick) document.removeEventListener("mousedown", window.rpMacClick, true); });
 
-  // The "On this page" outline follows the page area, the width beside the file panel, and hides at 660px or less.
+  // The "On this page" outline follows the page area, the width beside the file panel, and hides at 740px or less.
   {
     const tocAt = () => page.evaluate(() => {
       const t = document.querySelector(".toc"), body = document.getElementById("mainBody"), col = document.querySelector(".doc-wrap .md-body");
@@ -333,16 +358,208 @@ try {
     check("collapsing the file panel gives the page area the window and brings the outline back, at 1100px and 900px", folded.shown && folded.page === 1100 && folded900.shown && folded900.page === 900, JSON.stringify([folded, folded900]));
     await at(1100); await keyFocus(page, "#mainBody"); await page.keyboard.press("["); await page.waitForTimeout(450);
     await page.dblclick("#navResize"); await page.waitForTimeout(150);
-    const tablet = await at(768), low = await at(661), under = await at(660), phone = await at(375);
+    const tablet = await at(768), low = await at(741), under = await at(740), phone = await at(375);
     check("in a 768px window, where the file panel is a drawer, the outline shows beside the document", tablet.shown && tablet.page === 768 && !tablet.sideways, JSON.stringify(tablet));
-    check("in the drawer range the outline shows from a 661px window and hides at 660px and on a phone", low.shown && !under.shown && !phone.shown, JSON.stringify([low, under, phone]));
-    console.log(`outline column widths: 768px window ${tablet.column}px, 661px window ${low.column}px, 1100px window ${w1100.column}px`);
+    check("in the drawer range the outline shows from a 741px window and hides at 740px and on a phone", low.shown && !under.shown && !phone.shown, JSON.stringify([low, under, phone]));
+    console.log(`outline column widths: 768px window ${tablet.column}px, 741px window ${low.column}px, 1100px window ${w1100.column}px`);
     // The Hide outline button follows the same page-area rule as the outline, so it never shows for a hidden outline or hides beside a shown one.
     const samples = { w1100, w900, wide, folded, folded900, tablet, low, under, phone };
     const apart = Object.entries(samples).filter(([, v]) => v.button !== v.shown).map(([k, v]) => `${k}: outline ${v.shown}, button ${v.button}`);
     check("the Hide outline button shows exactly when the outline does, at every window and file panel width above", apart.length === 0, apart.join("; "));
-    check("where the outline shows in the drawer range, at 768px and 661px, the Hide outline button fits in the header", tablet.fits && low.fits, JSON.stringify([tablet, low]));
+    check("where the outline shows in the drawer range, at 768px and 741px, the Hide outline button fits in the header", tablet.fits && low.fits, JSON.stringify([tablet, low]));
     await at(1280, 300);
+  }
+
+  // Settings docks beside the file panel while the page area keeps 600px, and otherwise opens as the popover.
+  {
+    const at = async (w, h = 900) => { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200); };
+    const gear = async () => { await keyFocus(page, "#settingsBtn"); await page.keyboard.press("Enter"); await page.waitForTimeout(150); return settingsAt(page); };
+    const shut = () => page.evaluate(() => { closeSettings(); });
+    const press = async (...keys) => { for (const k of keys) await page.keyboard.press(k); await page.waitForTimeout(150); return settingsAt(page); };
+    // One failure, such as a missing Dock button, must not stop the checks after it.
+    const attempt = async (name, fn) => { try { const r = await fn(); check(name, r.ok, JSON.stringify(r.got)); } catch (e) { check(name, false, e.message.split("\n")[0]); } await page.evaluate(() => { closeSettings(); document.documentElement.style.setProperty("--nav-width", "300px"); }); };
+    page.setDefaultTimeout(3000);
+    await settingsTab(page, "general"); // the selected tab is kept until a reload, and the checks above changed it
+    await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc"));
+
+    await attempt("in a 1440px window the gear docks Settings, 360px wide and full height, left of the file panel and beside a 780px page area", async () => {
+      await at(1440); const s = await gear();
+      return { ok: s.form === "dock" && s.panel.w === 360 && s.panel.x === 0 && s.nav.x === 360 && s.page.x === 660 && s.page.w === 780 && s.panel.y === s.layout.y && s.panel.h === s.layout.h && s.focus === "stab-general", got: s };
+    });
+    await attempt("the 600px rule: Settings docks in a 1260px window and opens as the popover in a 1259px and an 1100px one", async () => {
+      const got = []; for (const w of [1260, 1259, 1100]) { await at(w); const s = await gear(); got.push([w, s.form, s.page.w, s.tab]); await shut(); }
+      return { ok: got.map(g => g[1]).join() === "dock,popover,popover" && got[0][2] === 600 && got.every(g => g[3] === "stab-general"), got };
+    });
+    await attempt("on a 375px phone Settings is the popover, and the page does not scroll sideways", async () => {
+      await at(375, 812); await keyFocus(page, "#navReopen"); await page.keyboard.press("Enter"); await page.waitForTimeout(350);
+      const s = await gear(), wide = await page.evaluate(() => { const d = document.getElementById("settingsDialog").getBoundingClientRect(), b = document.getElementById("settingsBody"); return { doc: document.scrollingElement.scrollWidth, right: d.right, body: b.scrollWidth - b.clientWidth }; });
+      await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+      return { ok: s.form === "popover" && s.tab === "stab-general" && wide.doc <= 375 && wide.right <= 375 && wide.body <= 0, got: { form: s.form, ...wide } };
+    });
+    await attempt("the Dock button moves the panel between the file panel and the page, keeps focus, and a reload and Reset keep the side", async () => {
+      await at(1440); await gear(); await keyFocus(page, "#settingsDockBtn");
+      const right = await press("Enter"), text = await page.evaluate(() => document.getElementById("settingsDockBtn").textContent);
+      await page.evaluate(() => document.getElementById("settingsReset").click());
+      const stored = await page.evaluate(() => localStorage.getItem("rp.settings.side"));
+      await page.reload(); await page.waitForFunction(() => typeof state !== "undefined" && state.route && document.querySelector(".toc"));
+      const closed = await settingsAt(page), again = await gear();
+      await keyFocus(page, "#settingsDockBtn"); const left = await press("Enter");
+      return { ok: right.nav.x === 0 && right.panel.x === 300 && right.page.x === 660 && right.focus === "settingsDockBtn" && text === "Dock left" && stored === '"right"' && closed.form === "" && again.form === "dock" && again.panel.x === 300 && left.panel.x === 0 && left.nav.x === 360 && left.focus === "settingsDockBtn", got: [right, text, stored, closed.form, again.panel, left.panel, left.focus] };
+    });
+    await attempt("a stored side that is neither left nor right docks on the left", async () => {
+      const got = [];
+      for (const v of ['"top"', "{}", "right"]) {
+        await page.evaluate(x => localStorage.setItem("rp.settings.side", x), v);
+        await page.reload(); await page.waitForFunction(() => typeof state !== "undefined" && state.route && document.querySelector(".toc"));
+        const s = await gear(); got.push([v, s.form, s.panel.x]);
+      }
+      await page.evaluate(() => localStorage.removeItem("rp.settings.side"));
+      return { ok: got.every(g => g[1] === "dock" && g[2] === 0), got };
+    });
+    await attempt("the title band shows a gear and Settings, and no byline", async () => {
+      await gear();
+      const got = await page.evaluate(() => { const h = document.querySelector(".settings-modal-header"); return { text: [...h.children].filter(e => !e.matches("button")).map(e => e.textContent).join("|"), icon: !!h.querySelector("svg.settings-modal-icon path") }; });
+      return { ok: got.text === "|Settings" && got.icon, got };
+    });
+    await attempt("in the Settings tabs, Left and Right wrap, Home and End go to the ends, and one tab is the Tab stop", async () => {
+      await gear(); const seen = [];
+      for (const k of ["ArrowLeft", "ArrowRight", "ArrowRight", "End", "Home"]) { const s = await press(k); seen.push(s.focus === s.tab ? s.tab.slice(5) : `${s.focus}, not ${s.tab}`); }
+      const route = await routeOf(page), stops = await page.evaluate(() => document.querySelectorAll('#settingsTabs [tabindex="0"], #settingsTabs button:not([tabindex])').length);
+      const next = await press("Tab");
+      return { ok: seen.join() === "documents,general,sidebar,documents,general" && route.includes("tps-reports") && stops === 1 && next.inside && !next.focus.startsWith("stab-"), got: [seen, route, stops, next.focus] };
+    });
+    await attempt("the keys in the Settings tabs and the sidebar tabs never reach a document's element with the same class", async () => {
+      await page.evaluate(() => { for (const [c, k] of [["settings-tab", "stab"], ["nav-tab", "view"]]) { const b = document.createElement("button"); b.className = c; b.dataset[k] = "bogus"; b.dataset.rpFake = ""; document.querySelector(".md-body").append(b); } });
+      const errors = [], note = e => errors.push(e.message); page.on("pageerror", note);
+      await gear(); const settings = [(await press("ArrowLeft")).focus, (await press("Home", "End")).focus];
+      await page.evaluate(() => { closeSettings(); document.querySelector('.nav-tab[data-view="folders"]').focus(); });
+      const nav = []; for (const k of ["ArrowLeft", "Home", "End"]) { await page.keyboard.press(k); nav.push(await page.evaluate(() => !!document.activeElement.closest(".nav-tabs"))); }
+      page.off("pageerror", note);
+      await page.evaluate(() => { document.querySelectorAll("[data-rp-fake]").forEach(b => b.remove()); settingsTab = "general"; renderSettings(); document.querySelector('.nav-tab[data-view="folders"]').click(); });
+      return { ok: settings.join() === "stab-documents,stab-documents" && nav.every(Boolean) && !errors.length, got: [settings, nav, errors] };
+    });
+    await attempt("a docked panel stays open across files, and the tab is kept until the page reloads", async () => {
+      await gear(); await press("End");
+      await page.evaluate(() => document.querySelector('#navView [data-file="handbook/policies/README.md"]').click()); await page.waitForTimeout(250);
+      const moved = await settingsAt(page), route = await routeOf(page);
+      await shut(); const again = await gear();
+      await page.reload(); await page.waitForFunction(() => typeof state !== "undefined" && state.route && document.querySelector("#headerRow2 h1"));
+      const fresh = await gear();
+      return { ok: moved.form === "dock" && route.includes("policies/README.md") && again.focus === "stab-documents" && fresh.focus === "stab-general", got: [moved.form, route, again.focus, fresh.focus] };
+    });
+    await attempt("Tab leaves the docked panel for the file panel, and Esc outside it leaves it open", async () => {
+      await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc"));
+      await gear(); await keyFocus(page, "#settingsReset");
+      const out = await press("Tab"), inNav = (await active(page)).inPanel, still = await press("Escape");
+      await keyFocus(page, "#stab-general"); await keyFocus(page, "#settingsDockBtn"); const before = await press("Shift+Tab");
+      return { ok: !out.inside && inNav && still.form === "dock" && !before.inside, got: [out.focus, inNav, still.form, before.focus] };
+    });
+    await attempt("Left and Right never step files from the docked panel, its plain text included", async () => {
+      await open(page, "#/p/handbook/policies/office-supplies.md", () => document.getElementById("nextBtn"));
+      await gear(); const was = await routeOf(page), got = [];
+      for (const sel of ["#settingsClose", "#settingsBody .indent-opt", "#settingsBody .settings-toggle", "#settingsReset"]) { await keyFocus(page, sel); await press("ArrowRight", "ArrowLeft", "ArrowRight"); got.push((await routeOf(page)) === was); }
+      await page.click(".settings-intro p"); await press("ArrowRight"); got.push((await routeOf(page)) === was);
+      const esc = await press("Escape");
+      return { ok: got.every(Boolean) && esc.form === "" && esc.focus === "settingsBtn", got: [got, esc.form, esc.focus] };
+    });
+    await attempt("widening the file panel closes the docked panel below a 600px page area, focus stays on the handle, and the gear then opens the popover", async () => {
+      await at(1300); await gear(); await keyFocus(page, "#navResize");
+      const one = await press("ArrowRight", "ArrowRight"), two = await press("ArrowRight"), next = await gear();
+      return { ok: one.form === "dock" && one.page.w === 600 && two.form === "" && two.focus === "navResize" && next.form === "popover", got: [one.form, one.page.w, two.form, two.focus, next.form] };
+    });
+    await attempt("narrowing the window closes the docked panel and moves focus from it to the gear", async () => {
+      await at(1300); const was = await gear(); await at(1200); const s = await settingsAt(page);
+      return { ok: was.form === "dock" && was.inside && s.form === "" && s.focus === "settingsBtn", got: [was.form, s.form, s.focus] };
+    });
+    await attempt("the docked panel stays when the file panel collapses, and closing it then moves focus to the File panel button", async () => {
+      await at(1440); await gear(); await press("["); await page.waitForTimeout(400);
+      const s = await settingsAt(page), esc = await press("Escape"); await press("["); await page.waitForTimeout(400);
+      return { ok: s.form === "dock" && s.page.x === 360 && s.page.w === 1080 && esc.form === "" && esc.focus === "navReopen", got: [s.form, s.page, esc.form, esc.focus] };
+    });
+    await attempt("the floating Browse panel opens beside a docked panel on either side, and a click in Settings leaves it open", async () => {
+      await at(1440); const got = [];
+      await press("["); await page.waitForTimeout(400);
+      for (const side of ["left", "right"]) {
+        await page.click("#browseBtn"); await page.click("#settingsBtn"); await page.waitForTimeout(150);
+        if (side === "right") await page.click("#settingsDockBtn");
+        await page.click('#stab-sidebar'); await page.click('#settingsBody [data-toggle="zebra"]');
+        const s = await settingsAt(page), f = await page.evaluate(() => document.getElementById("navPanel").classList.contains("floating"));
+        got.push(s.form === "dock" && f && s.nav.x >= s.panel.x + s.panel.w);
+        await page.click("#settingsClose"); await page.click("#navFloatClose");
+      }
+      await page.evaluate(() => { document.getElementById("settingsReset").click(); localStorage.removeItem("rp.settings.side"); settingsSide = "left"; placeDock(); });
+      await press("["); await page.waitForTimeout(400);
+      return { ok: got.every(Boolean), got };
+    });
+    // Contrast of every label, hint and option in each tab, with washes and gradients blended over what is under them.
+    await attempt("in both forms and themes, Settings text has 4.5:1 contrast, switches and the map's lit parts 3:1, and the panel is not the file panel's color", async () => {
+      const bad = [];
+      for (const [form, w] of [["dock", 1440], ["popover", 1100]]) for (const theme of ["light", "dark"]) {
+        await at(w); await page.evaluate(t => { PREFS.theme = t; applyTheme(); }, theme); await gear();
+        for (const tab of ["general", "sidebar", "documents"]) {
+          await settingsTab(page, tab); await page.waitForTimeout(250); // the switches fade to their color
+          bad.push(...(await page.evaluate(() => {
+            const parse = c => { const n = (c.match(/[\d.]+/g) || []).map(Number); return n.length < 4 ? [...n, 1] : n; };
+            const over = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3]));
+            const bg = el => { const c = getComputedStyle(el), wash = c.backgroundImage.startsWith("linear-gradient") ? parse(c.backgroundImage.slice(16).match(/rgba?\([^)]*\)/)[0]) : [0, 0, 0, 0], own = parse(c.backgroundColor); return over(wash, own[3] === 1 ? own : over(own, el.parentElement ? bg(el.parentElement) : [255, 255, 255])); };
+            const lum = c => c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+            const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+            const dlg = document.getElementById("settingsDialog"), out = [];
+            for (const el of dlg.querySelectorAll("*")) {
+              if (!el.getClientRects().length || el.disabled || ![...el.childNodes].some(n => n.nodeType === 3 && n.data.trim())) continue;
+              const r = ratio(parse(getComputedStyle(el).color), bg(el)); if (r < 4.5) out.push(`"${el.textContent.trim().slice(0, 20)}" ${r.toFixed(2)}`);
+            }
+            for (const el of dlg.querySelectorAll(".settings-toggle")) { const r = ratio(bg(el), bg(el.parentElement)); if (r < 3) out.push(`switch ${r.toFixed(2)}`); }
+            const lit = dlg.querySelector(".settings-map .lit"), r = lit ? ratio(parse(getComputedStyle(lit).fill), parse(getComputedStyle(dlg.querySelector(".wm-frame")).fill)) : 0; if (r < 3) out.push(`map ${r.toFixed(2)}`);
+            if (bg(dlg).join() === bg(document.getElementById("navPanel")).join()) out.push("same color as the file panel");
+            return out;
+          })).map(m => `${form} ${theme} ${tab}: ${m}`));
+        }
+        await shut();
+      }
+      await page.evaluate(() => { PREFS.theme = "system"; applyTheme(); });
+      return { ok: !bad.length, got: bad };
+    });
+    await attempt("at XL interface text no Settings tab, title or button is clipped, in the docked panel and in a popover in a 200px file panel", async () => {
+      const bad = [];
+      for (const [form, w, nav] of [["dock", 1440, 300], ["popover", 1100, 300], ["popover", 1060, 200]]) {
+        await at(w); await page.evaluate(n => { PREFS.uiScale = 1.25; applyPrefs(); document.documentElement.style.setProperty("--nav-width", n + "px"); }, nav); await page.waitForTimeout(100);
+        if ((await gear()).form !== form) bad.push(`not a ${form}`);
+        for (const tab of ["general", "sidebar", "documents"]) {
+          await settingsTab(page, tab);
+          bad.push(...(await page.evaluate(() => { const d = document.getElementById("settingsDialog"), b = d.getBoundingClientRect(); return [...d.querySelectorAll("button, .settings-modal-title")].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 1 || r.left < b.left || r.right > b.right + 0.5); }).map(e => e.textContent || e.id); })).map(t => `${form} ${nav} ${tab}: ${t}`));
+        }
+        await shut();
+      }
+      await page.evaluate(() => { PREFS.uiScale = 1; applyPrefs(); });
+      return { ok: !bad.length, got: bad };
+    });
+    // The file's links keep their names and lose their words when the header row runs out of room, as beside a docked panel.
+    await attempt("the second header row never runs past a 600px page area, and its links keep their names", async () => {
+      const got = [];
+      await open(page, "#/p/projects/jump-to-conclusions-mat/jump-to-conclusions-mat.md", () => document.querySelector("#headerRow2 .seg"));
+      for (const ui of [1, 1.25]) for (const w of [900, 1260, 1366, 1440]) { // 900px leaves a 600px page area with Settings closed or as the popover
+        await at(w); await page.evaluate(u => { PREFS.uiScale = u; applyPrefs(); }, ui); await gear(); await page.waitForTimeout(100);
+        got.push(await page.evaluate(() => { const r = document.getElementById("headerRow2"), names = [...r.querySelectorAll("a.src-link")].map(a => a.getAttribute("aria-label") || a.textContent); return { over: r.scrollWidth - r.clientWidth, names: names.join() }; })); await shut();
+      }
+      await page.evaluate(() => { PREFS.uiScale = 1; applyPrefs(); });
+      return { ok: got.every(g => g.over <= 0 && g.names === "GitHub,Raw,History"), got };
+    });
+    await attempt("the outline hides at a 740px page area and shows at 741px, with Settings docked and without it", async () => {
+      await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc")); const got = [];
+      for (const [w, docked] of [[1040, false], [1041, false], [1400, true], [1401, true]]) {
+        await at(w); const s = docked ? await gear() : await settingsAt(page);
+        got.push([s.form, s.page.w, ...(await page.evaluate(() => [getComputedStyle(document.querySelector(".toc")).display !== "none", Math.round(document.querySelector(".doc-wrap .md-body").getBoundingClientRect().width)]))]); await shut();
+      }
+      return { ok: got.map(g => g.slice(0, 3).join()).join(" ") === ",740,false ,741,true dock,740,false dock,741,true" && got.every(g => g[3] >= 330), got };
+    });
+    // How wide the document column is beside a docked panel. Logged, not checked.
+    const widths = [];
+    await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".toc"));
+    for (const w of [1260, 1366, 1400, 1401, 1440, 1536, 1680, 1920]) { await at(w); const s = await gear(); widths.push(`${w}px window: page area ${s.page.w}px, ` + await page.evaluate(() => `outline ${getComputedStyle(document.querySelector(".toc")).display === "none" ? "hidden" : "shown"}, column ${Math.round(document.querySelector(".doc-wrap .md-body").getBoundingClientRect().width)}px`)); await shut(); }
+    console.log("beside a docked Settings panel: " + widths.join("; "));
+    page.setDefaultTimeout(30000);
+    await settingsTab(page, "general"); await at(1280);
   }
 
   // The file tree: one Tab stop, the arrow keys, Enter and Space, and focus kept across rebuilds.
@@ -766,18 +983,28 @@ try {
     const tStays = (await st()).inPal;
     await page.keyboard.press("Escape"); await page.waitForTimeout(100);
     s = await st();
-    // Find is modal: opening it closes Settings and a popover, so Esc closes only Find.
+    // Find is modal: opening it closes the Settings popover and an info popover, so Esc closes only Find. A docked panel stays.
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(150);
+    await page.evaluate(() => document.getElementById("settingsBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(150);
+    await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
+    const dockBehind = { ...(await settingsAt(page)), inert: await page.evaluate(() => !!document.getElementById("settingsDialog").closest("[inert]")) };
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    const dockAfter = await settingsAt(page);
+    check("opening Find leaves a docked Settings panel open and inert, and Esc closes only Find and returns focus to the panel", dockBehind.form === "dock" && dockBehind.inert && dockAfter.form === "dock" && dockAfter.focus === "stab-general", JSON.stringify([dockBehind.form, dockBehind.inert, dockAfter.form, dockAfter.focus]));
+    await page.evaluate(() => closeSettings(true));
+    await page.setViewportSize({ width: 1100, height: 900 }); await page.waitForTimeout(150);
     await page.evaluate(() => document.getElementById("settingsBtn").click()); await page.waitForTimeout(150);
     await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
-    const overSettings = await page.evaluate(() => !document.getElementById("settingsBackdrop").classList.contains("open"));
+    const overSettings = (await settingsAt(page)).form === "";
     await page.keyboard.type("tps"); await page.keyboard.press("Tab"); await page.keyboard.press("Escape"); await page.waitForTimeout(150);
     const afterSettings = await st();
+    await page.setViewportSize({ width: 1280, height: 900 }); await page.waitForTimeout(150);
     await page.evaluate(() => document.getElementById("infoBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(150);
     await page.keyboard.press("ControlOrMeta+k"); await page.waitForTimeout(100);
     const overPopover = await page.evaluate(() => !document.getElementById("infoPopover").classList.contains("show"));
     await page.keyboard.press("Escape"); await page.waitForTimeout(150);
     const afterPopover = await st();
-    check("opening Find closes Settings and a popover, and Esc then closes only Find", overSettings && !afterSettings.pal && afterSettings.id === "settingsBtn" && overPopover && !afterPopover.pal && afterPopover.id === "infoBtn", JSON.stringify({ overSettings, a: afterSettings.id, overPopover, b: afterPopover.id }));
+    check("opening Find closes the Settings popover and an info popover, and Esc then closes only Find", overSettings && !afterSettings.pal && afterSettings.id === "settingsBtn" && overPopover && !afterPopover.pal && afterPopover.id === "infoBtn", JSON.stringify({ overSettings, a: afterSettings.id, overPopover, b: afterPopover.id }));
     // The floating panel does not stay above Find, and the page behind Find is inert.
     await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("BracketLeft"); await page.waitForTimeout(300);
     await page.keyboard.press("t"); await page.waitForTimeout(300);
@@ -991,6 +1218,8 @@ try {
     await page.keyboard.press("Escape");
     await ring("settings option", "#settingsBody .indent-opt:not(.selected)", async () => { await page.evaluate(() => document.getElementById("settingsBtn").focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(100); });
     await ring("switch", "#settingsBody .settings-toggle");
+    await ring("Settings tab", "#stab-sidebar"); await ring("selected Settings tab", "#stab-general");
+    await ring("Settings Dock button", "#settingsDockBtn"); await ring("Settings close button", "#settingsClose"); await ring("Settings Reset button", "#settingsReset");
     await page.keyboard.press("Escape");
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-footer button"));
     await ring("doc footer button", ".md-footer button:not([disabled])");

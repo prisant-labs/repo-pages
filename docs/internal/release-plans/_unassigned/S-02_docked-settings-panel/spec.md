@@ -2,13 +2,13 @@
 id: S-02
 title: Docked settings panel
 type: spec
-status: draft
+status: committed
 created: 2026-12-04
-updated: 2026-12-12
+updated: 2026-12-16
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
-ac-count: 13
-source-count: 7
+ac-count: 19
+source-count: 8
 requires-human-review: true
 spec-dependencies: [S-01]
 priority: P2
@@ -18,27 +18,33 @@ priority: P2
 
 ## Task Summary
 
-**Status:** draft
-**Last updated:** 2026-12-12 (UTC) after S-01 (settings groundwork) handed over two open points
-**Linked plan:** not yet planned
-**Open questions:** 2, D6 and D7
-**Revisions:** 5
+**Status:** committed. Every criterion is met on the branch `feat/docked-settings-panel`
+**Last updated:** 2026-12-16 by the implementation session
+**Linked plan:** none. The spec was implemented directly
+**Open questions:** 0. D1 to D7 are decided
+**Revisions:** 9
 
 ### Acceptance Criteria Fulfillment
 
-- [ ] **AC-1** - When the page area stays at least 600px, Settings opens as a 360px full-height panel left of the file panel
-- [ ] **AC-2** - The Dock button moves the panel to the other side of the file panel
-- [ ] **AC-3** - The dock side is remembered across page loads, and Reset all leaves it alone
-- [ ] **AC-4** - The title band shows a gear and "Settings", with no byline
-- [ ] **AC-5** - The panel's background is a tint that differs from the file panel's
-- [ ] **AC-6** - General, Sidebar and Documents follow the tab list pattern
-- [ ] **AC-7** - Each tab opens with a sentence, the parts it changes, and a window map
-- [ ] **AC-8** - The gear toggles the panel, and opening it focuses the selected tab
-- [ ] **AC-9** - The × button and Esc close the panel and return focus to the gear
-- [ ] **AC-10** - The panel stays open across route changes
-- [ ] **AC-11** - The panel is non-modal, so Tab can leave it
-- [ ] **AC-12** - When docking would leave less than a 600px page area, Settings opens as the popover with the same tabs
-- [ ] **AC-13** - When the page area falls below 600px while the panel is docked, the panel closes
+- [x] **AC-1** - When the page area stays at least 600px, Settings opens as a 360px full-height panel left of the file panel · met 2026-12-16, keyboard check "in a 1440px window the gear docks Settings"
+- [x] **AC-2** - The Dock button moves the panel to the other side of the file panel · met 2026-12-16, keyboard check "the Dock button moves the panel between the file panel and the page"
+- [x] **AC-3** - The dock side is remembered across page loads, and Reset all leaves it alone · met 2026-12-16, keyboard checks "the Dock button moves the panel" and "a stored side that is neither left nor right docks on the left"
+- [x] **AC-4** - The title band shows a gear and "Settings", with no byline · met 2026-12-16, keyboard check "the title band shows a gear and Settings, and no byline"
+- [x] **AC-5** - The panel's background is a tint that differs from the file panel's · met 2026-12-16, keyboard check "in both forms and themes, Settings text has 4.5:1 contrast"
+- [x] **AC-6** - General, Sidebar and Documents follow the tab list pattern · met 2026-12-16, keyboard check "in the Settings tabs, Left and Right wrap" and browser check "the Settings tabs are a tab list with one Tab stop"
+- [x] **AC-7** - Each tab opens with a sentence, the parts it changes, and a window map · met 2026-12-16, browser check "each Settings tab opens with its introduction and holds its own settings"
+- [x] **AC-8** - The gear toggles the panel, and opening it focuses the selected tab · met 2026-12-16, keyboard checks "Settings dock, gear closes it and returns focus to the gear" and "in a 1440px window the gear docks Settings"
+- [x] **AC-9** - The × button and Esc close the panel and return focus to the gear · met 2026-12-16, keyboard checks "Settings dock, close button closes it" and "Settings dock, Esc closes it"
+- [x] **AC-10** - The panel stays open across route changes · met 2026-12-16, keyboard check "a docked panel stays open across files"
+- [x] **AC-11** - The panel is non-modal, so Tab can leave it · met 2026-12-16, keyboard checks "Tab leaves the docked panel for the file panel" and "Left and Right never step files from the docked panel"
+- [x] **AC-12** - When docking would leave less than a 600px page area, Settings opens as the popover with the same tabs · met 2026-12-16, keyboard checks "the 600px rule" and "on a 375px phone Settings is the popover"
+- [x] **AC-13** - When the page area falls below 600px while the panel is docked, the panel closes · met 2026-12-16, keyboard checks "widening the file panel closes the docked panel" and "narrowing the window closes the docked panel"
+- [x] **AC-14** - Settings opened with a mouse shows no focus ring until the next key press · met 2026-12-16, keyboard checks "a click on the gear moves focus into Settings with no ring" and "Tab after the gear's click shows the standard ring"
+- [x] **AC-15** - The docked panel stays open when the file panel collapses, and closing it then moves focus to the File panel button · met 2026-12-16, keyboard check "the docked panel stays when the file panel collapses"
+- [x] **AC-16** - Opening Find leaves the docked panel open and closes the popover · met 2026-12-16, keyboard checks "opening Find leaves a docked Settings panel open and inert" and "opening Find closes the Settings popover"
+- [x] **AC-17** - Settings is closed after a reload and opens on General, and the selected tab is kept until then · met 2026-12-16, keyboard check "a docked panel stays open across files, and the tab is kept until the page reloads"
+- [x] **AC-18** - The second header row fits a 600px page area · met 2026-12-16, keyboard check "the second header row never runs past a 600px page area"
+- [x] **AC-19** - The outline hides at a page area of 740px or less, with Settings docked or not · met 2026-12-16, keyboard check "the outline hides at a 740px page area and shows at 741px"
 
 ### Currently In Progress
 
@@ -115,6 +121,17 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 15. Decision record 0004 is accepted, and the "Full-panel settings sheet" row in `docs/settings-spec.md` points to it [S2, S3, S5].
 16. The change updates `docs/settings-spec.md`, with the dock side under Other remembered state, as well as `docs/design.md`, `docs/features.md`, `CHANGELOG.md`, `README.md` if its summary changes, and the screenshots in `docs/screenshots/` [S3, S5].
 
+### Details settled for the build
+
+17. A pointer press on the gear counts as a pointer press in Settings. Settings opened or closed with a mouse shows no focus ring until the next key press, and opened from the keyboard it shows the ring (D6).
+18. When the file panel collapses, the docked panel stays open. If Settings closes while the gear is hidden, focus moves to the File panel button in the header [S8].
+19. Opening Find closes the popover and leaves a docked panel open, inert behind Find [S8].
+20. The viewer remembers neither the open state nor the selected tab across a reload. Settings starts closed, and first opens on General [S8].
+21. While the file panel is collapsed, the floating Browse panel opens beside a docked panel, not over it, and a click in Settings leaves Browse open [model-inference].
+22. Until S-03 adds groups, the settings keep their rows and order. Appearance becomes the General tab, and Tree and Lists are two headings in the Sidebar tab [S8].
+23. When the second header row would run past the page area, the GitHub, Raw and History links drop their words and keep their icons and names [S8].
+24. The outline hides when the page area is 740px wide or narrower, whatever form Settings takes. This replaces the 660px in S-01 (settings groundwork) (D7).
+
 ## Acceptance Criteria
 
 ```
@@ -127,7 +144,7 @@ AC-2: The Dock button moves the docked panel to the other side of the file panel
 
 AC-3: After the reader docks the panel right of the file panel and reloads the page, the gear opens the panel right of the file panel. Reset all leaves the side unchanged, and a stored side that is not one of the two sides opens the panel on the left. [S1, S2, S3, S5]
 
-AC-4: The panel's title band shows a gear icon and the word "Settings", and no other text. [S1]
+AC-4: The panel's title band shows a gear icon and the word "Settings", and no byline. Its only other contents are the Dock and × buttons. [S1]
 
 AC-5: The panel's computed background color differs from the file panel's in the light theme and in the dark theme. [S1]
 
@@ -149,6 +166,18 @@ AC-12: In a window where docking would leave a page area under 600px, the gear o
   Then: Settings opens as the popover, because docking would leave a 440px page area
 
 AC-13: When the reader widens the file panel until the page area beside the docked panel falls under 600px, the panel closes, and focus moves to the gear if it was in the panel. [S5, S6]
+
+AC-14: After a mouse click on the gear, the control in Settings that has focus shows no focus ring, and the next key press shows the standard ring. Opened from the keyboard, the ring shows at once. [D6]
+
+AC-15: With the panel docked, collapsing the file panel leaves the panel open. Closing the panel then moves focus to the File panel button. [S8]
+
+AC-16: With the panel docked, opening Find leaves the panel open and inert, and closing Find returns focus to it. With the popover open, opening Find closes the popover. [S8]
+
+AC-17: After a reload Settings is closed, and the gear opens it on General. Before a reload, the gear opens it on the last selected tab. [S8]
+
+AC-18: With a 600px page area, at M and XL interface text, the second header row does not scroll sideways, and its GitHub, Raw and History links keep their names. [S8]
+
+AC-19: With the page area at 740px, the "On this page" outline and its Hide outline button are hidden. At 741px both show. Both hold with Settings docked and with it closed. [D7]
 ```
 
 ## Behavior / Examples
@@ -185,6 +214,10 @@ A reader presses the Dock button, and the panel moves between the file panel and
 | 2026-12-07 | walk follow-up | clarified | Recorded that the maintainer accepted the prototype details under Unverified Claims as written, on 2026-12-04 |
 | 2026-12-07 | maintainer review | clarified | The maintainer accepted four rules the follow-ups had added without a decision: the left-side fallback, the Esc scope, no close on a click outside, and closing below a 600px page area. Requirements 2, 9 and 14, AC-9 and AC-13 now cite [S6] in place of model inference. The 1260px arithmetic and the toolbar assumption stay unverified |
 | 2026-12-12 | S-01 implementation session | added | Added D6 (ring when the gear opens Settings with a mouse) and D7 (outline threshold beside a docked panel), on the maintainer's instruction. They are the two points that pull request 79 for S-01 (settings groundwork) left for this spec [S7]. Neither is decided |
+| 2026-12-14 | maintainer decision walk | clarified | Recorded D6 as decided and D7 as provisional |
+| 2026-12-16 | S-02 implementation session | added | Requirements 17 to 23 and AC-14 to AC-18: D6, three rules the spec did not cover (file panel collapse, Find, what a reload keeps) and the header row, which the maintainer approved before the build [S8]. Requirement 21 follows from them and was not asked about |
+| 2026-12-16 | S-02 implementation session | clarified | AC-4 now allows for the Dock button, whose label is text in the title band. D1's two open measurements are taken, and D7 has the docked column widths |
+| 2026-12-16 | maintainer review | added | D7 decided: the outline threshold rises from 660px to a 740px page area. Added Requirement 24 and AC-19 |
 
 ## Sources & Evidence
 
@@ -195,6 +228,7 @@ A reader presses the Dock button, and the panel moves between the file panel and
 - **[S5]** The maintainer's decision walk of 2026-12-04: decisions D1 to D5 under Open Questions / Decisions below, the split of this spec into S-02 and S-03, and acceptance of the prototype details under Unverified Claims as written - class A
 - **[S6]** The maintainer's acceptance, on 2026-12-07, of four rules the walk follow-ups added: the left-side fallback for a stored dock side, Esc only while focus is in the panel, no close on a click outside, and closing the panel when the page area falls below 600px - class A
 - **[S7]** Pull request 79 for [S-01 (settings groundwork)](../S-01_settings-groundwork/spec.md), <https://github.com/prisant-labs/repo-pages/pull/79>: its open points 2 and 3, and the document column widths its keyboard checks log - class A
+- **[S8]** The maintainer's approval, on 2026-12-16, of the three defaults, the placement of existing sections and the header row fix that the implementation session proposed before the build - class A
 
 ### Unverified Claims
 
@@ -212,10 +246,10 @@ These were added when the decisions were folded in. The maintainer accepted them
 - "A click outside it does not close it" - Requirement 9
 - "When the page area falls below 600px while the panel is docked, the panel closes, and focus moves to the gear if it was inside the panel" - Requirement 14 and AC-13
 
-These are measurements that nobody has taken yet:
+These two were open until the build measured them on 2026-12-16:
 
-- "With the default 300px file panel, docking needs a window of 1260px or wider" - Requirement 12. It is arithmetic from D1, not a measurement
-- D1 assumes that a 600px page area keeps the file toolbar on screen. The prototype showed the toolbar running off a 440px page area, and nobody has measured it at 600px
+- "With the default 300px file panel, docking needs a window of 1260px or wider" - Requirement 12. Settings docks at 1260px and opens as the popover at 1259px
+- D1 assumed that a 600px page area keeps the file toolbar on screen. It did for most files. On a Markdown file paired with an HTML page, the row ran 26px past the edge at M interface text and 81px at XL, so Requirement 23 fixes it
 
 ## Open Questions / Decisions
 
@@ -227,7 +261,7 @@ These are measurements that nobody has taken yet:
 | D4 | Opening and closing the docked panel | Option A | Decided | 2026-12-04 |
 | D5 | Decision 0004 accepted | Option A, accepted | Decided | 2026-12-04 |
 | D6 | Ring when the gear opens Settings with a mouse | Option A, no ring after a mouse open | Decided | 2026-12-14 |
-| D7 | Outline threshold beside a docked panel | Option A, keep 660px, provisional | Provisional | 2026-12-14 |
+| D7 | Outline threshold beside a docked panel | Option D, 740px page area | Decided | 2026-12-16 |
 
 ### D1: Docking width (Decided)
 
@@ -385,7 +419,7 @@ These are measurements that nobody has taken yet:
 > * **Follow-up:** Add the gear to the pointer rule as a requirement and acceptance criterion of this spec, with a check in `tests/run_keyboard_checks.mjs` in both click modes, when S-02 is built.
 > * **Decided by / date:** jprisant / 2026-12-14
 
-### D7: Outline threshold beside a docked panel (Provisional)
+### D7: Outline threshold beside a docked panel (Decided)
 
 **Summary.** Is a 660px page area still the right width at which to hide the outline, once a docked Settings panel can take 360px of the window?
 
@@ -400,6 +434,20 @@ These are measurements that nobody has taken yet:
 
 This spec docks Settings only while the page area stays at least 600px (Requirement 12). Between 600px and 660px the outline is hidden. Just above 660px it returns, and the document keeps about 310px. A 488px column would need a page area of about 840px in the drawer range, and about 900px beside a docked file panel. Those two figures are inferred from the measurements above, not measured, so their confidence is low.
 
+**Measured on 2026-12-16**, with Settings docked, the default 300px file panel, the demo's TPS reports page and the 660px threshold of that time:
+
+| Window | Page area | Outline | Document column | Characters a line |
+|---|---|---|---|---|
+| 1260px | 600px | hidden | 508px | not counted |
+| 1320px | 660px | hidden | 568px | not counted |
+| 1321px | 661px | shown | 252px | not counted |
+| 1366px | 706px | shown | 297px | about 41 |
+| 1440px | 780px | shown | 371px | about 51 |
+| 1536px | 876px | shown | 467px | not counted |
+| 1680px | 1020px | shown | 611px | not counted |
+
+Beside a docked file panel, the column is 409px narrower than the page area while the outline shows. The 310px estimate above came from the drawer layout, whose margins are smaller, so the real column just above the threshold is 252px. The same widths apply without Settings, in a 961px window.
+
 **Desired outcome.** The outline shows only where the document beside it stays readable, and one rule serves both forms of Settings.
 
 **Options / approaches.**
@@ -407,15 +455,18 @@ This spec docks Settings only while the page area stays at least 600px (Requirem
 * **Option A:** Keep 660px. The default layouts stay as they are, and a docked panel can leave the document about 310px beside the outline.
 * **Option B:** Raise the threshold so that the column stays near 488px, at a page area of about 840px to 900px. This also hides the outline in the default 1100px window, where it shows today.
 * **Option C:** Let the outline narrow below 280px before it hides, so the document gives up less width.
+* **Option D:** Raise the threshold to 740px. Added on 2026-12-16, after the measurements.
 
 **Recommendation.** None yet. Measure the column with the panel docked while building S-02, and then choose. If the rule must stay the same for both forms of Settings, Option A changes the least.
 
+**Recommendation after measuring, 2026-12-16.** Reopen D7, with medium confidence, and take Option D: hide the outline at a page area of 740px or less. The column then never falls under about 331px beside the file panel, which is about 45 characters a line. A 1366px window with Settings docked would hide the outline and give the document 614px. A 1440px one would keep it, and so would the default 1100px window and a 768px tablet. The cost is that the outline also hides without Settings in two ranges where it shows today: windows from 961px to 1040px, and windows from 661px to 740px, where the file panel is a drawer. The drawer range is the weaker case, because its column there is already 312px to about 391px.
+
 ---
 
-> **Maintainer decision:** Provisional 2026-12-14 by jprisant
+> **Maintainer decision:** Decided 2026-12-16 by jprisant
 >
-> * **Status:** Provisional
-> * **Choice:** Option A
-> * **Reasoning:** Chose Option A as the walk presented it: "A, marked provisional", because it changes the least and lets S-02 start before the docked column is measured.
-> * **Follow-up:** Measure the document column with the panel docked while building S-02. Keep 660px if the column reads well, and reopen this decision if it does not.
-> * **Decided by / date:** jprisant / 2026-12-14
+> * **Status:** Decided. It replaces the provisional Option A of 2026-12-14, which kept 660px until the docked column was measured
+> * **Choice:** Option D, hide the outline at a page area of 740px or less
+> * **Reasoning:** Approved the recommendation after the measurements and the comparison pictures, with its cost stated.
+> * **Decided by / date:** jprisant / 2026-12-16
+> * **Applied:** 2026-12-16, in Requirement 24 and AC-19, and in S-01 (settings groundwork) as a superseded revision

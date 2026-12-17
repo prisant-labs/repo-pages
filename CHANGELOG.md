@@ -4,8 +4,17 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **Settings opens in a panel beside the file panel.** The gear now docks Settings as a 360px panel, the full height of the window, so a reader can change a setting and watch it act on the tree and the document. The panel stays open from file to file. Its Dock button moves it to the other side of the file panel, and the viewer remembers the side under a new storage key, `rp.settings.side`. Settings docks only while the page keeps at least 600px, which takes a 1260px window with the default file panel. In a narrower window, and on a phone, it opens as the popover, as before.
+- **Settings has three tabs.** General, Sidebar and Documents replace one long column of four sections, in both forms. Each tab opens with a sentence, the parts of the window it changes and a small map of them. No setting was added or removed, and stored choices still apply.
+
 ### Changed
 
+- **The "On this page" outline needs a wider page.** It now hides when the page area is 740px or less, instead of 660px, so it no longer squeezes a document into a very narrow column. The page area is the width beside the file panel and a docked Settings panel. The outline therefore hides in two ranges where it showed before: windows from 661px to 740px wide and, with the default file panel, from 961px to 1040px.
+- **Opening Settings moves focus to its selected tab.** It used to move to the first selected option. Opened or closed with a mouse, Settings leaves no focus ring until the next key press.
+- **A switch that is off is easier to see.** Its track now has at least 3 to 1 contrast with the panel in both themes. It had about 1.2 to 1.
+- **The file's links no longer run off the header row.** When the second header row runs out of room, the GitHub, Raw and History links keep their icons and names and drop their words. On a Markdown file paired with an HTML page, History used to run past the edge in a 900px window.
 - **This project's public pages can now be found in search.** The landing page, the demo, the docs site and the setup page no longer carry `noindex`, so search engines can list them. The landing check now fails if any of them carries the tag again. Sites built with Repo Pages never carried it, so no adopter's site changes.
 
 ## [1.6.0] - 2026-12-12

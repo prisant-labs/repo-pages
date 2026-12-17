@@ -1,13 +1,13 @@
 ---
-description: Visual design for the viewer's sidebar display settings - screenshots, popover contents and copy, tree geometry formulas, stripe and icon details, color tokens and the full type scale.
-tags: [repo-pages, design, sidebar, settings-popover, tree-geometry, tokens, type-scale, folder-icons, alternating-rows, screenshots]
+description: Visual design for the viewer's reader settings - screenshots, the Settings panel's contents and copy, tree geometry formulas, stripe and icon details, color tokens and the full type scale.
+tags: [repo-pages, design, sidebar, settings-panel, tree-geometry, tokens, type-scale, folder-icons, alternating-rows, screenshots]
 ---
 
 # Sidebar display settings: design
 
 This document holds the measurements, colors and exact wording. [settings-spec.md](settings-spec.md) holds the behavior. All sizes below are in the units the viewer uses. The viewer's root font size is 115%, which makes `1rem` equal 18.4px in the screenshots. If your root size differs, `rem` values scale with it and `px` values do not.
 
-The screenshots use the Initech sample repo. They were taken before 1.2.0, so the tree in them uses the older, wider indentation, and turning on folder icons in them still pushes files to the right. The measurements in this file are current. The screenshots will be retaken with the settings panel redesign, because most of them show the settings popover.
+The screenshots use the Initech sample repo, with the demo's bar dismissed. They were retaken on 2026-12-16, with the docked Settings panel.
 
 ## Focus rings
 
@@ -17,7 +17,7 @@ The screenshots use the Initech sample repo. They were taken before 1.2.0, so th
 - **Menu items** show the ring on focus. The current item keeps its tint and has no ring, so the two never look the same.
 - **Text inputs** show the outset ring as well as their accent border.
 - **The width handle** shows a 2px accent stripe on focus. In forced-colors mode the stripe disappears, so the handle draws a `Highlight` outline instead.
-- **After a pointer press** in Settings or the doc footer, the pressed button has no ring until the next key press. A `pointerdown` inside `#settingsDialog` or a `.md-footer` adds the class `pointer-pressed` to the root, and any `keydown` removes it. While the class is set, `button:focus-visible` in those two places has `outline: none`. Every other ring, and every ring after a key press, is unchanged.
+- **After a pointer press** in Settings, on the gear or in the doc footer, the focused button has no ring until the next key press. A `pointerdown` inside `#settingsDialog`, on `#settingsBtn` or inside a `.md-footer` adds the class `pointer-pressed` to the root, and any `keydown` removes it. While the class is set, `button:focus-visible` in those places has `outline: none`. Settings opened with a mouse therefore shows no ring on its selected tab, and closing it with a mouse shows none on the gear. Every other ring, and every ring after a key press, is unchanged.
 
 ## Screenshots
 
@@ -27,11 +27,15 @@ The gear is at the lower left and the light/dark button at the lower right. Stri
 
 ![Viewer at default settings](screenshots/01-defaults-closed.png)
 
-### The settings popover
+### The docked Settings panel
 
-| Appearance and the top of Tree | Sub-options under their toggles | Lists and Documents |
-|---|---|---|
-| ![Popover top](screenshots/02-popover-appearance.png) | ![Popover middle](screenshots/03-popover-tree-suboptions.png) | ![Popover bottom](screenshots/04-popover-lists-documents.png) |
+In a 1440px window, Settings docks left of the file panel and leaves a 780px page area.
+
+![Settings docked left of the file panel, on the General tab](screenshots/02-settings-docked.png)
+
+| Sidebar tab, with sub-options under their toggles | Documents tab |
+|---|---|
+| ![Sidebar tab](screenshots/03-settings-sidebar-suboptions.png) | ![Documents tab](screenshots/04-settings-documents.png) |
 
 ### Stripes and folder icons
 
@@ -47,52 +51,93 @@ Interface text and Tree text are both at XL. Option rows and tabs fit, names wra
 
 ### Phone width
 
-At 375px wide the popover stays inside the drawer and the page does not scroll sideways.
+At 375px wide Settings opens as the popover, which stays inside the drawer, and the page does not scroll sideways.
 
 ![Phone width](screenshots/09-phone-375.png)
 
-## Popover contents, top to bottom
+## Settings contents, tab by tab
 
-Use this wording exactly. A dash in the Hint column means the row has no hint.
+Use this wording exactly. Both forms of Settings, docked and popover, hold the same tabs and rows.
 
-| Section | Label | Options, in order | Hint |
+### Tab introductions
+
+Each tab opens with a sentence, the word "Changes:" with the parts of the window it changes, and a window map with those parts lit.
+
+| Tab | Sentence | Changes |
+|---|---|---|
+| General | The interface as a whole: its colors, the size of panel text, and single-key shortcuts. | Whole window |
+| Sidebar | The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it. | Folder tree, Lists |
+| Documents | How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document. | Documents |
+
+The sentence's last two words stay together, so its last line never holds one word alone.
+
+### Rows
+
+A dash in the Hint column means the row has no hint. The Sidebar tab has two headings, Tree and Lists. The other two tabs have none, because a heading would separate nothing.
+
+| Tab and heading | Label | Options, in order | Hint |
 |---|---|---|---|
-| Appearance | Theme | Light, Dark, System | System follows your computer. The button beside the build stamp switches between light and dark. |
-| Appearance | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size below. |
-| Appearance | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
-| Tree | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
-| Tree | Folder indentation | Compact, Default, Custom | - |
-| Tree | Indentation, for Custom only | Number field with the unit `rem` | - |
-| Tree | Row density | Compact, Default, Comfortable | - |
-| Tree | Sort | Name, Recently updated | - |
-| Tree | Vertical guide lines | Toggle | - |
-| Tree | Alternating row colors | Toggle | - |
-| Tree, sub-option | Stripes | Full row, From indent | - |
-| Tree, sub-option | Strength | Subtle, Medium | - |
-| Tree | Folder icons | Toggle | A closed or open folder beside each folder name. |
-| Tree, sub-option | Style | Outline, Filled | - |
-| Tree, sub-option | Color | Muted, Accent | - |
-| Tree | File type badges | Toggle | - |
-| Tree | Item counts on folders | Toggle | - |
-| Tree | Wrap long names | Toggle | - |
-| Tree | Reveal the open file | Toggle | Opens its folders and scrolls the tree to it. |
-| Lists | Start on tab | Folders, New, Updated, Authors, History | The tab the panel opens on when you load the site. |
-| Lists | New and Updated show | Latest, 7d, 30d, 90d | Latest is the last 40 commits. 7d is the last 7 days. |
+| General | Theme | Light, Dark, System | System follows your computer. The button beside the build stamp switches between light and dark. |
+| General | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab. |
+| General | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
+| Sidebar, Tree | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
+| Sidebar, Tree | Folder indentation | Compact, Default, Custom | - |
+| Sidebar, Tree | Indentation, for Custom only | Number field with the unit `rem` | - |
+| Sidebar, Tree | Row density | Compact, Default, Comfortable | - |
+| Sidebar, Tree | Sort | Name, Recently updated | - |
+| Sidebar, Tree | Vertical guide lines | Toggle | - |
+| Sidebar, Tree | Alternating row colors | Toggle | - |
+| Sidebar, Tree, sub-option | Stripes | Full row, From indent | - |
+| Sidebar, Tree, sub-option | Strength | Subtle, Medium | - |
+| Sidebar, Tree | Folder icons | Toggle | A closed or open folder beside each folder name. |
+| Sidebar, Tree, sub-option | Style | Outline, Filled | - |
+| Sidebar, Tree, sub-option | Color | Muted, Accent | - |
+| Sidebar, Tree | File type badges | Toggle | - |
+| Sidebar, Tree | Item counts on folders | Toggle | - |
+| Sidebar, Tree | Wrap long names | Toggle | - |
+| Sidebar, Tree | Reveal the open file | Toggle | Opens its folders and scrolls the tree to it. |
+| Sidebar, Lists | Start on tab | Folders, New, Updated, Authors, History | The tab the panel opens on when you load the site. |
+| Sidebar, Lists | New and Updated show | Latest, 7d, 30d, 90d | Latest is the last 40 commits. 7d is the last 7 days. |
 | Documents | Text size | A−, A+, then the percent | - |
 | Documents | Width | Narrow, Normal, Full | - |
-| Documents | Doc theme | Match, Light, Dark | The same settings as the doc footer. |
+| Documents | Doc theme | Match, Light, Dark | - |
 
 The footer holds "Reset to defaults", aligned right.
 
-## Popover layout
+## Settings layout
 
-The popover is one column with a fixed header, a scrolling body and a fixed footer.
+Settings is one column: a title band, the tabs, a scrolling body and a fixed footer. One element, `#settingsDialog`, holds it. It sits in `#settingsDock` while it is docked and in `#settingsBackdrop` as the popover, so the two forms cannot drift apart.
+
+| Form | Values |
+|---|---|
+| Docked | `--settings-width` (360px) wide, the full height of the layout, with a 1px border on its right. It is a flex item beside the file panel, so the page area narrows. While the file panel is collapsed, the floating Browse panel starts 12px to its right |
+| Popover | The position, width and height in the table below |
+
+The title band holds an 18px gear, the word "Settings", the Dock button in the docked form only, and the close button. The Dock button reads "Dock right" or "Dock left", for the side it moves the panel to.
+
+The three tabs share the width. A label never clips. In a popover too narrow for all three at XL interface text, "Documents" wraps to a second line.
+
+The window map is 84 by 52 px and is hidden from screen readers, because the Changes list says the same. It draws Settings where it is now: left or right of the file panel, or over it.
+
+### Settings colors
+
+Settings has its own tokens in all three theme blocks, so it reads as a different panel from the file panel. Inside it, `--text-muted` and `--nav-border` take the Settings values.
+
+| Token | Use | Light | Dark |
+|---|---|---|---|
+| `--settings-bg` | Panel background | `#edf1f9` | `#1e2125` |
+| `--settings-band` | Title band | `#e1e9f8` | `#222933` |
+| `--settings-line` | Borders | `#c9d3e6` | `#363d48` |
+| `--settings-muted` | Muted text | `#5c5f66` | `#a4a4a4` |
+| `--settings-off` | A switch that is off | `#7c828c` | `#7d828a` |
+
+A selected option lays `--hover-accent` over `--surface`, not over the tint, because accent text on the tinted wash would fall under 4.5 to 1. The keyboard checks measure every text in each tab at 4.5 to 1, and the switches and the map's lit parts at 3 to 1, in both forms and both themes.
 
 | Part | Values |
 |---|---|
-| Position | `bottom: calc(0.5rem + 26px + 0.5rem)`, `left: 0.85rem`, so it sits above the gear |
-| Width | `calc(var(--nav-width) - 1.7rem)`, which follows the resizable sidebar |
-| Maximum height | `calc(100% - 26px - 1.6rem)` of the panel |
+| Popover position | `bottom: calc(0.5rem + 26px + 0.5rem)`, `left: 0.85rem`, so it sits above the gear |
+| Popover width | `calc(var(--nav-width) - 1.7rem)`, which follows the resizable sidebar |
+| Popover height | `calc(100% - 26px - 1.6rem)` of the file panel on every tab, so the tabs do not move under the pointer |
 | Body | Padding `0.65rem 0.75rem 0.8rem`, gap `0.8rem`, scrolls vertically, `min-height: 0` so the column can shrink |
 | Section label | Gains `margin-top: 0.15rem` |
 | Toggle row | Label and switch on one line, with a `0.5rem` gap |
@@ -243,7 +288,7 @@ Each size below is multiplied by its scale. All other font sizes in the viewer a
 | Tabs and toolbar | Tab 0.66, filter input 0.74, type filter 0.6, Expand and Collapse 0.62 |
 | Panel footer | Footer text 0.6 |
 | Counts | Folder count pill 0.58 (the sidebar overrides this, see below) |
-| Popover | Title 0.72, section 0.6, label 0.72, toggle label 0.72, sub-option label 0.66, value 0.62, hint 0.6, option 0.62, custom label 0.63, custom input 0.68, unit 0.63, Reset 0.62 |
+| Settings | Title 0.86, Dock button 0.62, tab 0.68, introduction 0.66, Changes 0.6, section 0.6, label 0.72, toggle label 0.72, sub-option label 0.66, value 0.62, hint 0.6, option 0.62, custom label 0.63, custom input 0.68, unit 0.63, Reset 0.62 |
 | Header | Home button 0.7, site title 0.9, breadcrumb 0.76, search trigger 0.7, its key hint 0.6, Share 0.72, file counter 0.66, Browse 0.7, file name 0.82, info icon 0.6, source links 0.68, segmented buttons 0.64 |
 | Menus and info | Menu item 0.76, menu number 0.6, info popover 0.7, info code 0.66 |
 | Doc footer | Footer 0.64, buttons 0.66 |

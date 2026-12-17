@@ -18,31 +18,31 @@ Names such as `--ui-scale` and `.tree-file` are the ones in [viewer/index.html](
 
 ## Settings at a glance
 
-Defaults are in bold. Every key uses the `rp.` prefix.
+Defaults are in bold. Every key uses the `rp.` prefix. The Section column names the tab in Settings, and then the heading in it.
 
 | Section | Setting | Control | Values | Key |
 |---|---|---|---|---|
-| Appearance | Theme | 3 options | Light, Dark, **System** | `rp.theme` |
-| Appearance | Interface text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.ui.scale` |
-| Appearance | Single-key shortcuts | Toggle | **On**, Off | `rp.keys.single` |
-| Tree | Tree text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.tree.scale` |
-| Tree | Folder indentation | 3 options | Compact, **Default**, Custom | `rp.tree.indent` |
-| Tree | Custom indentation | Number, shown for Custom | 0.5 to 4.0 rem, **1.25** | `rp.tree.indentCustom` |
-| Tree | Row density | 3 options | Compact, **Default**, Comfortable | `rp.tree.density` |
-| Tree | Sort | 2 options | **Name**, Recently updated | `rp.tree.sort` |
-| Tree | Vertical guide lines | Toggle | **On**, Off | `rp.tree.guideLines` |
-| Tree | Alternating row colors | Toggle | On, **Off** | `rp.tree.zebra` |
-| Tree | Stripes, shown when on | 2 options | **Full row**, From indent | `rp.tree.zebraSpan` |
-| Tree | Strength, shown when on | 2 options | Subtle, **Medium** | `rp.tree.zebraStrength` |
-| Tree | Folder icons | Toggle | On, **Off** | `rp.tree.folderIcons` |
-| Tree | Style, shown when on | 2 options | Outline, **Filled** | `rp.tree.iconStyle` |
-| Tree | Color, shown when on | 2 options | Muted, **Accent** | `rp.tree.iconColor` |
-| Tree | File type badges | Toggle | **On**, Off | `rp.tree.typeBadges` |
-| Tree | Item counts on folders | Toggle | **On**, Off | `rp.tree.folderCounts` |
-| Tree | Wrap long names | Toggle | On, **Off** | `rp.tree.wrapNames` |
-| Tree | Reveal the open file | Toggle | **On**, Off | `rp.tree.reveal` |
-| Lists | Start on tab | 5 options | **Folders**, New, Updated, Authors, History | `rp.nav.defaultTab` |
-| Lists | New and Updated show | 4 options | **Latest**, 7d, 30d, 90d | `rp.nav.recentDays` |
+| General | Theme | 3 options | Light, Dark, **System** | `rp.theme` |
+| General | Interface text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.ui.scale` |
+| General | Single-key shortcuts | Toggle | **On**, Off | `rp.keys.single` |
+| Sidebar, Tree | Tree text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.tree.scale` |
+| Sidebar, Tree | Folder indentation | 3 options | Compact, **Default**, Custom | `rp.tree.indent` |
+| Sidebar, Tree | Custom indentation | Number, shown for Custom | 0.5 to 4.0 rem, **1.25** | `rp.tree.indentCustom` |
+| Sidebar, Tree | Row density | 3 options | Compact, **Default**, Comfortable | `rp.tree.density` |
+| Sidebar, Tree | Sort | 2 options | **Name**, Recently updated | `rp.tree.sort` |
+| Sidebar, Tree | Vertical guide lines | Toggle | **On**, Off | `rp.tree.guideLines` |
+| Sidebar, Tree | Alternating row colors | Toggle | On, **Off** | `rp.tree.zebra` |
+| Sidebar, Tree | Stripes, shown when on | 2 options | **Full row**, From indent | `rp.tree.zebraSpan` |
+| Sidebar, Tree | Strength, shown when on | 2 options | Subtle, **Medium** | `rp.tree.zebraStrength` |
+| Sidebar, Tree | Folder icons | Toggle | On, **Off** | `rp.tree.folderIcons` |
+| Sidebar, Tree | Style, shown when on | 2 options | Outline, **Filled** | `rp.tree.iconStyle` |
+| Sidebar, Tree | Color, shown when on | 2 options | Muted, **Accent** | `rp.tree.iconColor` |
+| Sidebar, Tree | File type badges | Toggle | **On**, Off | `rp.tree.typeBadges` |
+| Sidebar, Tree | Item counts on folders | Toggle | **On**, Off | `rp.tree.folderCounts` |
+| Sidebar, Tree | Wrap long names | Toggle | On, **Off** | `rp.tree.wrapNames` |
+| Sidebar, Tree | Reveal the open file | Toggle | **On**, Off | `rp.tree.reveal` |
+| Sidebar, Lists | Start on tab | 5 options | **Folders**, New, Updated, Authors, History | `rp.nav.defaultTab` |
+| Sidebar, Lists | New and Updated show | 4 options | **Latest**, 7d, 30d, 90d | `rp.nav.recentDays` |
 | Documents | Text size | 4 options, stepped with A− and A+ | 80%, **100%**, 120%, 150% | `rp.md.textScale` |
 | Documents | Width | 3 options | Narrow, **Normal**, Full | `rp.md.width` |
 | Documents | Doc theme | 3 options | **Match**, Light, Dark | `rp.md.theme` |
@@ -58,27 +58,37 @@ Defaults are in bold. Every key uses the `rp.` prefix.
 
 ## Footer
 
-The nav footer order is the gear, then the build stamp, then the light/dark button. The stamp takes the free space, so the gear sits at the left edge and the light/dark button at the right edge. The popover opens directly above the gear.
+The nav footer order is the gear, then the build stamp, then the light/dark button. The stamp takes the free space, so the gear sits at the left edge and the light/dark button at the right edge. As a popover, Settings opens directly above the gear.
 
-## Settings popover
+## Settings panel
 
-The popover has four sections: Appearance, Tree, Lists and Documents. [design.md](design.md#popover-contents-top-to-bottom) lists every row in order.
+The gear opens Settings in one of two forms, with the same content. [Decision 0004 (docked settings panel)](internal/decisions/0004-docked-settings-panel.md) records the choice.
+
+- **Docked.** A 360px panel, the full height of the window, beside the file panel. The page area narrows, so a reader can change a setting and watch it act.
+- **Popover.** A box inside the file panel, above the gear. Narrow windows and phones use it.
 
 | Behavior | Rule |
 |---|---|
-| Open | The gear toggles the popover. The gear shows its active state while the popover is open |
-| Close | The × button, Esc, or a click on the part of the panel outside the popover. After Esc, focus returns to the gear |
-| Focus on open | The first selected option, which is the Theme row's selected option |
+| Which form | Settings docks when the page area would stay at least 600px wide beside it. With the default 300px file panel, that takes a 1260px window. The rule follows the file panel's width, and a collapsed file panel leaves more room |
+| Losing the room | A docked panel closes when a narrower window or a wider file panel takes the page area under 600px. The next press of the gear opens the popover. An open popover stays a popover when the window widens |
+| Side | The docked panel starts left of the file panel. The Dock button moves it between the file panel and the page, and back. Focus stays on the button, and the viewer remembers the side |
+| Tabs | General, Sidebar and Documents. Each opens with a sentence, the parts of the window it changes and a small map. [design.md](design.md#settings-contents-tab-by-tab) lists every row in order |
+| Open | The gear toggles Settings, and shows its active state while Settings is open. Settings opens on General. After that it opens on the last tab used, until the page reloads. It is always closed after a reload |
+| Close | The gear, the × button, or Esc. Esc closes the popover from anywhere, and a docked panel only while focus is in it. A click outside closes the popover, when it lands on the file panel, and never a docked panel |
+| Focus | Opening moves focus to the selected tab. Closing returns it to the gear, or to the File panel button in the header while the file panel is collapsed and hides the gear |
+| Route changes | A docked panel stays open from file to file, and when the file panel collapses |
+| Find | Opening Find closes the popover. A docked panel stays, inert like the rest of the page, and closing Find returns focus to it |
+| Browse | With the file panel collapsed, the floating Browse panel opens beside a docked panel, not over it. A click in Settings leaves Browse open, because its tree shows the change |
 | Applying a change | Each change applies at once and is saved at once. There is no Save button |
 | Focus after a change | Focus stays on the pressed control, even though the body is rebuilt. After a pointer press, the control shows no focus ring until the reader presses a key. See [Keyboard and screen readers](#keyboard-and-screen-readers) |
-| Scroll after a change | The body keeps its scroll position. Opening the popover starts at the top |
+| Scroll after a change | The body keeps its scroll position. Opening Settings or changing the tab starts at the top |
 | Sub-options | Stripes and Strength appear only while Alternating row colors is on. Style and Color appear only while Folder icons is on. Their values are kept while hidden |
-| Tall content | The body scrolls once the settings are taller than the panel. The header and the Reset footer stay in place |
-| Changes made elsewhere | The footer light/dark button and the doc footer controls redraw an open popover, so both show the same values |
+| Tall content | The body scrolls once a tab's settings are taller than the panel. The title band, the tabs and the Reset footer stay in place |
+| Changes made elsewhere | The footer light/dark button and the doc footer controls redraw open Settings, so both show the same values |
 
 ### Reset to defaults
 
-Reset restores every setting in the table above, including the theme and the three document settings. It does not touch open folders, sidebar width, the collapsed state, notes mode or history.
+Reset restores every setting in the table above, including the theme and the three document settings. It covers all three tabs, whichever is open. It does not touch open folders, sidebar width, the collapsed state, the Settings side, notes mode or history.
 
 Reset does not switch the active tab. Start on tab takes effect on the next page load.
 
@@ -88,14 +98,14 @@ Reset does not switch the active tab. Start on tab takes effect on the next page
 
 - **Light or Dark** sets the interface theme and stores it.
 - **System** removes the theme attribute and stores `"system"`. The interface then follows the operating system, including when the operating system changes while the page is open. The doc footer's theme buttons redraw on that change.
-- **The footer button** switches to the opposite of what is on screen and stores that explicit choice. Choosing System in the popover is the way back to following the operating system.
+- **The footer button** switches to the opposite of what is on screen and stores that explicit choice. Choosing System in Settings is the way back to following the operating system.
 - A document whose Doc theme is Match follows the interface theme in all of these cases.
 
 ### Interface text
 
 One multiplier, `--ui-scale`, applies to the fixed font sizes of the interface. [design.md](design.md#type-scale) lists each element and its base size.
 
-- **Included:** the panel header, chips, tabs, toolbar and footer; the settings popover; the two header rows, breadcrumbs and buttons; dropdown menus; the file info popover; the doc footer; the whole search palette, including its result rows and headings; type badges in the header row, menus and palette; and the toast.
+- **Included:** the panel header, chips, tabs, toolbar and footer; Settings in both forms; the two header rows, breadcrumbs and buttons; dropdown menus; the file info popover; the doc footer; the whole search palette, including its result rows and headings; type badges in the header row, menus and palette; and the toast.
 - **Not included:** document content, code, CSV and JSON views, the home, folder and search pages with their type badges, and the "On this page" outline.
 - **Not changed:** icon buttons, header row heights and other pixel-sized controls keep their size.
 
@@ -107,7 +117,7 @@ WCAG 2.1.4 (Character Key Shortcuts) asks for a way to turn off shortcuts that u
 
 ## Map
 
-The two map settings sit in a toolbar above the map and not in the Settings popover, because they belong to that view and mean nothing elsewhere. They go through `KEYS` and `PREF_SPEC` like every other setting, so a stored value that is not one of the allowed strings falls back to the default, and Reset to defaults sets both back, including on a map that is open. [The decision record](internal/decisions/0003-map-age-color.md) says why the controls are in the toolbar, why age steps are ranks and why the colors are new tokens.
+The two map settings sit in a toolbar above the map and not in Settings, because they belong to that view and mean nothing elsewhere. They go through `KEYS` and `PREF_SPEC` like every other setting, so a stored value that is not one of the allowed strings falls back to the default, and Reset to defaults sets both back, including on a map that is open. [The decision record](internal/decisions/0003-map-age-color.md) says why the controls are in the toolbar, why age steps are ranks and why the colors are new tokens.
 
 - **Color** is `type` or `age`. Type colors a file by its file type. Age colors it by how long ago it last changed, in five steps that hold about equal numbers of the folder's files. See [Map colors and layout](design.md#map-colors-and-layout) for the steps and their contrast.
 - **Area** is `sqrt` or `linear`. Square root sizes a file by the square root of its bytes. Linear sizes it by its bytes. A folder is the sum of its files in both, and the details line and the table always show true sizes.
@@ -211,7 +221,7 @@ These three rows edit the same values as the doc footer. Both places stay in ste
 
 Text size is the doc footer's stepper: A−, A+, then the percent, over the same four steps. Stepping it changes the size by one step, and the buttons are disabled at the ends, as in the footer. The row is a group named "Text size", and both buttons are described by the percent, so a screen reader hears the new size when focus returns to the button. The doc footer's buttons have no such description, because the footer follows the document, and an element with the same id in the rendered Markdown would take its place. Interface text and Tree text keep their S, M, L and XL options, because a stepper for them is rejected under [Deliberately left out](#deliberately-left-out).
 
-The popover offers Match, Light and Dark directly for Doc theme. The doc footer keeps its sun and moon buttons, where picking the theme the interface already has means Match.
+Settings offers Match, Light and Dark directly for Doc theme. The doc footer keeps its sun and moon buttons, where picking the theme the interface already has means Match.
 
 ## Markdown reader controls
 
@@ -234,18 +244,19 @@ A footer at the bottom of every rendered Markdown document has three groups, sep
 
 A right-hand outline sits beside full-page Markdown documents and is 280px wide. It lists `h2` and `h3` headings, with `h3` indented, and highlights the section in view. It follows the document theme.
 
-The outline is hidden while the page area is 660px wide or narrower. The page area is the width beside the file panel. It is the whole window when the panel is collapsed, and in a window of 860px or less, where the panel is a drawer. The rule follows the page area and not the window, so a wide file panel hides the outline and collapsing the panel brings it back. With the default 300px panel, the outline hides in a window of 960px or less, as it did when the rule followed the window. It shows in a drawer window from 661px to 860px, such as a 768px tablet, and in a window from 861px to 959px with the panel collapsed. [S-01 (settings groundwork)](internal/release-plans/_unassigned/S-01_settings-groundwork/spec.md) records the choice of 660px, under D1 (outline threshold).
+The outline is hidden while the page area is 740px wide or narrower. The page area is the width beside the file panel and a docked Settings panel. Without a docked Settings panel, it is the whole window when the panel is collapsed, and in a window of 860px or less, where the panel is a drawer. The rule follows the page area and not the window, so a wide file panel hides the outline and collapsing the panel brings it back. With the default 300px panel, the outline hides in a window of 1040px or less, and with Settings docked as well, in a window of 1400px or less. It shows in a drawer window from 741px to 860px, such as a 768px tablet, and in a wider window with the panel collapsed. [S-02 (docked settings panel)](internal/release-plans/_unassigned/S-02_docked-settings-panel/spec.md) records the choice of 740px, under D7 (outline threshold beside a docked panel). It replaced the 660px that [S-01 (settings groundwork)](internal/release-plans/_unassigned/S-01_settings-groundwork/spec.md) set.
 
-The Hide outline button in the header row follows the same rule. It shows whenever the outline can show, and it is hidden while the page area is 660px or less. A reader can therefore hide the outline in the drawer range too, such as on a 768px tablet, and a wide file panel hides the button with the outline.
+The Hide outline button in the header row follows the same rule. It shows whenever the outline can show, and it is hidden while the page area is 740px or less. A reader can therefore hide the outline in the drawer range too, such as on a 768px tablet, and a wide file panel hides the button with the outline.
 
 ## Other remembered state
 
-These preferences are not in the Settings popover. Reset does not touch them.
+These preferences are not rows in Settings. Reset does not touch them.
 
 | Preference | Values | Default | Notes |
 |---|---|---|---|
 | Sidebar collapsed | true, false | false (docked) | `[` toggles it. The viewer restores it without the slide animation |
 | Sidebar width | Pixels, 200 to 550 | 300 | Drag the sidebar edge to resize. Left and Right arrow keys on the focused edge move it 20px a press, and a double-click resets it |
+| Settings side | `left`, `right` | `left` | Where a docked Settings panel sits beside the file panel. The Dock button changes it. Any other stored value gives `left` |
 | Open folders | Set of folder paths | Top-level folders open on first visit | Restored on return visits |
 | Notes mode | `hide`, `sidebar` | `hide` | The default for any file with paired notes |
 | History | List of recently viewed files | Empty | Shown in the History tab, with "Clear history". Each stored entry is checked before use |
@@ -254,7 +265,7 @@ These preferences are not in the Settings popover. Reset does not touch them.
 
 These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real keys to test them, and `tests/browser_checks.js` tests the names and states.
 
-- **Find.** The palette is a modal dialog. Its input is a `combobox` that controls a `listbox`, each result is an `option`, and `aria-activedescendant` points at the highlighted one. Tab and Shift+Tab stay inside, between the input and See all results. Esc and a click on the backdrop close it and return focus to the control that had it before. Picking a result opens the file and moves focus to the content. Opening Find first closes Settings, a popover, a menu, the Browse panel and the phone drawer, and focus returns to whatever they hand it to, such as the gear. While Find is open, the page behind it is `inert` and no shortcut reaches it, so Esc closes only Find. Keys that are part of an IME composition never pick a result or fire a shortcut.
+- **Find.** The palette is a modal dialog. Its input is a `combobox` that controls a `listbox`, each result is an `option`, and `aria-activedescendant` points at the highlighted one. Tab and Shift+Tab stay inside, between the input and See all results. Esc and a click on the backdrop close it and return focus to the control that had it before. Picking a result opens the file and moves focus to the content. Opening Find first closes the Settings popover, an info popover, a menu, the Browse panel and the phone drawer, and focus returns to whatever they hand it to, such as the gear. While Find is open, the page behind it is `inert` and no shortcut reaches it, so Esc closes only Find. Keys that are part of an IME composition never pick a result or fire a shortcut.
 - **Left and Right.** On a file page, Left and Right step to the previous and next file only while focus is on the page itself, on the content box, or on plain content in it, such as a focused heading. They do nothing from the tree, a tab, a menu, the settings dialog, the palette, a popover, a header or panel button, or a form field. Inside the content they do nothing from a link, a button, a field, a `summary`, a frame, an embed or editable text. A CSV chart's plot is one Tab stop that keeps Left, Right, Home and End for itself: they move between its bars or points and announce each value, and never step files.
 - **The `t` key.** `t` switches to the Folders tab, opens a hidden panel the way Skip to the file tree does, and focuses the tree's Tab stop.
 - **Skip links.** "Skip to content" and "Skip to the file tree" are the first two Tab stops. They are buttons, not `#` links, because any unknown hash routes to home. Skip to the file tree opens a collapsed panel as the floating Browse panel, or opens the phone drawer.
@@ -277,9 +288,9 @@ These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real ke
 - **The map.** `#/map` and `#/map/<folder>` show one `h1` in the header, "Map of" and the folder, and announce "Opened Map of" and the folder. A folder that does not exist shows an alert, the heading "Map: name is not a folder", and its own announcement. Every cell is a real link (`a`) named by its path, its size and its type, or for a folder its file count and size. A cell too small for text has the name and no text. The cell that holds the files too small to draw is named with its file count and is a link that zooms in, or at the top level a button that moves focus to the table. Exactly one cell has `tabindex="0"`, and a redraw keeps it on the same cell. Down and Right move to the next cell in layout order, Up and Left to the previous one, and Home and End to the first and last. Layout order is each folder strip followed by its children, so it is not always the order across the screen. The cell that gets focus scrolls into view with `block: nearest`. Shift, Alt, Ctrl and Cmd pass through. Enter on a file cell opens the file, and Enter on a folder cell zooms the map. Both move focus to the content, and so does Back when a cell had focus. Left and Right never step files from a cell. The details line is not a live region, so moving across cells does not repeat it. A table of the folder's contents sits under the map as the way to reach each item without it, and it says how many rows it leaves out and offers Show all. Focus rings on a cell are two rings, so they show on any fill. The color and area toolbar comes before the map in the Tab order, as two groups of buttons that Space and Enter press, and pressing one leaves focus on it.
 - **Popovers.** The info and Referenced by popovers are dialogs named "File info" and "Referenced by N files". Opening one moves focus into it. Esc, or Tab past the last item, or Shift+Tab past the first, closes it and returns focus to its button.
 - **Focus after a route change.** The header row is rebuilt on every route, so a focused Next, Previous, counter or panel button is found again by its id. When Next becomes disabled, focus moves to Previous. A choice in a breadcrumb or jump menu, or in Referenced by, moves focus to the content.
-- **Settings.** The close button, Esc and a click on the backdrop each return focus to the gear. The panel is not modal, so Tab can leave it without closing it.
+- **Settings.** The tabs are a `tablist` with the same keys as the sidebar tabs, and the body is the selected tab's `tabpanel`. Every way to close Settings returns focus to the gear, or to the File panel button while the gear is hidden. Settings is not modal, so Tab can leave it without closing it. A docked panel comes before or after the file panel in the Tab order, as it does on the screen. Left and Right never step files from Settings, even after a click on its plain text.
 - **Doc footer and the Text size stepper.** When A+ or A− reaches its limit and becomes disabled, focus moves to the other one, in the doc footer and in Settings alike.
-- **Focus after a pointer press.** Settings and the doc footer redraw after a change and put focus back on the pressed button. After a pointer press, that button shows no focus ring, because its selected style already marks it. The ring stays hidden only until the reader presses a key, so Tab, Enter or any other key brings it back at once. The rule covers buttons in Settings and the doc footer, and the Custom indentation field keeps its ring. In tests with Chromium, Firefox and WebKit, the redrawn button was ringed when the click itself focused nothing. Safari and Firefox on macOS do not focus a button on a click, so that is probably where the double highlight appears. Nobody has checked it on a Mac.
+- **Focus after a pointer press.** A click on the gear moves focus into Settings, and a click on × moves it back to the gear. Neither shows a focus ring until the next key press. Settings and the doc footer also redraw after a change and put focus back on the pressed button. After a pointer press, that button shows no focus ring, because its selected style already marks it. The ring stays hidden only until the reader presses a key, so Tab, Enter or any other key brings it back at once. The rule covers the gear and the buttons in Settings and the doc footer, and the Custom indentation field keeps its ring. In tests with Chromium, Firefox and WebKit, the redrawn button was ringed when the click itself focused nothing. Safari and Firefox on macOS do not focus a button on a click, so that is probably where the double highlight appears. Nobody has checked it on a Mac.
 - **Announcements.** A route change puts "Opened" and the page name in a hidden status region. The toast is a polite status, and error banners are alerts. The search page's count goes to a second hidden status region in the page shell, which updates after typing pauses for half a second, because the page itself is redrawn on every keystroke. The CSV filter's row count is a polite status that keeps its element.
 - **Names that hold at every width.** The Find button is labeled "Find files", because its text is hidden on a phone. The breadcrumb is a `nav` named "Folder path", and it is hidden when empty. The map's drawing container is a group named "Map of" and the folder. A link inside a page's content, such as a link in a rendered Markdown file, moves focus to the content when it opens a route.
 - **Images.** A Markdown image with no `alt` attribute gets its file name. An empty `alt`, which `![](x)` gives, marks the image as decoration and is kept.
@@ -294,7 +305,7 @@ These rules hold for every view. `tests/run_keyboard_checks.mjs` presses real ke
 | `[` | Hides or shows the panel | Outside text fields | Does nothing |
 | `t` | Moves to the file tree, opening the panel if needed | Outside text fields | Does nothing |
 | Left, Right | Previous or next file in the folder | On a file page, with focus on the page or in the content | Still works |
-| Esc | Closes the menu, popover, palette, drawer, Browse panel or settings | Everywhere | Still works |
+| Esc | Closes the menu, popover, palette, drawer, Browse panel or Settings | Everywhere, except that a docked Settings panel closes only while focus is in it | Still works |
 | Arrows, Home, End, Enter, Space | Move and act inside the tree, the tabs, menus, the palette and the width handle | While that control has focus | Still works |
 | Arrows, Home, End, Enter | Move between map cells, and open or zoom | While a map cell has focus | Still works |
 
@@ -314,13 +325,13 @@ All keys come from the `KEYS` constant in the viewer. The prefix changes in one 
 | `rp.nav.defaultTab`, `rp.nav.recentDays` | Lists |
 | `rp.md.theme`, `rp.md.textScale`, `rp.md.width` | Documents |
 | `rp.map.color`, `rp.map.scale` | Map |
-| `rp.tree.open`, `rp.nav.collapsed`, `rp.nav.width`, `rp.notes.mode`, `rp.history` | Remembered state |
+| `rp.tree.open`, `rp.nav.collapsed`, `rp.nav.width`, `rp.settings.side`, `rp.notes.mode`, `rp.history` | Remembered state |
 
 Browser storage is shared by origin. Project sites under one domain share an origin, so they also share these preferences. That includes every site under a single custom domain. A per-site prefix would keep them apart, and that is not built.
 
 ## Known gaps
 
-None are open. At XL interface text, Start on tab and Row density wrap onto two lines in the default 300px panel, because their labels no longer fit on one. That is the intended fallback, and no label is clipped. Every other option row stays on one line at every size.
+None are open. At XL interface text, Start on tab and Row density wrap onto two lines in the popover at the default 300px file panel, because their labels no longer fit on one. That is the intended fallback, and no label is clipped. Every other option row stays on one line at every size.
 
 ## Deliberately left out
 
@@ -328,7 +339,7 @@ These were prototyped or suggested and then rejected. Do not add them without a 
 
 | Option | Decision |
 |---|---|
-| Full-panel settings sheet | Reversed by [decision 0004 (docked settings panel)](internal/decisions/0004-docked-settings-panel.md). A panel docked beside the file panel will replace the popover on wide windows. It is specified, not yet built |
+| Full-panel settings sheet | Reversed by [decision 0004 (docked settings panel)](internal/decisions/0004-docked-settings-panel.md). Settings docks beside the file panel, and the popover stays for narrow windows |
 | Stepper or slider for Interface text and Tree text | Rejected in favor of S, M, L, XL |
 | Amber folder icon color | Rejected. Color is Muted or Accent |
 | Merge `.md` and `.html` twins into one row | Rejected |
