@@ -31,9 +31,9 @@ The gear is at the lower left and the light/dark button at the lower right. Stri
 
 In a 1440px window, Settings docks left of the file panel and leaves a 780px page area.
 
-![Settings docked left of the file panel, on the General tab](screenshots/02-settings-docked.png)
+![Settings docked left of the file panel, on the General tab, with Theme set to Light so the Look group shows its dot and Reset](screenshots/02-settings-docked.png)
 
-| Sidebar tab, with sub-options under their toggles | Documents tab |
+| Sidebar tab, with Quick look, groups as cards, and dots on changed settings | Documents tab, with no group header |
 |---|---|
 | ![Sidebar tab](screenshots/03-settings-sidebar-suboptions.png) | ![Documents tab](screenshots/04-settings-documents.png) |
 
