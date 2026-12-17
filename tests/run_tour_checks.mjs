@@ -69,7 +69,6 @@ const REAL = {
   map: "#mainBody > .map-page > .map-tools > .map-opt:first-child",
   updated: "#navPanel > .nav-tabs > .nav-tab[data-view=\"updated\"]",
 };
-const ALSO_REMOVED = { outline: "#headerRow2 > .row2-right > .toc-toggle" }; // the outline's fallback is a real control too
 const DECOY = {
   outline: '<nav class="toc">decoy</nav>',
   search: '<div class="search-box">decoy</div>',
@@ -88,6 +87,21 @@ const CONTRAST_INIT = () => {
   const bgOf = start => { for (let e = start; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length === 3 || (c.length === 4 && c[3] > 0.5)) return c.slice(0, 3); } return [255, 255, 255]; };
   const text = e => ratio(parse(getComputedStyle(e).color).slice(0, 3), bgOf(e));
   window.__contrast = { parse, ratio, bgOf, text };
+};
+
+// An outline is clipped when an ancestor that hides overflow cuts it off. Returns the clipped outlines, if any.
+const CLIPPED = () => {
+  const found = [];
+  for (const el of document.querySelectorAll(".tour-spot")) {
+    const cs = getComputedStyle(el), grow = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), r = el.getBoundingClientRect();
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (![s.overflowX, s.overflowY].some(v => v !== "visible")) continue;
+      const b = a.getBoundingClientRect(), t = 0.5;
+      if (r.left - grow < b.left - t || r.top - grow < b.top - t || r.right + grow > b.right + t || r.bottom + grow > b.bottom + t) { found.push(`${el.className.split(" ")[0]} clipped by ${a.className || a.id || a.tagName}`); break; }
+    }
+  }
+  return found;
 };
 
 const plain = plainDir ? await serve(plainDir) : null;
@@ -199,6 +213,7 @@ try {
       check(`stop ${i + 1} (${stop.id}): focus is still on the card's Next button`, s.focusInCard && s.focusText === "Next", JSON.stringify([s.focusInCard, s.focusText, s.focusRole]));
       const one = await page.evaluate(sel => { const e = document.querySelector(sel); return { on: !!e && e.classList.contains("tour-spot"), count: document.querySelectorAll(".tour-spot").length }; }, REAL[stop.spot]);
       check(`stop ${i + 1} (${stop.id}): the real control is outlined and it is the only outlined element`, one.on && one.count === 1, JSON.stringify(one));
+      check(`stop ${i + 1} (${stop.id}): the outline is not clipped by a box that hides overflow`, (await page.evaluate(CLIPPED)).length === 0, JSON.stringify(await page.evaluate(CLIPPED)));
       if (stop.spot === "map") check("the map stop outlines the Color option, not the Area option", await page.evaluate(() => { const o = [...document.querySelectorAll("#mainBody > .map-page > .map-tools > .map-opt")]; return o.length === 2 && o[0].classList.contains("tour-spot") && !o[1].classList.contains("tour-spot"); }));
       if (stop.spot === "updated") check("the Updated tab, at the panel's edge, is outlined inside its box", await page.evaluate(sel => document.querySelector(sel).classList.contains("tour-spot-inset"), REAL[stop.spot]));
       if (i === 1) {
@@ -234,7 +249,7 @@ try {
       const a = await page.evaluate(sel => ({ real: !!document.querySelector(sel) && document.querySelector(sel).classList.contains("tour-spot"), decoy: document.querySelectorAll("#decoyBox .tour-spot").length, count: document.querySelectorAll(".tour-spot").length }), REAL[stop.spot]);
       check(`stop ${i + 1} (${stop.id}): a decoy ahead of the real control is not outlined, and the real control still is`, a.real && !a.decoy && a.count === 1, JSON.stringify(a));
       // (b) with the real control gone (swapped for an empty element, so its siblings keep their places), nothing is outlined: a decoy must not take its place
-      await page.evaluate(([real, also]) => { const gone = e => e.replaceWith(document.createElement("i")); gone(document.querySelector(real)); if (also) { const x = document.querySelector(also); if (x) gone(x); } }, [REAL[stop.spot], ALSO_REMOVED[stop.spot] || ""]);
+      await page.evaluate(([real]) => { document.querySelector(real).replaceWith(document.createElement("i")); }, [REAL[stop.spot]]);
       await page.evaluate(() => { const p = document.getElementById("navPanel"); p.classList.add("tour-nudge"); p.classList.remove("tour-nudge"); }); // wakes the watcher, as a redraw would
       await settle(page);
       const b = await page.evaluate(() => ({ count: document.querySelectorAll(".tour-spot").length, decoy: document.querySelectorAll("#decoyBox .tour-spot").length }));
@@ -271,6 +286,7 @@ try {
     check("the last card says no author emails, and shows no email address", cells["Author emails"] === "None" && !(await page.evaluate(() => /@/.test(document.querySelector(".tour").innerText))));
     const finalLink = await page.evaluate(() => { const a = [...document.querySelectorAll(".tour a")].find(x => !x.hidden); return a ? { href: a.getAttribute("href"), text: a.textContent, primary: a.classList.contains("tour-primary") } : null; });
     check("the last card's one primary link is Open the setup page, with the demo bar's own href", finalLink && finalLink.href === barHref && finalLink.text === "Open the setup page" && finalLink.primary, JSON.stringify([finalLink, barHref]));
+    check("the last card's primary link looks primary: its fill is not the secondary buttons' fill", await page.evaluate(() => { const a = [...document.querySelectorAll(".tour a")].find(x => !x.hidden), stay = [...document.querySelectorAll(".tour button")].find(b => b.textContent === "Stay in the demo"); return getComputedStyle(a).backgroundColor !== getComputedStyle(stay).backgroundColor && getComputedStyle(a).fontWeight >= 600; }));
     check("the last card has only one link", (await page.evaluate(() => [...document.querySelectorAll(".tour a")].filter(x => !x.hidden).length)) === 1);
     await page.locator(".tour button", { hasText: "Stay in the demo" }).click();
     s = await cardState(page);
@@ -325,6 +341,8 @@ try {
   for (const [name, vp, scale] of [["a 375px phone", { width: 375, height: 667 }, 1], ["the largest interface text size on a desktop window", { width: 1280, height: 800 }, 1.25], ["the largest interface text size on a 375px phone", { width: 375, height: 667 }, 1.25]]) {
     const { ctx, page } = await newPage({ viewport: vp, scale: scale === 1 ? undefined : scale });
     await ready(page);
+    check(`${name}: the interface text size is really ${scale}`, (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-scale").trim())) === String(scale), await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")));
+    let spotsSeen = 0;
     const bar = await page.evaluate(() => { const b = document.querySelector("body > .demo-bar"), t = document.querySelector(".db-tour"), r = t.getBoundingClientRect(); return { sideways: document.documentElement.scrollWidth > window.innerWidth, shown: !!r.width && r.left >= 0 && r.right <= window.innerWidth, barRight: Math.round(b.getBoundingClientRect().right) }; });
     check(`${name}: the demo bar's tour button is on screen and the page does not scroll sideways`, !bar.sideways && bar.shown, JSON.stringify(bar));
     await page.click(".db-tour");
@@ -336,15 +354,54 @@ try {
         return { inside: r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth + 0.5 && r.bottom <= window.innerHeight + 0.5, sideways: c.scrollWidth > c.clientWidth + 1, wide, scrolls: c.scrollHeight > c.clientHeight + 1, overflowY: getComputedStyle(c).overflowY };
       });
       check(`${name}: card ${i + 1} sits inside the window, nothing is cut off at its sides, and a tall card scrolls`, fit.inside && !fit.sideways && fit.wide === 0 && (!fit.scrolls || fit.overflowY === "auto" || fit.overflowY === "scroll"), JSON.stringify(fit));
+      const clipped = await page.evaluate(CLIPPED), outlined = await page.evaluate(() => document.querySelectorAll(".tour-spot").length);
+      spotsSeen += outlined;
+      check(`${name}: card ${i + 1}: an outlined control is not clipped`, clipped.length === 0, JSON.stringify(clipped));
       const next = page.locator(".tour button", { hasText: "Next" });
       if (!(await next.count()) || !(await next.first().isVisible())) break;
       await next.first().click();
       await settle(page);
+      await page.waitForTimeout(250); // the page draws its controls after the address changes
     }
+    check(`${name}: at least four stops outline a control`, spotsSeen >= 4, String(spotsSeen));
     // The last card's primary link can be reached, by scrolling the card if it must.
     const link = page.locator(".tour a", { hasText: "Open the setup page" });
     await link.scrollIntoViewIfNeeded();
     check(`${name}: the last card's setup link can be scrolled into view and sits inside the window`, await page.evaluate(() => { const a = [...document.querySelectorAll(".tour a")].find(x => !x.hidden), r = a.getBoundingClientRect(); return r.bottom <= window.innerHeight + 0.5 && r.top >= 0 && r.right <= window.innerWidth + 0.5; }));
+    // The list that Referenced by opens stays in front of the card.
+    {
+      await page.locator(".tour button", { hasText: "Back" }).first().click(); // last card to the draft
+      for (let k = 0; k < 4; k++) { await page.locator(".tour button", { hasText: "Back" }).first().click(); await settle(page); }
+      await waitHash(page, routeOf(stops[2]));
+      await page.waitForSelector("#headerRow2 #refsBtn");
+      await page.click("#headerRow2 #refsBtn");
+      await settle(page);
+      const pop = await page.evaluate(() => { const p = document.getElementById("infoPopover"), r = p.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 6); return { shown: p.classList.contains("show"), front: !!hit && p.contains(hit) }; });
+      check(`${name}: the Referenced by list is in front of the card, not hidden by it`, pop.shown && pop.front, JSON.stringify(pop));
+      await page.keyboard.press("Escape");
+    }
+    await ctx.close();
+  }
+
+  /* ---------- 5b. Show the Updated tab, on a phone's drawer and beside a collapsed panel ---------- */
+  for (const [name, vp, pre] of [["on a 375px phone", { width: 375, height: 667 }, null], ["beside a collapsed file panel", { width: 1280, height: 800 }, "collapsed"]]) {
+    const { ctx, page } = await newPage({ viewport: vp });
+    if (pre) await ctx.addInitScript(() => { try { localStorage.setItem("rp.nav.collapsed", "true"); } catch (e) { /* none */ } });
+    await ready(page);
+    await page.click(".db-tour");
+    for (let i = 1; i < stops.length; i++) { await page.locator(".tour button", { hasText: "Next" }).first().click(); await waitHash(page, routeOf(stops[i])); }
+    await settle(page);
+    const hidden = await page.evaluate(() => document.getElementById("navPanel").inert);
+    await page.locator(".tour button", { hasText: "Show the Updated tab" }).click();
+    await settle(page);
+    const s = await page.evaluate(() => { const p = document.getElementById("navPanel"), t = p.querySelector(':scope > .nav-tabs > .nav-tab[data-view="updated"]'); return { view: state.view, shut: p.inert, open: p.classList.contains("mobile-open"), collapsed: p.classList.contains("collapsed"), spot: t.classList.contains("tour-spot"), card: !document.querySelector(".tour").hidden }; });
+    check(`${name}: the panel was shut, and Show the Updated tab opens it on the Updated tab with the tab outlined`, hidden && !s.shut && s.view === "updated" && s.spot && s.card, JSON.stringify([hidden, s]));
+    if (pre === null) {
+      await page.keyboard.press("Escape");
+      await settle(page);
+      const back = await page.evaluate(() => ({ open: document.getElementById("navPanel").classList.contains("mobile-open"), focus: document.activeElement.textContent.trim() }));
+      check(`${name}: Escape closes the drawer and returns focus to the Show the Updated tab button`, !back.open && back.focus === "Show the Updated tab", JSON.stringify(back));
+    }
     await ctx.close();
   }
 

@@ -32,7 +32,7 @@
 
   // What each stop outlines: paths of direct children from a captured container. The first match that is on screen wins.
   const SPOTS = {
-    outline: [[main, ":scope > .doc-page > .doc-wrap > nav.toc"], [row2, ":scope > .row2-right > .toc-toggle"]],
+    outline: [[main, ":scope > .doc-page > .doc-wrap > nav.toc"]],
     search: [[main, ":scope > .search-page > .search-box"]],
     refs: [[row2, ":scope > .row2-right > #refsSlot > button"]],
     switch: [[main, ":scope > .csv-wrap > .csv-bar > .seg"]],

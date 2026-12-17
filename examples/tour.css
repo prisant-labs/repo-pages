@@ -28,6 +28,8 @@
    closes. The Updated tab sits at the panel's edge, where an outer outline would be clipped, so it is drawn inside. */
 .tour-spot { outline: 3px solid var(--accent) !important; outline-offset: 2px !important; border-radius: 4px; }
 .tour-spot.tour-spot-inset { outline-offset: -3px !important; }
+/* The list that Referenced by opens must stay in front of the card, or the card would hide what stop 3 tells the reader to open. */
+.info-popover { z-index: 61; }
 @media (max-width: 860px) {
   .tour { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 70vh; max-height: 70dvh; }
 }
