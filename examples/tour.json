@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "title": "First day at Initech",
+  "stops": [
+    {
+      "id": "outline",
+      "feature": "Markdown with an outline",
+      "title": "Welcome, new hire",
+      "text": "Your first day starts with a plain Markdown file in the repository. The viewer lists its headings in an outline beside the page, so you can jump to Your first week without scrolling. Nina still has your badge.",
+      "path": "handbook/welcome-to-initech.md",
+      "spot": "outline"
+    },
+    {
+      "id": "search",
+      "feature": "Search over the text",
+      "title": "Everyone asks about the cover sheet",
+      "text": "By Wednesday you will be searching for the cover sheet too. Search finds headings and passages inside the files, not only their names. It needs no server, because the index is a file that the build wrote.",
+      "route": "#/search?q=cover%20sheet",
+      "spot": "search"
+    },
+    {
+      "id": "refs",
+      "feature": "Referenced by",
+      "title": "Who links to the cover sheet?",
+      "text": "A PDF opens right on the page. Press Referenced by to list every page on this site that links to it, with the sentence around each link. Quite a few pages do. The form is popular.",
+      "path": "forms/tps-cover-sheet.pdf",
+      "spot": "refs"
+    },
+    {
+      "id": "chart",
+      "feature": "CSV tables and charts",
+      "title": "A spreadsheet that is just a file",
+      "text": "A CSV file becomes a sortable table. Click a column heading to sort it. Then press Chart to draw the same numbers, when the columns suit a chart. Each row is a TPS report that was filed.",
+      "path": "data/tps-reports-filed.csv",
+      "spot": "switch"
+    },
+    {
+      "id": "map",
+      "feature": "The map",
+      "title": "Every file at a glance",
+      "text": "The map draws each file as a rectangle sized by its bytes. Change Color from File type to Last change to see where the recent work is.",
+      "route": "#/map",
+      "spot": "map"
+    },
+    {
+      "id": "history",
+      "feature": "New, Updated and Authors tabs",
+      "title": "Who changed what, and when",
+      "text": "The file panel's Updated tab groups files under the commit that last changed them, with the subject, the author and the age. This memo has three commits: the memo, a reminder, and a reminder again.",
+      "path": "memos/from-bill-lumbergh/new-cover-sheets.md",
+      "spot": "updated",
+      "action": { "id": "showUpdated", "label": "Show the Updated tab" }
+    }
+  ],
+  "extra": {
+    "id": "drafts",
+    "feature": "What a site publishes",
+    "title": "Extra credit: the unsent memo",
+    "text": "This reply was never sent, yet anyone can read it. A site publishes what the repository holds, so this demo shows the draft on purpose. On your own site you would leave drafts out, and the setup page's Public docs site preset does exactly that.",
+    "path": "memos/_drafts/reply-to-lumbergh-unsent.md",
+    "link": "Open the setup page"
+  },
+  "final": {
+    "feature": "Your own repository",
+    "title": "Day five: your own repository",
+    "recap": [
+      "An outline on every Markdown page.",
+      "Search over headings and passages.",
+      "Referenced by, for every file that other pages link to.",
+      "CSV files as sortable tables and charts.",
+      "A map of every file by size and age.",
+      "New, Updated and Authors tabs built from the commits."
+    ],
+    "publishes": "A site like this publishes the following, and the viewer shows all of it to anyone who opens the site.",
+    "fine": "The setup page's Public docs site preset keeps the drafts and archive folders out. This demo publishes them."
+  }
+}

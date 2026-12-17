@@ -972,6 +972,80 @@ class DemoEmbedTests(unittest.TestCase):
             self.assertNotIn(bad, got.lower())
 
 
+class DemoTourTests(unittest.TestCase):
+    """examples/tour.json is the one route list for the demo's tour. The build checks every stop against the sample."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("build_demo", SCRIPT.parent.parent / "examples/build_demo.py")
+        cls.demo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.demo)
+        cls.corpus = SCRIPT.parent.parent / "examples/initech"
+        cls.paths = {p.relative_to(cls.corpus).as_posix() for p in cls.corpus.rglob("*") if p.is_file() and p.name != ".DS_Store"}
+        cls.tour = json.loads((SCRIPT.parent.parent / "examples/tour.json").read_text(encoding="utf-8"))
+
+    def changed(self, **edits):
+        tour = json.loads(json.dumps(self.tour))
+        for key, value in edits.items():
+            stop, field = key.split("__")
+            target = tour["extra"] if stop == "extra" else tour["stops"][int(stop)]
+            target[field] = value
+        return tour
+
+    def test_the_shipped_tour_matches_the_sample(self):
+        self.demo.check_tour(self.tour, self.paths, "the sample")
+
+    def test_a_stop_naming_a_renamed_or_missing_file_stops_the_build_and_says_which_stop(self):
+        for edit in ({"2__path": "forms/tps-cover-sheet-v2.pdf"}, {"extra__path": "memos/_drafts/gone.md"}):
+            with self.subTest(edit=edit), self.assertRaises(SystemExit) as caught:
+                self.demo.check_tour(self.changed(**edit), self.paths, "the sample")
+            message = str(caught.exception)
+            self.assertIn("is not in the sample", message)
+            self.assertIn(next(iter(edit.values())), message)
+            self.assertIn("examples/tour.json", message)
+
+    def test_the_path_of_a_file_the_commit_script_renamed_is_checked_by_its_final_name(self):
+        # The commit script renames handbook/policies/staplers.md to office-supplies.md, so only the final name is in the sample.
+        self.assertIn("handbook/policies/office-supplies.md", self.paths)
+        self.assertNotIn("handbook/policies/staplers.md", self.paths)
+        self.demo.check_tour(self.changed(**{"0__path": "handbook/policies/office-supplies.md"}), self.paths, "the sample")
+        with self.assertRaises(SystemExit):
+            self.demo.check_tour(self.changed(**{"0__path": "handbook/policies/staplers.md"}), self.paths, "the sample")
+
+    def test_a_route_must_be_a_search_or_the_map_of_a_folder_the_sample_has(self):
+        for good in ("#/search?q=cover%20sheet", "#/map", "#/map/projects", "#/map/handbook/policies"):
+            self.demo.check_tour(self.changed(**{"1__route": good}), self.paths, "the sample")
+        for bad in ("#/find?q=x", "#/map/no-such-folder", "#/p/handbook/welcome-to-initech.md", "https://example.com/"):
+            with self.subTest(route=bad), self.assertRaises(SystemExit):
+                self.demo.check_tour(self.changed(**{"1__route": bad}), self.paths, "the sample")
+
+    def test_a_stop_needs_exactly_one_of_path_and_route_and_only_known_spots_and_actions(self):
+        both = self.changed(**{"1__path": "handbook/welcome-to-initech.md"})
+        with self.assertRaises(SystemExit):
+            self.demo.check_tour(both, self.paths, "the sample")
+        with self.assertRaises(SystemExit):
+            self.demo.check_tour(self.changed(**{"0__spot": "toc"}), self.paths, "the sample")
+        with self.assertRaises(SystemExit):
+            self.demo.check_tour(self.changed(**{"5__action": {"id": "click", "label": "Do it"}}), self.paths, "the sample")
+        # The script holds a selector for every spot a stop may name, so a name is never a selector.
+        script = (SCRIPT.parent.parent / "examples/tour.js").read_text(encoding="utf-8")
+        for spot in self.demo.TOUR_SPOTS:
+            self.assertRegex(script, rf"\b{spot}: \[\[")
+
+    def test_the_bar_and_the_tour_share_one_setup_link_and_the_page_gets_the_stops_as_a_literal(self):
+        css, js = self.demo.tour_assets(self.tour)
+        self.assertIn(f'href="{self.demo.SETUP_HREF}"', self.demo.DEMO_BAR_HTML)
+        self.assertIn(json.dumps(self.demo.SETUP_HREF), js)
+        self.assertIn("db-tour", self.demo.DEMO_BAR_HTML)
+        self.assertEqual(sorted(set(re.findall(r"__([A-Z]+)__", self.demo.TOUR_JS_FILE.read_text(encoding="utf-8")))), ["TOUR"])
+        # A stop's text can never close the script element or open a comment, and is not rewritten by a placeholder.
+        nasty = self.changed(**{"0__text": "</script><!-- __TOUR__ <SCRIPT"})
+        _, js = self.demo.tour_assets(nasty)
+        for bad in ("</script", "<script", "<!--"):
+            self.assertNotIn(bad, js.split("\n", 1)[1].rsplit("</script>", 1)[0].lower())
+        self.assertIn("__TOUR__", js)
+
+
 class PassageScanTests(unittest.TestCase):
     """The search scan against what marked 18.4.0 shows. Each expected result was checked by rendering the input with
     the vendored marked, and each test failed on the scan it guards against."""
