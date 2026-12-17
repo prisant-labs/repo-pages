@@ -18,29 +18,29 @@ Names such as `--ui-scale` and `.tree-file` are the ones in [viewer/index.html](
 
 ## Settings at a glance
 
-Defaults are in bold. Every key uses the `rp.` prefix. The Section column names the tab in Settings, and then the heading in it.
+Defaults are in bold. Every key uses the `rp.` prefix. The Section column names the tab in Settings, and then the group in it. Documents has one group and no header, so only the tab is named.
 
 | Section | Setting | Control | Values | Key |
 |---|---|---|---|---|
-| General | Theme | 3 options | Light, Dark, **System** | `rp.theme` |
-| General | Interface text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.ui.scale` |
-| General | Single-key shortcuts | Toggle | **On**, Off | `rp.keys.single` |
-| Sidebar, Tree | Tree text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.tree.scale` |
-| Sidebar, Tree | Folder indentation | 3 options | Compact, **Default**, Custom | `rp.tree.indent` |
-| Sidebar, Tree | Custom indentation | Number, shown for Custom | 0.5 to 4.0 rem, **1.25** | `rp.tree.indentCustom` |
-| Sidebar, Tree | Row density | 3 options | Compact, **Default**, Comfortable | `rp.tree.density` |
-| Sidebar, Tree | Sort | 2 options | **Name**, Recently updated | `rp.tree.sort` |
-| Sidebar, Tree | Vertical guide lines | Toggle | **On**, Off | `rp.tree.guideLines` |
-| Sidebar, Tree | Alternating row colors | Toggle | On, **Off** | `rp.tree.zebra` |
-| Sidebar, Tree | Stripes, shown when on | 2 options | **Full row**, From indent | `rp.tree.zebraSpan` |
-| Sidebar, Tree | Strength, shown when on | 2 options | Subtle, **Medium** | `rp.tree.zebraStrength` |
-| Sidebar, Tree | Folder icons | Toggle | On, **Off** | `rp.tree.folderIcons` |
-| Sidebar, Tree | Style, shown when on | 2 options | Outline, **Filled** | `rp.tree.iconStyle` |
-| Sidebar, Tree | Color, shown when on | 2 options | Muted, **Accent** | `rp.tree.iconColor` |
-| Sidebar, Tree | File type badges | Toggle | **On**, Off | `rp.tree.typeBadges` |
-| Sidebar, Tree | Item counts on folders | Toggle | **On**, Off | `rp.tree.folderCounts` |
-| Sidebar, Tree | Wrap long names | Toggle | On, **Off** | `rp.tree.wrapNames` |
-| Sidebar, Tree | Reveal the open file | Toggle | **On**, Off | `rp.tree.reveal` |
+| General, Look | Theme | 3 options | Light, Dark, **System** | `rp.theme` |
+| General, Look | Interface text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.ui.scale` |
+| General, Keyboard | Single-key shortcuts | Toggle | **On**, Off | `rp.keys.single` |
+| Sidebar, Text and spacing | Tree text | 4 options | S 90%, **M 100%**, L 110%, XL 125% | `rp.tree.scale` |
+| Sidebar, Text and spacing | Folder indentation | 3 options | Compact, **Default**, Custom | `rp.tree.indent` |
+| Sidebar, Text and spacing | Custom indentation | Number, shown for Custom | 0.5 to 4.0 rem, **1.25** | `rp.tree.indentCustom` |
+| Sidebar, Text and spacing | Row density | 3 options | Compact, **Default**, Comfortable | `rp.tree.density` |
+| Sidebar, Order and names | Sort | 2 options | **Name**, Recently updated | `rp.tree.sort` |
+| Sidebar, Lines and stripes | Vertical guide lines | Toggle | **On**, Off | `rp.tree.guideLines` |
+| Sidebar, Lines and stripes | Alternating row colors | Toggle | On, **Off** | `rp.tree.zebra` |
+| Sidebar, Lines and stripes | Stripes, shown when on | 2 options | **Full row**, From indent | `rp.tree.zebraSpan` |
+| Sidebar, Lines and stripes | Strength, shown when on | 2 options | Subtle, **Medium** | `rp.tree.zebraStrength` |
+| Sidebar, Icons and badges | Folder icons | Toggle | On, **Off** | `rp.tree.folderIcons` |
+| Sidebar, Icons and badges | Style, shown when on | 2 options | Outline, **Filled** | `rp.tree.iconStyle` |
+| Sidebar, Icons and badges | Color, shown when on | 2 options | Muted, **Accent** | `rp.tree.iconColor` |
+| Sidebar, Icons and badges | File type badges | Toggle | **On**, Off | `rp.tree.typeBadges` |
+| Sidebar, Icons and badges | Item counts on folders | Toggle | **On**, Off | `rp.tree.folderCounts` |
+| Sidebar, Order and names | Wrap long names | Toggle | On, **Off** | `rp.tree.wrapNames` |
+| Sidebar, Order and names | Reveal the open file | Toggle | **On**, Off | `rp.tree.reveal` |
 | Sidebar, Lists | Start on tab | 5 options | **Folders**, New, Updated, Authors, History | `rp.nav.defaultTab` |
 | Sidebar, Lists | New and Updated show | 4 options | **Latest**, 7d, 30d, 90d | `rp.nav.recentDays` |
 | Documents | Text size | 4 options, stepped with A− and A+ | 80%, **100%**, 120%, 150% | `rp.md.textScale` |
@@ -347,7 +347,7 @@ Browser storage is shared by origin. Project sites under one domain share an ori
 
 ## Known gaps
 
-None are open. At XL interface text, Start on tab and Row density wrap onto two lines in the popover at the default 300px file panel, because their labels no longer fit on one. That is the intended fallback, and no label is clipped. Every other option row stays on one line at every size.
+None are open. At XL interface text, Theme, Folder indentation, Row density, Sort, Start on tab and Width wrap onto two lines in the popover at the default 300px file panel, because the group card and the icons take room and their labels no longer fit on one. That is the intended fallback, and no label is clipped. In the docked panel at any size, and in the popover at M interface text, every option row stays on one line.
 
 ## Deliberately left out
 
