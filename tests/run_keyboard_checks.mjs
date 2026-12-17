@@ -1441,7 +1441,7 @@ try {
     await ring("Settings group Reset button", "#settingsBody .settings-group-reset", async () => { await page.evaluate(() => { PREFS.density = "comfortable"; savePref("density"); applyPrefs(); refreshSettings(); }); });
     await ring("Settings tab Reset button", "#settingsResetTab", async () => { await settingsTab(page, "documents"); await page.evaluate(() => { PREFS.mdWidth = "full"; savePref("mdWidth"); applyMdReaderPrefs(); refreshSettings(); }); });
     await page.evaluate(() => { document.getElementById("settingsReset").click(); });
-    await settingsTab(page, "general");
+    await settingsTab(page, "general"); await keyFocus(page, "#settingsReset"); // the tab reset hid itself, so focus is back in the panel for Esc
     await page.keyboard.press("Escape");
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-footer button"));
     await ring("doc footer button", ".md-footer button:not([disabled])");
@@ -1474,6 +1474,11 @@ try {
   await keyFocus(page, "#settingsBody .settings-toggle");
   const sw = await page.evaluate(() => getComputedStyle(document.querySelector("#settingsBody .settings-toggle")).outlineStyle);
   check("forced colors keep a focus indicator", handle !== "none" && sw !== "none", `handle ${handle}, switch ${sw}`);
+  // A dot is a background, which forced colors would otherwise flatten into the card's own color.
+  await page.evaluate(() => { PREFS.density = "comfortable"; savePref("density"); applyPrefs(); refreshSettings(); }); await settingsTab(page, "sidebar");
+  const dotLook = await page.evaluate(() => { const d = document.querySelector("#settingsBody .settings-dot"), cs = d && getComputedStyle(d); return d ? { bg: cs.backgroundColor, around: getComputedStyle(d.closest(".settings-group")).backgroundColor, adjust: cs.forcedColorAdjust } : null; });
+  check("in forced colors a changed setting's dot still shows against its card", !!dotLook && dotLook.adjust === "none" && dotLook.bg !== dotLook.around && dotLook.bg !== "rgba(0, 0, 0, 0)", JSON.stringify(dotLook));
+  await keyFocus(page, "#settingsReset"); await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await page.emulateMedia({ forcedColors: "none" });
 

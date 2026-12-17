@@ -142,7 +142,7 @@ Options with an icon take their own width and share the spare room, so a long wo
 |---|---|
 | Dot | A 6px circle in `--accent`, 0.35rem after the label, the group title or the tab name, centered on the text. It is a graphic with 3 to 1 contrast against the card (`--surface`) and the tinted panel (`--settings-bg`) in both themes, and the keyboard checks measure it. In forced-colors mode it takes `Highlight`. A visually hidden " (changed)" follows it, and it has no tooltip |
 | Group Reset | In the group's header, after the button that opens the group. Text 0.6rem, bold, underlined, `--accent`, with a 0.1rem by 0.3rem padding. Its focus ring is inset. The header wraps, so where the opening button would get less than 7rem, Reset drops to a line of its own at the right |
-| Footer | The footer is a wrapping flex row with a 0.2rem by 0.75rem gap. "Reset all" is 0.62rem in the muted color, pushed to the right. "Reset <tab name> (N)" is 0.62rem, bold, underlined and in `--accent`, at the left. Accent text on the tinted panel is 4.56 to 1 in light, so the footer button uses no lighter accent |
+| Footer | The footer is a wrapping flex row with a 0.2rem by 0.75rem gap. "Reset all" is 0.62rem in the muted color, pushed to the right. "Reset <tab name> (N)" is 0.62rem, bold, underlined and in `--accent`, at the left. Accent text on the tinted panel is 4.57 to 1 in light and 6.36 to 1 in dark, so the footer button needs no other color |
 | Hidden state | The tab reset carries the `hidden` attribute, and the stylesheet keeps `display: none` for it, so it cannot show through a `display` rule |
 
 
@@ -158,7 +158,7 @@ Settings has its own tokens in all three theme blocks, so it reads as a differen
 | `--settings-muted` | Muted text | `#5c5f66` | `#a4a4a4` |
 | `--settings-off` | A switch that is off | `#7c828c` | `#7d828a` |
 
-A selected option lays `--hover-accent` over `--surface`, not over the tint, because accent text on the tinted wash would fall under 4.5 to 1. The keyboard checks measure every text in each tab at 4.5 to 1, and the switches and the map's lit parts at 3 to 1, in both forms and both themes.
+A selected option lays `--hover-accent` over `--surface`, not over the tint, because accent text on the tinted wash would fall under 4.5 to 1. The keyboard checks measure every text in each tab at 4.5 to 1, and the switches, the dots and the map's lit parts at 3 to 1, in both forms and both themes, with settings at their defaults and with settings changed.
 
 | Part | Values |
 |---|---|

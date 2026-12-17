@@ -159,7 +159,7 @@ WCAG 2.1.4 (Character Key Shortcuts) asks for a way to turn off shortcuts that u
 
 ## Map
 
-The two map settings sit in a toolbar above the map and not in Settings, because they belong to that view and mean nothing elsewhere. They go through `KEYS` and `PREF_SPEC` like every other setting, so a stored value that is not one of the allowed strings falls back to the default, and Reset to defaults sets both back, including on a map that is open. [The decision record](internal/decisions/0003-map-age-color.md) says why the controls are in the toolbar, why age steps are ranks and why the colors are new tokens.
+The two map settings sit in a toolbar above the map and not in Settings, because they belong to that view and mean nothing elsewhere. They go through `KEYS` and `PREF_SPEC` like every other setting, so a stored value that is not one of the allowed strings falls back to the default, and Reset all sets both back, including on a map that is open. [The decision record](internal/decisions/0003-map-age-color.md) says why the controls are in the toolbar, why age steps are ranks and why the colors are new tokens.
 
 - **Color** is `type` or `age`. Type colors a file by its file type. Age colors it by how long ago it last changed, in five steps that hold about equal numbers of the folder's files. See [Map colors and layout](design.md#map-colors-and-layout) for the steps and their contrast.
 - **Area** is `sqrt` or `linear`. Square root sizes a file by the square root of its bytes. Linear sizes it by its bytes. A folder is the sum of its files in both, and the details line and the table always show true sizes.
@@ -374,7 +374,7 @@ Browser storage is shared by origin. Project sites under one domain share an ori
 
 ## Known gaps
 
-None are open. At XL interface text, Theme, Folder indentation, Row density, Sort, Start on tab and Width wrap onto two lines in the popover at the default 300px file panel, because the group card and the icons take room and their labels no longer fit on one. That is the intended fallback, and no label is clipped. In the docked panel at any size, and in the popover at M interface text, every option row stays on one line.
+None are open. The Quick look buttons, a group's Reset and the footer's two buttons stay on one line in the popover at the default 300px file panel and in the docked panel, at any interface text size. At XL interface text in a popover as narrow as a 200px file panel, a group's Reset drops to a line of its own under a long header, the footer's two buttons wrap onto two lines, and the Quick look buttons wrap onto three. At XL interface text, Theme, Folder indentation, Row density, Sort, Start on tab and Width wrap onto two lines in the popover at the default 300px file panel, because the group card and the icons take room and their labels no longer fit on one. That is the intended fallback, and no label is clipped. In the docked panel at any size, and in the popover at M interface text, every option row stays on one line.
 
 ## Deliberately left out
 
