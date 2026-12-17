@@ -2447,7 +2447,7 @@ document.addEventListener("click", e => {
 });
 
 // A pointer press in Settings, on the gear that opens it or in a doc footer: hide the ring on the redrawn control until the next key press.
-document.addEventListener("pointerdown", e => document.documentElement.classList.toggle("pointer-pressed", !!e.target.closest("#settingsDialog, #settingsBtn, .md-footer")), true);
+document.addEventListener("pointerdown", e => document.documentElement.classList.toggle("pointer-pressed", settingsDialog.contains(e.target) || settingsBtn.contains(e.target) || !!e.target.closest(".md-footer")), true);
 document.addEventListener("keydown", () => document.documentElement.classList.remove("pointer-pressed"), true);
 
 // The page area is the width beside the file panel and a docked Settings panel: the whole window when there is neither.
@@ -2546,7 +2546,8 @@ function applyPrefs() {
 applyTheme(); applyPrefs();
 
 const settingsBackdrop = $("#settingsBackdrop"), settingsBtn = $("#settingsBtn"), settingsBody = $("#settingsBody");
-const settingsDialog = $("#settingsDialog"), settingsDock = $("#settingsDock");
+const settingsDialog = $("#settingsDialog"), settingsDock = $("#settingsDock"), settingsDockBtn = $("#settingsDockBtn");
+const settingsTabBtns = Array.from(settingsDialog.querySelectorAll(".settings-tab")); // read once: rendered Markdown can hold the same classes and ids
 const settingPct = v => Math.round(v * 100) + "%";
 const sizeChoices = sizes => sizes.map((v, i) => [v, ["S", "M", "L", "XL"][i], settingPct(v)]);
 const SIZE_CHOICES = sizeChoices(TEXT_SIZES);
@@ -2620,7 +2621,7 @@ function settingsMap(lit) {
 function renderSettings() {
   const t = SETTINGS_TABS[settingsTab];
   settingRowSeq = 0;
-  document.querySelectorAll(".settings-tab").forEach(b => { const on = b.dataset.stab === settingsTab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  settingsTabBtns.forEach(b => { const on = b.dataset.stab === settingsTab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
   settingsBody.setAttribute("aria-labelledby", "stab-" + settingsTab);
   settingsBody.innerHTML = `<div class="settings-intro"><div class="settings-intro-text"><p>${t.intro.replace(/\S+ \S+$/, '<span class="settings-keep">$&</span>')}</p><div class="settings-changes"><span id="settingsChanges">Changes:</span><ul role="list" aria-labelledby="settingsChanges">${t.changes.map(c => `<li>${c}</li>`).join("")}</ul></div></div>${settingsMap(t.lit)}</div>` + t.rows();
 }
@@ -2643,8 +2644,8 @@ function placeDock() {
   const nav = $("#navPanel"), right = settingsSide === "right";
   if (right) nav.after(settingsDock); else nav.before(settingsDock);
   settingsDock.classList.toggle("left", !right); settingsDock.classList.toggle("right", right);
-  $("#settingsDockBtn span").textContent = right ? "Dock left" : "Dock right";
-  $("#settingsDockBtn").title = right ? "Move Settings to the left of the file panel" : "Move Settings between the file panel and the page";
+  settingsDockBtn.querySelector("span").textContent = right ? "Dock left" : "Dock right";
+  settingsDockBtn.title = right ? "Move Settings to the left of the file panel" : "Move Settings between the file panel and the page";
 }
 placeDock();
 function openSettings() {
@@ -2653,7 +2654,7 @@ function openSettings() {
   if (dock) { settingsDock.hidden = false; $(".layout").classList.add("settings-docked"); } else settingsBackdrop.classList.add("open");
   settingsBtn.classList.add("active"); settingsBtn.setAttribute("aria-expanded", "true");
   selectSettingsTab(settingsTab);
-  $("#stab-" + settingsTab).focus();
+  settingsTabBtns.find(b => b.dataset.stab === settingsTab).focus();
 }
 // Focus goes back to the gear, or to the File panel button while the file panel, and the gear in it, is hidden.
 function closeSettings(refocus) {
@@ -2676,11 +2677,11 @@ function applySortToPage() {
 settingsBtn.onclick = e => { e.stopPropagation(); if (settingsForm()) closeSettings(true); else openSettings(); };
 settingsBackdrop.onclick = e => { if (e.target === settingsBackdrop) closeSettings(true); };
 $("#settingsClose").onclick = () => closeSettings(true);
-$("#settingsDockBtn").onclick = () => {
+settingsDockBtn.onclick = () => {
   settingsSide = settingsSide === "left" ? "right" : "left"; save(KEYS.settingsSide, settingsSide);
-  placeDock(); refreshSettings(); $("#settingsDockBtn").focus(); // moving the panel in the document drops its focus
+  placeDock(); refreshSettings(); settingsDockBtn.focus(); // moving the panel in the document drops its focus
 };
-document.querySelectorAll(".settings-tab").forEach(t => t.onclick = () => { selectSettingsTab(t.dataset.stab); t.focus(); });
+settingsTabBtns.forEach(t => t.onclick = () => { selectSettingsTab(t.dataset.stab); t.focus(); });
 $("#settingsTabs").addEventListener("keydown", e => tabKeys(e, ".settings-tab", t => selectSettingsTab(t.dataset.stab)));
 // Esc closes the popover from anywhere. A docked panel is not modal, so there Esc closes it only while focus is inside.
 document.addEventListener("keydown", e => {
@@ -3312,7 +3313,7 @@ function syncBrowseBtn() {
 // A click outside the floating panel closes it, except in a docked Settings panel, whose changes show in the tree. Capture phase: a folder toggle re-renders the tree,
 // so later handlers would see a target that is no longer inside the panel.
 document.addEventListener("click", e => {
-  if ($("#navPanel").classList.contains("floating") && !e.target.closest("#navPanel, #browseBtn, #menu, #paletteBackdrop, #settingsDock")) setFloating(false);
+  if ($("#navPanel").classList.contains("floating") && !settingsDock.contains(e.target) && !e.target.closest("#navPanel, #browseBtn, #menu, #paletteBackdrop")) setFloating(false);
 }, true);
 document.addEventListener("click", e => {
   const anchor = e.target.closest("[data-anchor]");

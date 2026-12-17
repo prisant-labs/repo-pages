@@ -115,6 +115,11 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 13. Below that, the gear opens the popover, which holds the same tabs [S1, S5]. [S-03 (settings groups and reset)](../S-03_settings-groups-and-reset/spec.md) puts the same groups in both forms.
 14. The viewer checks the rule when the panel opens and whenever the window or the file panel changes width [S5]. When the page area falls below 600px while the panel is docked, the panel closes, and focus moves to the gear if it was inside the panel [S5, S6]. The reader's next press of the gear opens the popover.
 
+### Docs and decision
+
+15. Decision record 0004 is accepted, and the "Full-panel settings sheet" row in `docs/settings-spec.md` points to it [S2, S3, S5].
+16. The change updates `docs/settings-spec.md`, with the dock side under Other remembered state, as well as `docs/design.md`, `docs/features.md`, `CHANGELOG.md`, `README.md` if its summary changes, and the screenshots in `docs/screenshots/` [S3, S5].
+
 ### Details settled for the build
 
 17. A pointer press on the gear counts as a pointer press in Settings. Settings opened or closed with a mouse shows no focus ring until the next key press, and opened from the keyboard it shows the ring (D6).
@@ -124,11 +129,6 @@ This spec covers the panel's shell: where it sits, how it looks, its tabs and th
 21. While the file panel is collapsed, the floating Browse panel opens beside a docked panel, not over it, and a click in Settings leaves Browse open [model-inference].
 22. Until S-03 adds groups, the settings keep their rows and order. Appearance becomes the General tab, and Tree and Lists are two headings in the Sidebar tab [S8].
 23. When the second header row would run past the page area, the GitHub, Raw and History links drop their words and keep their icons and names [S8].
-
-### Docs and decision
-
-15. Decision record 0004 is accepted, and the "Full-panel settings sheet" row in `docs/settings-spec.md` points to it [S2, S3, S5].
-16. The change updates `docs/settings-spec.md`, with the dock side under Other remembered state, as well as `docs/design.md`, `docs/features.md`, `CHANGELOG.md`, `README.md` if its summary changes, and the screenshots in `docs/screenshots/` [S3, S5].
 
 ## Acceptance Criteria
 
@@ -453,7 +453,7 @@ Beside a docked file panel, the column is 409px narrower than the page area whil
 
 **Recommendation.** None yet. Measure the column with the panel docked while building S-02, and then choose. If the rule must stay the same for both forms of Settings, Option A changes the least.
 
-**Recommendation after measuring, 2026-12-16.** Reopen D7, with medium confidence, and hide the outline at a page area of 740px or less. The column then never falls under about 331px beside the file panel, which is about 45 characters a line. A 1366px window with Settings docked would hide the outline and give the document 614px. A 1440px one would keep it, and so would the default 1100px window and a 768px tablet. The cost is that the outline also hides without Settings in windows from 961px to 1040px, where it shows today.
+**Recommendation after measuring, 2026-12-16.** Reopen D7, with medium confidence, and hide the outline at a page area of 740px or less. The column then never falls under about 331px beside the file panel, which is about 45 characters a line. A 1366px window with Settings docked would hide the outline and give the document 614px. A 1440px one would keep it, and so would the default 1100px window and a 768px tablet. The cost is that the outline also hides without Settings in two ranges where it shows today: windows from 961px to 1040px, and windows from 661px to 740px, where the file panel is a drawer. The drawer range is the weaker case, because its column there is already 312px to about 391px.
 
 ---
 
