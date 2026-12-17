@@ -17,8 +17,8 @@ repo-pages turns a git repository into a static website where every file is read
 | `setup/index.html` | The setup page, a form that writes an adopter's files. `demo.yml` publishes it at `/repo-pages/setup/` |
 | `landing/` | The landing page `demo.yml` publishes at `/repo-pages/`: a template, `build_landing.py`, `screenshots.mjs` and the card list `cards.json`. Also `build_docs.py`, which builds this repository as the docs site at `/repo-pages/docs/` |
 | `.github/repo-pages.json` | This repository's own site config. It decides what the docs site leaves out, and `docs/architecture.md` says why each exclusion is there |
-| `examples/` | The Initech parody sample, its commit script and `build_demo.py` |
-| `tests/` | The in-page browser checks, the real-key keyboard checks, the render check, the setup page check, the landing page check, the docs table check `docs_compare.py` and their runners |
+| `examples/` | The Initech parody sample, its commit script, `build_demo.py` and the demo's guided tour: `tour.json`, `tour.js` and `tour.css` |
+| `tests/` | The in-page browser checks, the real-key keyboard checks, the render check, the tour check, the setup page check, the landing page check, the docs table check `docs_compare.py` and their runners |
 | `tests/heading-cases.json` | Markdown snippets with the headings `marked` renders for each. The generator tests and the browser checks both hold their heading scans to it |
 | `docs/` | Features, settings spec, design notes, architecture and ideas |
 | `docs/internal/decisions/` | Decision records in MADR format, numbered from `0001` |
@@ -35,6 +35,7 @@ node tests/run_browser_checks.mjs
 node tests/run_keyboard_checks.mjs
 python3 generator/build_site.py --viewer viewer --out /tmp/repo-pages-site
 node tests/run_render_check.mjs /tmp/repo-pages-site
+node tests/run_tour_checks.mjs _site /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
 python3 tests/docs_compare.py
 # the published layout: landing page at the root, demo at demo/, docs at docs/, setup page at setup/
@@ -46,7 +47,7 @@ python3 landing/build_landing.py --out _site/index.html
 node tests/run_landing_checks.mjs _site
 ```
 
-Use `python` on Windows if `python3` is not found. The render check also builds fixture repositories with `git` and the generator, so set `RP_PYTHON` if `python3` is not the right Python. The checks run in Playwright's own Chromium, which `npx playwright install chromium` downloads, or `npx playwright install --only-shell chromium` for the smaller headless-only build. Set `RP_BROWSER_CHANNEL=chrome` to use installed Google Chrome instead. Do not use `msedge`: installed Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync their browser data into it, so the checks avoid Edge. Set `RP_BROWSER_ENGINE=firefox` or `webkit` to run the same checks in another engine, after `npx playwright install firefox webkit`. CI runs Chromium only, and `docs/architecture.md` lists the checks that skip or fail by design in the other engines. The generator tests, the browser checks and the keyboard checks on the demo, the render check on an ordinary build, the setup check, the docs check and the landing check must all pass before a merge, and `.github/workflows/demo.yml` repeats them on every pull request. In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` before passing a `#/p/...` route to either runner. The "Protect main" ruleset blocks direct pushes to `main`, allows squash merges only, and requires the workflow's `build` check. Read the results rather than assuming them.
+Use `python` on Windows if `python3` is not found. The render check also builds fixture repositories with `git` and the generator, so set `RP_PYTHON` if `python3` is not the right Python. The checks run in Playwright's own Chromium, which `npx playwright install chromium` downloads, or `npx playwright install --only-shell chromium` for the smaller headless-only build. Set `RP_BROWSER_CHANNEL=chrome` to use installed Google Chrome instead. Do not use `msedge`: installed Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync their browser data into it, so the checks avoid Edge. Set `RP_BROWSER_ENGINE=firefox` or `webkit` to run the same checks in another engine, after `npx playwright install firefox webkit`. CI runs Chromium only, and `docs/architecture.md` lists the checks that skip or fail by design in the other engines. The generator tests, the browser checks, the keyboard checks and the tour check on the demo, the render check on an ordinary build, the setup check, the docs check and the landing check must all pass before a merge, and `.github/workflows/demo.yml` repeats them on every pull request. In Git Bash on Windows, set `MSYS_NO_PATHCONV=1` before passing a `#/p/...` route to either runner. The "Protect main" ruleset blocks direct pushes to `main`, allows squash merges only, and requires the workflow's `build` check. Read the results rather than assuming them.
 
 ## Rules
 

@@ -18,8 +18,11 @@ flowchart LR
     Demo --> Page["One page, with Mermaid beside it"]
     Page --> Checks["tests/run_browser_checks.mjs"]
     Page --> Keys["tests/run_keyboard_checks.mjs"]
+    Tour["examples/tour.json, tour.js, tour.css"] --> Demo
+    Page --> TourCheck["tests/run_tour_checks.mjs"]
     Checks --> Live["Published demo, from main only"]
     Keys --> Live
+    TourCheck --> Live
     Setup["setup/index.html"] --> SetupCheck["tests/run_setup_checks.mjs"]
     SetupCheck --> Live
     Readme["README.md pitch + landing/cards.json"] --> Landing["landing/build_landing.py"]
@@ -45,6 +48,8 @@ flowchart LR
 | Check runner | `tests/run_browser_checks.mjs` | Opens a build or a URL in a browser and fails on any failed check |
 | Engine choice | `tests/browser_engine.mjs` | Every runner launches its browser through it. `RP_BROWSER_ENGINE` picks Chromium, Firefox or WebKit, and `RP_BROWSER_CHANNEL` picks an installed Chromium browser. In Firefox and WebKit, one keyboard check that reads Chromium's accessibility tree skips by name. In WebKit, Tab skips links by default, as in Safari, so the keyboard checks stop at the first popover |
 | Keyboard checks | `tests/run_keyboard_checks.mjs` | Presses real keys on the demo: skip links and the demo bar after them, the hidden panel and drawer, the file tree's Tab stop and arrow keys, the sidebar tabs, list links, CSV sorting, the CSV chart plot and its Sort by value button, outline focus, the palette, Left and Right scoping, the `t` key, single-key shortcuts, popover and menu focus, Next, the docked Settings panel and the Settings popover (where each opens, its side, tabs, close paths, contrast and fit at XL text), the Settings text stepper, focus after a pointer press with a click that focuses the button and one that does not, the outline at several window and file panel widths, and visible focus rings. The in-page checks cannot Tab, so these run apart |
+| Tour | `examples/tour.json`, `examples/tour.js`, `examples/tour.css` | The demo's guided tour, First day at Initech. `tour.json` is the one list of stops and routes, and the build injects the script and style into the demo only |
+| Tour checks | `tests/run_tour_checks.mjs` | Opens the demo and an ordinary build. It checks that an ordinary build has no tour, that the tour opens only from its button, the focus, address and outline at every stop, that the outline never lands on an element a Markdown page imitates, the last card's counts against the sample, and the card on a phone and at the largest text size, with its contrast in both themes |
 | Render check | `tests/run_render_check.mjs` | Opens a list of routes on an ordinary build and fails unless each makes the requests it needs and gets a 200: the libraries by URL, `_viewer/refs.json`, every search shard, and a second build with `"search": false` |
 | Setup page | `setup/index.html` | A form that writes an adopter's workflow and config files. It is published beside the demo and is not part of any adopter's site |
 | Setup check | `tests/run_setup_checks.mjs`, `tests/setup_compare.py` | Runs the setup page in a browser and compares its results with the generator, the preflight, the template and the sample |
@@ -141,14 +146,17 @@ The generator publishes the files the index records as regular files, and it nev
 
 ## How the demo works
 
-`build_demo.py` does six things:
+`build_demo.py` does seven things:
 
 1. It replays `initech-history.json` into a temporary git repository, with backdated authors and commit dates.
 2. It runs the real generator on that repository.
 3. It swaps three lines in the viewer, so files load from the page instead of the server, and a fourth, so the sidebar's GitHub button opens this repository instead of the sample's fictional remote. Per-file GitHub, History and commit links keep the fictional remote, because the sample lives under `examples/initech/` and the viewer builds those links with no folder prefix. Each swap must match exactly once, so the build stops if those lines change.
 4. It adds the demo bar between the two skip links and the viewer's layout. The bar says the content is fictional and links to the setup page on its "Public docs site" preset, this repository and its docs. Its place keeps the skip links the first two Tab stops. The body becomes a column, so the bar takes height from the layout instead of pushing it off the screen, and the bar publishes its height as `--demo-bar-h` for the floating Browse panel. On a phone the bar is one line with a Links button. Dismiss hides it for the browser session, under the `rp.demoBar` key in session storage. An ordinary build has no bar, and the render check fails if one appears.
-5. It writes one HTML file with `marked`, DOMPurify, the data file, the generated side files listed under `outputs`, and every published file inlined.
-6. It copies the Mermaid library, `LICENSE-mermaid` and `THIRD_PARTY_NOTICES-mermaid` from the generator's `_viewer/vendor/` to `_viewer/vendor/` beside the page. That is the fixed URL an ordinary site serves the library from, so the demo needs no swap for it, and the viewer fetches it only on the first page that has a diagram. Through 1.4.0 the demo inlined the 3.07 MB library as inert text, so every visitor downloaded it: the page was 3,269 KB, and it is now about 540 KB. The demo workflow uploads all of `_site/`, so the library ships with the page, and it fails if any of the three files is missing.
+5. It adds the guided tour, which the bar's "Take the tour" button opens. The button sits after the bar's links and before Dismiss, so the skip links and the bar's first link keep their Tab places. `examples/tour.json` is the one list of stops: First day at Initech, six counted stops, one uncounted extra-credit stop, and a last card. A stop names a file by its final path in the sample, or one of the viewer's routes: a search, or the map of a folder. Before it replays anything, the build checks every stop against the files in `examples/initech/`, and again against the files the generator built. A stop that names a file the sample does not have, such as one the commit script renamed, stops the build and says which stop. The same check rejects a route of any other form and any outline or action name the script does not know. The build embeds the stops and the setup link as one JSON literal, with `<` escaped, so the page never reads them back from an element. The link is the one constant `SETUP_HREF` that the bar's "Make a site like this" button uses too.
+
+   The tour script runs before the viewer's own script, when the page holds only the viewer's markup. It captures `#navPanel`, `#headerRow2` and `#mainBody` once and checks what they are. A stop outlines a real control by adding the class `tour-spot`, and it finds that control by a path of direct children from one of those containers, such as `#mainBody > .csv-wrap > .csv-bar > .seg`. Rendered Markdown sits deeper, inside `article.md-body`, and can carry any class or id, so it can never match such a path. The outline waits for a control with a `MutationObserver` on those containers, not a timer, and it is removed when the card moves or closes. The tour clicks nothing for the reader, except the History stop's own "Show the Updated tab" button. The card is a dialog that takes focus when it opens. Escape or Hide closes it and returns focus to the bar's button, which then reads "Resume the tour (stop N of M)". A page that moves focus when it draws, such as the search page, would pull focus out of the card, so the card remembers what had focus and takes it back in its own `hashchange` handler, which it registers on first open so that it runs after the viewer's. The tour has no stored state. A deep link never opens it, and an ordinary build has none of it.
+6. It writes one HTML file with `marked`, DOMPurify, the data file, the generated side files listed under `outputs`, and every published file inlined.
+7. It copies the Mermaid library, `LICENSE-mermaid` and `THIRD_PARTY_NOTICES-mermaid` from the generator's `_viewer/vendor/` to `_viewer/vendor/` beside the page. That is the fixed URL an ordinary site serves the library from, so the demo needs no swap for it, and the viewer fetches it only on the first page that has a diagram. Through 1.4.0 the demo inlined the 3.07 MB library as inert text, so every visitor downloaded it: the page was 3,269 KB, and it is now about 540 KB. The demo workflow uploads all of `_site/`, so the library ships with the page, and it fails if any of the three files is missing.
 
 The page works opened straight from disk, but a browser refuses the library's fetch from a `file:` page, so a diagram there shows its source with a note. Serve the folder to see diagrams.
 
@@ -264,6 +272,7 @@ node tests/run_browser_checks.mjs
 node tests/run_keyboard_checks.mjs
 python3 generator/build_site.py --viewer viewer --out /tmp/repo-pages-site
 node tests/run_render_check.mjs /tmp/repo-pages-site
+node tests/run_tour_checks.mjs _site /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
 python3 tests/docs_compare.py
 # the published layout: landing page at the root, demo at demo/, docs at docs/, setup page at setup/

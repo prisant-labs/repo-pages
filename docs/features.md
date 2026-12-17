@@ -91,8 +91,9 @@ The gear opens Settings in a panel beside the file panel, so a reader can change
 
 - A generator with its own tests, and a rename map that makes links in docs and old `#/p/` links follow renames.
 - Hash routes in the form `#/p/path`, `#/f/folder` and `#/search?q=`. Each path segment is percent-encoded, so a name with `#`, `%`, `?` or a space opens. A heading link looks like `#/p/path#h-slug?n=1&hl=words`, where `n` says which of the file's same-text headings it is, counted from 0, and `hl` is the words to mark. A heading inside a closed `<details>` opens it.
-- A one-page demo built from the real viewer and generator, published at `/repo-pages/demo/`.
+- A one-page demo built from the real viewer and generator, published at `/repo-pages/demo/`. Its demo bar has a "Take the tour" button that opens First day at Initech, a guided tour of six stops, an optional extra-credit stop and a last card. The tour never opens by itself, outlines the real control each stop names, and clicks nothing for the reader. `examples/tour.json` lists the stops, and the build fails if a stop names a file the sample lacks.
 - A landing page at `/repo-pages/`, built from the README's opening, the latest release and pictures taken from the demo at build time. It forwards old demo links such as `#/p/README.md` to the demo.
+- Tour checks that open the demo's guided tour and an ordinary build, and prove that only the demo has a tour, that its focus, address and outline are right at every stop, and that a Markdown page cannot imitate an outlined control.
 - Browser checks for settings behavior, Referenced by, the search index, the map, the CSV chart and Mermaid diagrams, which the runner counts on every run. One of them renders every Markdown file with `marked` and fails if the generator's links differ from the rendered ones.
 - A workflow that runs the tests and checks on every relevant change, and publishes the demo from `main`.
 
