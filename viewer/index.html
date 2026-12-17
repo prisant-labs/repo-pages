@@ -3381,10 +3381,12 @@ async function renderRoute(force) {
 }
 
 /* ───────────── Events ───────────── */
-function syncTypeFilter() { document.querySelectorAll(".type-filter-btn").forEach(b => { b.classList.toggle("active", b.dataset.g === state.group); b.setAttribute("aria-pressed", b.dataset.g === state.group); }); }
+// The sidebar chrome buttons, read once from inside the panel the build placed: rendered Markdown can hold the same classes.
+const navTabBtns = Array.from($("#navPanel").querySelectorAll(".nav-tab")), typeFilterBtns = Array.from($("#navPanel").querySelectorAll(".type-filter-btn"));
+function syncTypeFilter() { typeFilterBtns.forEach(b => { b.classList.toggle("active", b.dataset.g === state.group); b.setAttribute("aria-pressed", b.dataset.g === state.group); }); }
 // The sidebar tabs: the selected tab is the one Tab stop and names the panel.
 function syncNavTabs() {
-  document.querySelectorAll(".nav-tab").forEach(t => { const on = t.dataset.view === state.view; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; if (on) $("#navView").setAttribute("aria-labelledby", t.id); });
+  navTabBtns.forEach(t => { const on = t.dataset.view === state.view; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; if (on) $("#navView").setAttribute("aria-labelledby", t.id); });
 }
 // A tab list's keys: Left and Right wrap, Home and End go to the ends, and a moved-to tab is selected at once. Left and Right never step files from here.
 // Only tabs inside the list that got the key count, because rendered Markdown can hold the same classes.
@@ -3523,9 +3525,9 @@ $("#menu").addEventListener("keydown", e => {
 window.addEventListener("resize", () => { closeMenu(); syncPanelInert(); });
 window.addEventListener("blur", () => closeMenu()); // a click inside an HTML page's frame never reaches this document
 $("#mainBody").addEventListener("scroll", () => closeMenu(), { passive: true });
-document.querySelectorAll(".nav-tab").forEach(t => t.onclick = () => selectNavTab(t));
-document.querySelector(".nav-tabs").addEventListener("keydown", e => tabKeys(e, ".nav-tab", selectNavTab));
-document.querySelectorAll(".type-filter-btn").forEach(b => b.onclick = () => { state.group = b.dataset.g; syncTypeFilter(); renderSidebar(); });
+navTabBtns.forEach(t => t.onclick = () => selectNavTab(t));
+navTabBtns[0].parentElement.addEventListener("keydown", e => tabKeys(e, ".nav-tab", selectNavTab));
+typeFilterBtns.forEach(b => b.onclick = () => { state.group = b.dataset.g; syncTypeFilter(); renderSidebar(); });
 $("#filterInput").oninput = e => { state.filter = e.target.value; renderSidebar(); };
 $("#expandAll").onclick = () => { DIRS.forEach(d => state.open.add(d)); saveOpen(); renderSidebar(); };
 $("#collapseAll").onclick = () => { state.open.clear(); saveOpen(); renderSidebar(); };
@@ -3545,7 +3547,7 @@ $("#skipTree").onclick = () => showPanelAndFocus($("#skipTree"));
 // The t key: the Folders tab, then the tree's Tab stop.
 function focusTree() {
   const opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
-  if (state.view !== "folders") selectNavTab($('.nav-tab[data-view="folders"]'));
+  if (state.view !== "folders") selectNavTab(navTabBtns.find(t => t.dataset.view === "folders"));
   showPanelAndFocus(opener);
 }
 $("#homeBtn").onclick = () => go("#/");

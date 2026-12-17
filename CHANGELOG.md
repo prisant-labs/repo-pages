@@ -21,6 +21,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 - **This project's public pages can now be found in search.** The landing page, the demo, the docs site and the setup page no longer carry `noindex`, so search engines can list them. The landing check now fails if any of them carries the tag again. Sites built with Repo Pages never carried it, so no adopter's site changes.
 - **"Reset to defaults" is now "Reset all".** It resets exactly the settings it reset before, and still leaves open folders, the dock side and the closed Settings groups alone.
 
+### Fixed
+
+- **A document can no longer disturb the sidebar's tabs or type filter.** Rendered Markdown can contain an element with the same class as a sidebar tab or a type filter button. The viewer used to search the whole page for those classes each time, so such an element could be marked selected or named as the file list's label. It now reads the real buttons once, from inside the file panel.
+
 ## [1.6.0] - 2026-12-12
 
 This release changes how built sites read. The outline now follows the width beside the file panel, Settings sizes document text with the same A− and A+ stepper as the doc footer, a click no longer leaves a focus ring, and a Markdown file whose parser throws shows as plain text instead of a blank page. It also updates the vendored `marked` to 18.4.0, DOMPurify to 3.5.1 and Mermaid to 12.4.1. It changes no action input or config key, and stored reader settings keep their keys and values, so it is a minor release. No workflow or `repo-pages.json` needs editing. A workflow on `@v1` gets it on its next rebuild. A workflow pinned to a commit gets it when the pin moves to the commit that the `v1.6.0` tag points to. The landing page, the docs site, the demo bar and the setup page's preset links below are changes to this project's own website, not to the sites the action builds.

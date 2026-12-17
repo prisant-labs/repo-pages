@@ -250,6 +250,14 @@ window.rpChecks = async function rpChecks() {
       const fake = document.createElement("button"); fake.className = "settings-tab"; fake.dataset.stab = "sidebar"; q(".md-body").append(fake);
       settingsTabTo("sidebar"); const touched = !q("#settingsTabs") || fake.hasAttribute("aria-selected") || fake.hasAttribute("tabindex"); fake.remove(); settingsTabTo("general");
       check("changing the Settings tab leaves a document's element with the same class alone", !touched);
+      // The sidebar tabs and type filter are read once at boot, so a document's elements with the same classes must stay untouched.
+      const fakeTab = document.createElement("button"); fakeTab.className = "nav-tab"; fakeTab.id = "fake-nav-tab"; fakeTab.dataset.view = "updated";
+      const fakeFilter = document.createElement("button"); fakeFilter.className = "type-filter-btn"; fakeFilter.dataset.g = "md"; q(".md-body").append(fakeTab, fakeFilter);
+      q("#tab-updated").click(); q("#tab-folders").click(); q('#tab-updated').click();
+      const labelled = q("#navView").getAttribute("aria-labelledby"), fakeFilterBefore = fakeFilter.outerHTML; q('.type-filter-btn[data-g="md"]').click(); // the first match is the sidebar's own button
+      const navTouched = fakeTab.hasAttribute("aria-selected") || fakeTab.hasAttribute("tabindex") || fakeTab.classList.contains("active") || fakeFilter.hasAttribute("aria-pressed") || fakeFilter.classList.contains("active") || fakeFilter.outerHTML !== fakeFilterBefore;
+      fakeTab.remove(); fakeFilter.remove(); q("#tab-folders").click(); q('.type-filter-btn[data-g="all"]').click();
+      check("changing the sidebar tab or type filter leaves a document's elements with the same classes alone", !navTouched && labelled === "tab-updated", `${navTouched} ${labelled}`);
       check("the popover offers no Dock button", !!q("#settingsDockBtn") && !q("#settingsDockBtn").getClientRects().length);
       settingsTabTo("sidebar");
       check("a tab takes focus when it is pressed", document.activeElement.id === "stab-sidebar", document.activeElement.id);
