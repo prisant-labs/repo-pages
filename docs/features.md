@@ -73,13 +73,12 @@ This list describes [viewer/index.html](../viewer/index.html) and [generator/bui
 
 ### Reader settings
 
-The gear opens a popover with four sections. [settings-spec.md](settings-spec.md) has every value and default.
+The gear opens Settings in a panel beside the file panel, so a reader can change a setting and watch it act. The panel stays open from file to file, and a Dock button moves it to the other side of the file panel. In a narrow window or on a phone, Settings opens as a popover with the same three tabs. Each tab says which parts of the window it changes. [settings-spec.md](settings-spec.md) has every value and default.
 
-| Section | Settings |
+| Tab | Settings |
 |---|---|
-| Appearance | Theme (Light, Dark or System), Interface text, Single-key shortcuts |
-| Tree | Tree text, Folder indentation, Row density, Sort, Vertical guide lines, Alternating row colors, Folder icons, File type badges, Item counts on folders, Wrap long names, Reveal the open file |
-| Lists | Start on tab, New and Updated show |
+| General | Theme (Light, Dark or System), Interface text, Single-key shortcuts |
+| Sidebar | Tree text, Folder indentation, Row density, Sort, Vertical guide lines, Alternating row colors, Folder icons, File type badges, Item counts on folders, Wrap long names, Reveal the open file, Start on tab, New and Updated show |
 | Documents | Text size (A−, A+ and the percent), Width, Doc theme |
 
 ### Publishing a repository
