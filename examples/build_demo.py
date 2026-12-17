@@ -135,7 +135,7 @@ DEMO_BAR_CSS = """<style>
   .demo-bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.9rem; padding: 0.35rem 0.75rem; background: var(--accent); color: var(--on-md); font-size: 0.72rem; line-height: 1.35; }
   .demo-bar[hidden] { display: none; }
   .demo-bar p { margin: 0; flex: 1 1 18rem; min-width: 0; }
-  .demo-bar .db-short, .demo-bar .db-more, .demo-bar .db-x { display: none; }
+  .demo-bar .db-short, .demo-bar .db-more, .demo-bar .db-x, .demo-bar .db-tl-short { display: none; }
   .demo-bar nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.9rem; }
   .demo-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .demo-bar a.db-primary { padding: 0.15rem 0.65rem; border-radius: 999px; background: var(--on-md); color: var(--accent); font-weight: 600; text-decoration: none; }
@@ -144,28 +144,31 @@ DEMO_BAR_CSS = """<style>
   .demo-bar button:hover, .demo-bar .db-tour[aria-expanded="true"] { background: rgba(127, 127, 127, 0.25); }
   .demo-bar a:focus-visible, .demo-bar button:focus-visible { outline: 2px solid var(--on-md); outline-offset: 2px; }
   @media (max-width: 860px) {
-    .demo-bar { flex-wrap: nowrap; padding: 0.3rem 0.5rem; font-size: 0.66rem; gap: 0.35rem; }
+    .demo-bar { flex-wrap: nowrap; padding: 0.3rem 0.5rem; font-size: 0.66rem; gap: 0.3rem; }
     .demo-bar p { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .demo-bar .db-long, .demo-bar nav, .demo-bar .db-t { display: none; }
-    .demo-bar .db-short { display: inline; }
+    .demo-bar .db-short, .demo-bar .db-tl-short { display: inline; }
     .demo-bar .db-more { display: inline-flex; align-items: center; order: 1; }
     .demo-bar .db-close { order: 2; }
     .demo-bar .db-x { display: inline; font-size: 1rem; line-height: 1; }
-    .demo-bar .db-tour { flex: 0 1 auto; min-width: 0; padding: 0 0.4rem; font-size: inherit; line-height: 1.2; text-align: left; }
+    /* The tour button shows a short label here, so the notice keeps room to read in full. The full label stays in the
+       button's name: it is clipped to nothing and not hidden, so a screen reader still reads it. */
+    .demo-bar .db-tour { position: relative; flex: none; padding: 0 0.3rem; font-size: inherit; line-height: 1.2; white-space: nowrap; }
+    .demo-bar .db-tl-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .demo-bar.open { flex-wrap: wrap; }
     .demo-bar.open nav { display: flex; flex: 1 0 100%; order: 3; padding: 0.2rem 0 0.15rem; }
   }
 </style>
 """
 DEMO_BAR_HTML = f"""<div class="demo-bar" role="region" aria-label="About this demo">
-  <p><b>Repo Pages demo.</b> <span class="db-long">The company, people and memos are fictional.</span><span class="db-short">Everything here is fictional.</span></p>
+  <p><b><span class="db-long">Repo Pages demo.</span><span class="db-short">Demo.</span></b> <span class="db-long">The company, people and memos are fictional.</span><span class="db-short">Everything here is fictional.</span></p>
   <button type="button" class="db-more" aria-expanded="false">Links</button>
   <nav aria-label="Demo links">
     <a class="db-primary" href="{SETUP_HREF}">Make a site like this</a>
     <a href="{PROJECT_URL}">Repo Pages on GitHub</a>
     <a href="../docs/#/p/docs/README.md">Docs</a>
   </nav>
-  <button type="button" class="db-tour" aria-haspopup="dialog" aria-expanded="false">Take the tour</button>
+  <button type="button" class="db-tour" aria-haspopup="dialog" aria-expanded="false"><span class="db-tl-long">Take the tour</span><span class="db-tl-short" aria-hidden="true">Tour</span></button>
   <button type="button" class="db-close" aria-label="Dismiss the demo bar"><span class="db-t">Dismiss</span><span class="db-x" aria-hidden="true">&times;</span></button>
 </div>
 """

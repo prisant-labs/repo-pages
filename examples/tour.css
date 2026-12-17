@@ -30,6 +30,15 @@
 .tour-spot.tour-spot-inset { outline-offset: -3px !important; }
 /* The list that Referenced by opens must stay in front of the card, or the card would hide what stop 3 tells the reader to open. */
 .info-popover { z-index: 61; }
+/* On a phone, with the file panel open over the page, the card shrinks to its counter, the one action it offers and a
+   note, so the panel's list stays readable. */
+.tour .tour-away-note { display: none; margin: 0.4rem 0 0; }
+.tour.tour-away .tour-away-note { display: block; }
+.tour.tour-away :is(h2, .tour-feature, .tour-text, .tour-finale, .tour-row:not(.tour-acts), .tour-acts > :not(.tour-action)) { display: none !important; }
+.tour.tour-away .tour-acts { margin-top: 0.4rem; }
+/* On a desktop window the card sits over the page's bottom right corner, where the Markdown footer keeps its text size and
+   width buttons. While the card is open, the footer moves its buttons to the left of the card. */
+@media (min-width: 861px) { .tour-open .md-footer { padding-right: calc(25rem + 28px); } }
 @media (max-width: 860px) {
   .tour { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 70vh; max-height: 70dvh; }
 }

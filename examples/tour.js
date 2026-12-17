@@ -12,12 +12,18 @@
   // The containers, captured once and checked for what they are.
   const bar = document.body.querySelector(":scope > .demo-bar");
   const launcher = bar && bar.querySelector(":scope > .db-tour");
+  const labelLong = launcher && launcher.querySelector(":scope > .db-tl-long"), labelShort = launcher && launcher.querySelector(":scope > .db-tl-short");
   const dismiss = bar && bar.querySelector(":scope > .db-close");
   const navPanel = document.getElementById("navPanel");
   const row2 = document.getElementById("headerRow2");
   const main = document.getElementById("mainBody");
+  // What the viewer itself closes on Escape. They are read only to see whether one is open, and they are captured now,
+  // when the page holds only the viewer's markup, so Markdown cannot stand in for them.
+  const openers = [["menu", "show"], ["infoPopover", "show"], ["paletteBackdrop", "show"], ["settingsBackdrop", "open"]]
+    .map(([id, cls]) => [document.getElementById(id), cls]);
+  const settingsDock = document.getElementById("settingsDock");
   const updatedTab = navPanel && navPanel.querySelector(':scope > .nav-tabs > .nav-tab[data-view="updated"]');
-  if (!(launcher && dismiss && navPanel && navPanel.tagName === "NAV" && row2 && row2.classList.contains("header-row-2")
+  if (!(launcher && labelLong && labelShort && dismiss && navPanel && navPanel.tagName === "NAV" && row2 && row2.classList.contains("header-row-2")
     && main && main.tagName === "MAIN" && updatedTab && updatedTab.tagName === "BUTTON")) return;
 
   // The stops, then the optional extra-credit stop, then the last card. Only the extra-credit stop is uncounted.
@@ -55,12 +61,12 @@
 
   const live = el("div"); // announced politely when the stop changes
   live.setAttribute("aria-live", "polite");
-  const kick = el("p", "tour-kick"), kickPill = el("span", "tour-pill", "Extra credit"), kickNum = el("b"), kickFeature = el("span");
+  const kick = el("p", "tour-kick"), kickPill = el("span", "tour-pill", "Extra credit"), kickNum = el("b"), kickFeature = el("span", "tour-feature");
   const hideBtn = btn("tour-hide", "Hide", () => close(true));
   hideBtn.setAttribute("aria-label", "Hide the tour. Your place is kept.");
   kick.append(kickPill, kickNum, kickFeature, hideBtn);
-  const heading = el("h2"), text = el("p");
-  const finale = el("div");
+  const heading = el("h2"), text = el("p", "tour-text");
+  const finale = el("div", "tour-finale");
   const recap = el("ul"), publishes = el("p"), fine = el("p", "tour-fine");
   const cells = {}, table = el("table"), tbody = el("tbody");
   [["files", "Every tracked file"], ["commits", "Commit subjects"], ["authors", "Author names"], ["emails", "Author emails"]].forEach(([k, label]) => {
@@ -81,12 +87,14 @@
   const navRow = el("div", "tour-row"); navRow.append(backBtn, nextBtn, skipBtn);
 
   const againBtn = btn("", "Go there again", () => { go(seq[cur], againBtn); refreshSpot(); });
-  const actionBtn = btn("", "", () => { if (seq[cur].action && seq[cur].action.id === "showUpdated") showUpdated(); });
+  const actionBtn = btn("tour-action", "", () => { if (seq[cur].action && seq[cur].action.id === "showUpdated") showUpdated(); });
   const setupLink = el("a", "tour-btn", "Open the setup page");
   setupLink.href = TOUR.setupHref;
   const stayBtn = btn("", "Stay in the demo", () => close(true));
-  const actRow = el("div", "tour-row"); actRow.append(setupLink, actionBtn, againBtn, stayBtn);
-  card.append(live, navRow, actRow);
+  const actRow = el("div", "tour-row tour-acts"); actRow.append(setupLink, actionBtn, againBtn, stayBtn);
+  // Shown in place of the card's text while the phone's file panel is open over the page, as the card shrinks to a bar.
+  const awayNote = el("p", "tour-away-note", "Press Escape to close the file panel and come back to the tour.");
+  card.append(live, navRow, actRow, awayNote);
   document.body.append(card);
 
   /* ---------- The outline on a real control ---------- */
@@ -102,7 +110,10 @@
     }
     return null;
   }
+  // On a phone, the file panel opens as a drawer over the page, and a full card would hide most of its list.
+  const syncAway = () => card.classList.toggle("tour-away", !card.hidden && window.innerWidth <= 860 && navPanel.classList.contains("mobile-open"));
   function refreshSpot() {
+    syncAway();
     const e = wanted();
     if (e !== spotEl) clearSpot();
     if (!e) return;
@@ -122,11 +133,18 @@
   }
 
   /* ---------- Moving between stops ---------- */
+  // The button's full label, and the short one a phone shows beside the demo bar's notice. The full label stays in the
+  // button's name on a phone too.
   function label() {
     const n = numberOf(cur), where = n ? `stop ${n} of ${total}` : "extra credit";
     if (!started) return "Take the tour";
     return card.hidden ? `Resume the tour (${where})` : `Tour: ${where}`;
   }
+  function shortLabel() {
+    const n = numberOf(cur);
+    return !started ? "Tour" : n ? `Tour ${n}/${total}` : "Extra";
+  }
+  function paintLabel() { labelLong.textContent = label(); labelShort.textContent = shortLabel(); }
   function paintCounts() {
     const c = counts, word = (v, noun) => (c ? v + noun : c === false ? "not available" : "...");
     cells.files.textContent = word(c && c.files, " files");
@@ -163,7 +181,7 @@
     setupLink.textContent = bonus ? stop.link || "Open the setup page" : "Open the setup page";
     setupLink.classList.toggle("tour-primary", finalCard);
     stayBtn.hidden = !finalCard;
-    launcher.textContent = label();
+    paintLabel();
     card.scrollTop = 0;
   }
   // Takes the page to the stop's route. A page that moves focus when it draws, such as the search page, would pull focus
@@ -172,17 +190,24 @@
     const r = routeOf(stop);
     if (r && location.hash !== r) { holdFocus = keep || card; location.hash = r; }
   }
+  // A button that was just hidden or disabled cannot keep focus. Next is the natural place, and the last card has none.
+  const keepFocus = had => { if (had && (had.hidden || had.disabled || !had.getClientRects().length)) (nextBtn.hidden ? card : nextBtn).focus(); };
   function move(to) {
     if (to < 0 || to >= seq.length) return;
     const had = card.contains(document.activeElement) ? document.activeElement : null;
     cur = to;
     paint();
-    // A button that was just hidden or disabled cannot keep focus. Next is the natural place, and the last card has none.
-    if (had && (had.hidden || had.disabled || !had.getClientRects().length)) (nextBtn.hidden ? card : nextBtn).focus();
+    keepFocus(had);
     go(seq[cur], card.contains(document.activeElement) ? document.activeElement : card);
     refreshSpot();
   }
   function onHash() {
+    // The reader's own navigation, such as the browser's Back button, can land on another stop's page. The card follows
+    // it, without moving focus, so the counter and the outline never describe a page the reader has left.
+    if (!card.hidden && !onRoute(seq[cur])) {
+      const to = seq.findIndex((s, i) => i !== cur && onRoute(s));
+      if (to >= 0) { const had = card.contains(document.activeElement) ? document.activeElement : null; cur = to; paint(); keepFocus(had); }
+    }
     refreshSpot();
     const keep = holdFocus;
     holdFocus = null;
@@ -193,6 +218,7 @@
     if (!hashWired) { hashWired = true; window.addEventListener("hashchange", onHash); }
     started = true;
     card.hidden = false;
+    main.classList.add("tour-open");
     launcher.setAttribute("aria-expanded", "true");
     paint();
     watch(true);
@@ -202,11 +228,13 @@
   }
   function close(refocus) {
     card.hidden = true;
+    main.classList.remove("tour-open");
+    card.classList.remove("tour-away");
     watch(false);
     clearSpot();
     holdFocus = null;
     launcher.setAttribute("aria-expanded", "false");
-    launcher.textContent = label();
+    paintLabel();
     if (refocus) { if (launcher.getClientRects().length) launcher.focus(); else main.focus({ preventScroll: true }); }
   }
   // The one thing the tour does for the reader: show the Updated tab, opening the file panel if it is shut.
@@ -218,10 +246,20 @@
 
   launcher.addEventListener("click", () => (card.hidden ? open() : close(true)));
   dismiss.addEventListener("click", () => { if (!card.hidden) close(false); });
-  // Escape hides the card and gives focus back to the button. Other plain keys stay in the card, so the viewer's
-  // single-key shortcuts do not fire while a button of the card has focus.
+  // Escape hides the card and gives focus back to the button, wherever focus is: the stops ask the reader to press a
+  // control on the page, and focus is on that control afterwards. It leaves Escape to the viewer while the viewer has
+  // something open, such as the Referenced by list, so one press closes that and the next closes the card. This
+  // listener runs first (the capture phase) to see that state before the viewer's own handler closes it.
+  const viewerHasOpen = e => openers.some(([n, cls]) => n && n.classList.contains(cls))
+    || (settingsDock && !settingsDock.hidden && settingsDock.contains(document.activeElement))
+    || (window.innerWidth <= 860 && navPanel.classList.contains("mobile-open"))
+    || (navPanel.classList.contains("floating") && navPanel.contains(e.target));
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || card.hidden || e.defaultPrevented || e.isComposing || viewerHasOpen(e)) return;
+    e.preventDefault(); e.stopPropagation(); close(true);
+  }, true);
+  // Other plain keys stay in the card, so the viewer's single-key shortcuts do not fire while a button of the card has focus.
   card.addEventListener("keydown", e => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); return; }
-    if (e.key !== "Tab" && !e.altKey && !e.ctrlKey && !e.metaKey) e.stopPropagation();
+    if (e.key !== "Tab" && e.key !== "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) e.stopPropagation();
   });
 })();

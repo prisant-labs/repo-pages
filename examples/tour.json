@@ -6,7 +6,7 @@
       "id": "outline",
       "feature": "Markdown with an outline",
       "title": "Welcome, new hire",
-      "text": "Your first day starts with a plain Markdown file in the repository. The viewer lists its headings in an outline beside the page, so you can jump to Your first week without scrolling. Nina still has your badge.",
+      "text": "Your first day starts with a plain Markdown file in the repository. On a wide window, the viewer lists its headings in an outline beside the page, so you can jump to Your first week without scrolling. A narrow screen leaves the outline out. Nina still has your badge.",
       "path": "handbook/welcome-to-initech.md",
       "spot": "outline"
     },

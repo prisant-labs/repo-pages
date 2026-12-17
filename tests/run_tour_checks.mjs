@@ -127,7 +127,7 @@ const cardState = page => page.evaluate(() => {
   return {
     open: !!c && !c.hidden, focusInCard: !!c && c.contains(a), focusIsCard: a === c, focusIsButton: a === btn, focusText: (a.textContent || "").trim().slice(0, 40), focusRole: a.tagName,
     kick: c ? (c.querySelector(".tour-kick") || {}).textContent || "" : "", title: c ? (c.querySelector("h2") || {}).textContent || "" : "",
-    label: btn ? btn.textContent.trim() : "", expanded: btn ? btn.getAttribute("aria-expanded") : "", hash: location.hash,
+    label: btn ? (btn.querySelector(".db-tl-long") || btn).textContent.trim() : "", expanded: btn ? btn.getAttribute("aria-expanded") : "", hash: location.hash,
     spots: [...document.querySelectorAll(".tour-spot")].length,
     visible: c ? [...c.querySelectorAll("button, a")].filter(vis).map(b => b.textContent.trim()) : [],
   };
@@ -330,10 +330,106 @@ try {
     await settle(page);
     s = await cardState(page);
     check("the browser's Back button still changes the page, and the card stays open", s.hash === routeOf(stops[1]) && s.open && s.spots <= 1, JSON.stringify(s));
+    check("the browser's Back button to another stop's page moves the card to that stop, with its outline, and focus stays on the page the viewer chose", s.kick.includes("Stop 2 of") && s.title === stops[1].title, JSON.stringify([s.kick, s.title]));
+    await waitSpot(page, REAL[stops[1].spot]).catch(() => {});
+    check("after the browser's Back button the outline sits on the stop that the page shows", await page.evaluate(sel => { const e = document.querySelector(sel); return !!e && e.classList.contains("tour-spot") && document.querySelectorAll(".tour-spot").length === 1; }, REAL[stops[1].spot]));
+    await page.goForward();
+    await waitHash(page, routeOf(stops[2]));
+    await settle(page);
+    s = await cardState(page);
+    check("the browser's Forward button moves the card to stop 3 again", s.kick.includes("Stop 3 of") && s.title === stops[2].title, JSON.stringify([s.kick, s.title]));
     // Pressing Dismiss on the demo bar with the card open closes the card.
     await page.locator("body > .demo-bar .db-close").click();
     s = await cardState(page);
     check("dismissing the demo bar closes the card", !s.open, JSON.stringify(s));
+    await ctx.close();
+  }
+
+  /* ---------- 4b. Escape while focus is on the control that the stop outlined ---------- */
+  {
+    const { ctx, page } = await newPage();
+    await ready(page);
+    await page.click(".db-tour");
+    const focusReal = sel => page.evaluate(sel => { const e = document.querySelector(sel); if (!e) return false; const f = e.matches("button, select, input, a") ? e : e.querySelector("button, select, input, a"); if (!f) return false; f.focus(); return document.activeElement === f; }, sel);
+    for (let i = 1; i < stops.length; i++) {
+      await page.locator(".tour button", { hasText: "Next" }).first().click();
+      await waitHash(page, routeOf(stops[i]));
+      await waitSpot(page, REAL[stops[i].spot]).catch(() => {});
+      await settle(page);
+      if (!["refs", "switch", "map"].includes(stops[i].spot)) continue;
+      const stop = stops[i];
+      check(`stop ${i + 1} (${stop.id}): focus can sit on the outlined control`, await focusReal(REAL[stop.spot]));
+      if (stop.spot === "refs") {
+        await page.locator(REAL.refs).click();
+        await page.waitForFunction(() => document.getElementById("infoPopover").classList.contains("show"));
+        await page.keyboard.press("Escape");
+        await settle(page);
+        let s = await cardState(page);
+        check("Escape with the Referenced by list open closes the list and leaves the card open", s.open && !(await page.evaluate(() => document.getElementById("infoPopover").classList.contains("show"))), JSON.stringify(s));
+        await page.keyboard.press("Escape");
+        s = await cardState(page);
+        check("a second Escape, with nothing else open, closes the card", !s.open && s.focusIsButton && s.spots === 0, JSON.stringify(s));
+      } else {
+        await page.keyboard.press("Escape");
+        const s = await cardState(page);
+        check(`stop ${i + 1} (${stop.id}): Escape with focus on the outlined control closes the card, returns focus to the button and removes the outline`, !s.open && s.focusIsButton && s.spots === 0 && s.label === `Resume the tour (stop ${i + 1} of ${total})`, JSON.stringify(s));
+      }
+      await page.click(".db-tour");
+      await settle(page);
+      const again = await cardState(page);
+      check(`stop ${i + 1} (${stop.id}): Resume opens the card on the same stop`, again.open && again.kick.includes(`Stop ${i + 1} of`), JSON.stringify(again));
+    }
+    await ctx.close();
+  }
+
+  /* ---------- 4c. The demo bar's notice on a phone, beside every label of the tour button ---------- */
+  for (const [w, scale] of [[375, 1], [375, 1.25], [360, 1]]) {
+    const { ctx, page } = await newPage({ viewport: { width: w, height: 667 }, scale: scale === 1 ? undefined : scale });
+    await ready(page);
+    const read = () => page.evaluate(() => {
+      const b = document.querySelector("body > .demo-bar"), p = b.querySelector("p"), t = b.querySelector(".db-tour");
+      const long = t.querySelector(".db-tl-long"), short = t.querySelector(".db-tl-short");
+      return { notice: p.textContent.trim(), clipped: p.scrollWidth > p.clientWidth, barH: Math.round(b.offsetHeight), tourH: Math.round(t.offsetHeight), visible: short ? getComputedStyle(short).display !== "none" && short.textContent : "", name: long ? long.textContent : t.textContent, longShown: long ? long.getBoundingClientRect().width > 2 : true };
+    });
+    const seen = [["closed", await read()]];
+    await page.click(".db-tour");
+    seen.push(["open on stop 1", await read()]);
+    for (let n = 0; n < stops.length + 1; n++) {
+      const next = page.locator(".tour button", { hasText: "Next" }).first();
+      if (!(await next.isVisible())) break;
+      await next.click(); await settle(page);
+      seen.push([`open on card ${n + 2}`, await read()]);
+    }
+    await page.keyboard.press("Escape");
+    seen.push(["hidden on the last card", await read()]);
+    await page.click(".db-tour");
+    for (let n = 0; n < 1; n++) { await page.locator(".tour button", { hasText: "Back" }).first().click(); await settle(page); }
+    await page.keyboard.press("Escape");
+    seen.push(["hidden on the extra-credit stop", await read()]);
+    const bad = seen.filter(([, r]) => r.clipped || r.tourH > 32 || r.barH > 40 || r.longShown || !r.visible);
+    check(`a ${w}px phone at interface text ${scale}: the demo bar's notice reads in full, and the bar stays one line, beside every label of the tour button`, bad.length === 0, JSON.stringify(bad));
+    check(`a ${w}px phone at interface text ${scale}: the short label is what shows, and the button's name still holds the full label`, seen.every(([, r]) => /^(Tour|Tour \d\/\d|Extra)$/.test(r.visible) && /^(Take the tour|Resume the tour|Tour: )/.test(r.name)), JSON.stringify(seen.map(([n, r]) => [n, r.visible, r.name])));
+    await ctx.close();
+  }
+
+  /* ---------- 4d. On a desktop window the open card leaves the Markdown footer's buttons in view ---------- */
+  {
+    const { ctx, page } = await newPage({ viewport: { width: 1440, height: 900 } });
+    await ready(page, routeOf(stops[0]));
+    await page.waitForSelector("#mainBody .md-footer button");
+    const rest = await page.evaluate(() => getComputedStyle(document.querySelector("#mainBody .md-footer")).paddingRight);
+    await page.click(".db-tour");
+    await waitSpot(page, REAL[stops[0].spot]).catch(() => {});
+    await settle(page);
+    const r = await page.evaluate(() => {
+      const c = document.querySelector(".tour").getBoundingClientRect();
+      const buttons = [...document.querySelectorAll("#mainBody .md-footer button")].filter(b => b.getClientRects().length);
+      const hit = buttons.filter(b => { const k = b.getBoundingClientRect(); return !(k.right <= c.left || k.left >= c.right || k.bottom <= c.top || k.top >= c.bottom); });
+      return { buttons: buttons.length, hit: hit.map(b => b.textContent.trim() || b.getAttribute("aria-label") || b.title) };
+    });
+    check("at 1440px the open card covers none of the Markdown footer's buttons", r.buttons > 0 && r.hit.length === 0, JSON.stringify(r));
+    await page.keyboard.press("Escape");
+    check("closing the card gives the footer its padding back", (await page.evaluate(() => getComputedStyle(document.querySelector("#mainBody .md-footer")).paddingRight)) === rest, rest);
     await ctx.close();
   }
 
@@ -356,6 +452,7 @@ try {
       check(`${name}: card ${i + 1} sits inside the window, nothing is cut off at its sides, and a tall card scrolls`, fit.inside && !fit.sideways && fit.wide === 0 && (!fit.scrolls || fit.overflowY === "auto" || fit.overflowY === "scroll"), JSON.stringify(fit));
       const clipped = await page.evaluate(CLIPPED), outlined = await page.evaluate(() => document.querySelectorAll(".tour-spot").length);
       spotsSeen += outlined;
+      if (i === 0 && vp.width <= 860) check(`${name}: stop 1 does not promise an outline that a narrow screen hides`, outlined > 0 || /wide window/.test(await page.evaluate(() => document.querySelector(".tour-text").textContent)), "no outline and no mention of a wide window");
       check(`${name}: card ${i + 1}: an outlined control is not clipped`, clipped.length === 0, JSON.stringify(clipped));
       const next = page.locator(".tour button", { hasText: "Next" });
       if (!(await next.count()) || !(await next.first().isVisible())) break;
@@ -397,10 +494,15 @@ try {
     const s = await page.evaluate(() => { const p = document.getElementById("navPanel"), t = p.querySelector(':scope > .nav-tabs > .nav-tab[data-view="updated"]'); return { view: state.view, shut: p.inert, open: p.classList.contains("mobile-open"), collapsed: p.classList.contains("collapsed"), spot: t.classList.contains("tour-spot"), card: !document.querySelector(".tour").hidden }; });
     check(`${name}: the panel was shut, and Show the Updated tab opens it on the Updated tab with the tab outlined`, hidden && !s.shut && s.view === "updated" && s.spot && s.card, JSON.stringify([hidden, s]));
     if (pre === null) {
+      const away = await page.evaluate(() => { const c = document.querySelector(".tour"), r = c.getBoundingClientRect(), list = document.getElementById("navView").getBoundingClientRect(), note = c.querySelector(".tour-away-note"), act = [...c.querySelectorAll("button")].find(b => b.textContent === "Show the Updated tab"); return { away: c.classList.contains("tour-away"), cardH: Math.round(r.height), cardTop: Math.round(r.top), listBottom: Math.round(list.bottom), listTop: Math.round(list.top), note: note.getClientRects().length > 0 && /Escape/.test(note.textContent), action: !!act && act.getClientRects().length > 0, heading: c.querySelector("h2").getClientRects().length > 0 }; });
+      check(`${name}: with the drawer open over the page, the card shrinks to a bar that leaves most of the list in view, and says Escape returns to the tour`, away.away && away.note && away.action && !away.heading && away.cardH <= 160 && away.cardTop > away.listTop + (away.listBottom - away.listTop) * 0.6, JSON.stringify(away));
+    }
+    if (pre === null) {
       await page.keyboard.press("Escape");
       await settle(page);
       const back = await page.evaluate(() => ({ open: document.getElementById("navPanel").classList.contains("mobile-open"), focus: document.activeElement.textContent.trim() }));
       check(`${name}: Escape closes the drawer and returns focus to the Show the Updated tab button`, !back.open && back.focus === "Show the Updated tab", JSON.stringify(back));
+      check(`${name}: with the drawer shut again, the card has its full text back`, await page.evaluate(() => { const c = document.querySelector(".tour"); return !c.classList.contains("tour-away") && c.querySelector("h2").getClientRects().length > 0 && c.querySelector(".tour-text").getClientRects().length > 0; }));
     }
     await ctx.close();
   }
