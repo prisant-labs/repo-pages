@@ -80,6 +80,7 @@ A dash in the Hint column means the row has no hint. General and Sidebar hold th
 | General, Look | Theme | Light (sun icon), Dark (moon icon), System (monitor icon) | System follows your computer. The button beside the build stamp switches between light and dark. |
 | General, Look | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab. |
 | General, Keyboard | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
+| Sidebar, Quick look | Quick look (the label is read by screen readers only) | Tidy, Balanced, Detailed | The look's description, or "Your own mix", then "Each look sets five settings in the groups below, and each of them stays available on its own." |
 | Sidebar, Text and spacing | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
 | Sidebar, Text and spacing | Folder indentation | Compact, Default, Custom | - |
 | Sidebar, Text and spacing | Indentation, for Custom only | Number field with the unit `rem` | - |
@@ -104,7 +105,7 @@ A dash in the Hint column means the row has no hint. General and Sidebar hold th
 
 Icons appear only in those four rows, because the shape carries meaning there. Folder indentation, Row density and the on/off rows stay as words. An icon is 0.8rem at the interface text size, sits before the word, and is hidden from screen readers.
 
-The footer holds "Reset to defaults", aligned right.
+The footer holds "Reset all", aligned right. While a tab with no group headers has a changed setting, it also holds "Reset <tab name> (N)" at the left, as in [Changed settings](#changed-settings-and-reset-buttons).
 
 ## Settings layout
 
@@ -131,8 +132,19 @@ A group is a card: a 1px border in `--nav-border`, an 8px radius and the `--surf
 | Summary | 0.6rem in `--text-muted`, on the title's line when it fits and on the next line when it does not. It wraps and is never cut off, at any interface text size. It shows only while the group is closed |
 | Body | A 1px rule under the header, then 0.55rem above and 0.7rem below the rows and 0.65rem at the sides, with 0.75rem between rows |
 | One group | A tab with one group shows its rows with 0.75rem between them, and no card, rule or header |
+| Quick look | The first group of the Sidebar. Three buttons in the same track and style as other options, with the pressed one in the selected style. Its closed summary is the pressed look's name, or "Your own mix" |
 
 Options with an icon take their own width and share the spare room, so a long word such as "Recently updated" never forces a clip. In a track too narrow for one alone, the word wraps.
+
+### Changed settings and Reset buttons
+
+| Part | Values |
+|---|---|
+| Dot | A 6px circle in `--accent`, 0.35rem after the label, the group title or the tab name, centered on the text. It is a graphic with 3 to 1 contrast against the card (`--surface`) and the tinted panel (`--settings-bg`) in both themes, and the keyboard checks measure it. In forced-colors mode it takes `Highlight`. A visually hidden " (changed)" follows it, and it has no tooltip |
+| Group Reset | In the group's header, after the button that opens the group. Text 0.6rem, bold, underlined, `--accent`, with a 0.1rem by 0.3rem padding. Its focus ring is inset. The header wraps, so where the opening button would get less than 7rem, Reset drops to a line of its own at the right |
+| Footer | The footer is a wrapping flex row with a 0.2rem by 0.75rem gap. "Reset all" is 0.62rem in the muted color, pushed to the right. "Reset <tab name> (N)" is 0.62rem, bold, underlined and in `--accent`, at the left. Accent text on the tinted panel is 4.56 to 1 in light, so the footer button uses no lighter accent |
+| Hidden state | The tab reset carries the `hidden` attribute, and the stylesheet keeps `display: none` for it, so it cannot show through a `display` rule |
+
 
 ### Settings colors
 

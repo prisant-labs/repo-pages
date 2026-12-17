@@ -164,7 +164,7 @@
   /* After a pointer press, Settings and the doc footer redraw and focus the pressed button's replacement by script, which
      the browser rings beside the selected style. The class lasts until the next key press, so keyboard readers keep the ring. */
   .pointer-pressed #settingsDialog button:focus-visible, .pointer-pressed #settingsBtn:focus-visible, .pointer-pressed .md-footer button:focus-visible { outline: none; }
-  .settings-tab:focus-visible, .settings-group-btn:focus-visible, .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .settings-tab:focus-visible, .settings-group-btn:focus-visible, .settings-group-reset:focus-visible, .settings-reset-tab:focus-visible, .seg button:focus-visible, .type-filter-btn:focus-visible, .menu-item:focus-visible, .palette input:focus-visible, .csv-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .seg button.active:focus-visible, .type-filter-btn.active:focus-visible { outline-color: var(--surface); }
   .nav-toolbar input:focus-visible, .custom-indent-input-wrap input:focus-visible, .csv-bar input:focus-visible, .search-page .search-box input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   @media (forced-colors: active) { .nav-panel .nav-resize:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } } /* beats the outline: none below */
@@ -321,8 +321,8 @@
   .settings-modal-body { flex: 1; padding: 0.65rem 0.75rem 0.8rem; display: flex; flex-direction: column; gap: 0.6rem; overflow-y: auto; min-height: 0; }
   /* A group is a card that opens and closes from its header. A closed one shows its values under the title, and wraps them rather than cutting them off. */
   .settings-group { border: 1px solid var(--nav-border); border-radius: 8px; background: var(--surface); }
-  .settings-group-head { display: flex; align-items: flex-start; gap: 0.3rem; padding: 0.1rem 0.35rem 0.1rem 0.25rem; }
-  .settings-group-btn { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0.4rem; padding: 0.4rem 0.3rem; background: none; border: none; color: var(--text); cursor: pointer; font: inherit; text-align: left; }
+  .settings-group-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 0.3rem; padding: 0.1rem 0.35rem 0.1rem 0.25rem; }
+  .settings-group-btn { flex: 1 1 calc(7rem * var(--ui-scale)); min-width: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 0.4rem; padding: 0.4rem 0.3rem; background: none; border: none; color: var(--text); cursor: pointer; font: inherit; text-align: left; }
   .settings-group-btn > svg { width: 12px; height: 12px; margin-top: calc((1.25 * 0.7rem * var(--ui-scale) - 12px) / 2); fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; color: var(--text-muted); transition: transform 0.15s; }
   .settings-group-btn[aria-expanded="false"] > svg { transform: rotate(-90deg); }
   .settings-group-text { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
@@ -330,6 +330,12 @@
   .settings-group-sum { flex: 1 1 auto; min-width: 0; font-size: calc(0.6rem * var(--ui-scale)); line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }
   .settings-group-body { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.55rem 0.65rem 0.7rem; border-top: 1px solid var(--nav-border); }
   .settings-group-body[hidden] { display: none; }
+  /* Reset sits in a changed group's header beside the button that opens it, never inside it, and drops below it where the header is too narrow for both */
+  .settings-group-reset { flex-shrink: 0; margin: 0.4rem 0 0.2rem auto; padding: 0.1rem 0.3rem; background: none; border: none; border-radius: 4px; color: var(--accent); cursor: pointer; font: inherit; font-size: calc(0.6rem * var(--ui-scale)); font-weight: 600; line-height: 1.35; text-decoration: underline; text-underline-offset: 2px; }
+  .settings-group-reset:hover { color: var(--text); }
+  /* A dot marks what differs from its default, on a row, a group header and a tab. It is a graphic, so it has its own text in .sr-only. */
+  .settings-dot { display: inline-block; width: 6px; height: 6px; margin-left: 0.35rem; border-radius: 50%; background: var(--accent); vertical-align: middle; flex-shrink: 0; }
+  @media (forced-colors: active) { .settings-dot { forced-color-adjust: none; background: Highlight; } }
   .settings-rows { display: flex; flex-direction: column; gap: 0.75rem; } /* a tab with one group shows its rows with no card */
   /* Each tab's introduction: a sentence, the parts of the window it changes, and a small map with those parts lit */
   .settings-intro { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.65rem; padding: 0.55rem 0.6rem; border: 1px solid var(--nav-border); border-radius: 8px; background: var(--surface); }
@@ -382,9 +388,13 @@
   .settings-toggle.on { background: var(--accent); }
   .settings-toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: left 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
   .settings-toggle.on::after { left: 16px; }
-  .settings-modal-footer { display: flex; justify-content: flex-end; padding: 0.45rem 0.75rem; border-top: 1px solid var(--nav-border); flex-shrink: 0; }
-  .settings-reset { font-size: calc(0.62rem * var(--ui-scale)); font-weight: 500; color: var(--text-muted); background: none; border: none; cursor: pointer; }
+  /* "Reset all" stays at the right. A tab with no group headers adds its own reset at the left, only while something on it differs. */
+  .settings-modal-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.75rem; padding: 0.45rem 0.75rem; border-top: 1px solid var(--nav-border); flex-shrink: 0; }
+  .settings-reset { margin-left: auto; font-size: calc(0.62rem * var(--ui-scale)); font-weight: 500; color: var(--text-muted); background: none; border: none; cursor: pointer; }
   .settings-reset:hover { color: var(--accent); }
+  .settings-reset-tab { font-size: calc(0.62rem * var(--ui-scale)); font-weight: 600; color: var(--accent); background: none; border: none; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .settings-reset-tab:hover { color: var(--text); }
+  .settings-reset-tab[hidden] { display: none; }
 
   /* Main */
   .main-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -773,7 +783,7 @@
           <button class="settings-tab" id="stab-documents" data-stab="documents" role="tab" aria-selected="false" aria-controls="settingsBody" tabindex="-1">Documents</button>
         </div>
         <div class="settings-modal-body" id="settingsBody" role="tabpanel" aria-labelledby="stab-general"></div><!-- built by renderSettings -->
-        <div class="settings-modal-footer"><button class="settings-reset" id="settingsReset">Reset to defaults</button></div>
+        <div class="settings-modal-footer"><button class="settings-reset-tab" id="settingsResetTab" hidden></button><button class="settings-reset" id="settingsReset">Reset all</button></div>
       </div>
     </div>
   </nav>
@@ -2563,6 +2573,7 @@ applyTheme(); applyPrefs();
 const settingsBackdrop = $("#settingsBackdrop"), settingsBtn = $("#settingsBtn"), settingsBody = $("#settingsBody");
 const settingsDialog = $("#settingsDialog"), settingsDock = $("#settingsDock"), settingsDockBtn = $("#settingsDockBtn");
 const settingsTabBtns = Array.from(settingsDialog.querySelectorAll(".settings-tab")); // read once: rendered Markdown can hold the same classes and ids
+const settingsResetTab = settingsDialog.querySelector("#settingsResetTab");
 const settingPct = v => Math.round(v * 100) + "%";
 const sizeChoices = sizes => sizes.map((v, i) => [v, ["S", "M", "L", "XL"][i], settingPct(v)]);
 const SIZE_CHOICES = sizeChoices(TEXT_SIZES);
@@ -2578,9 +2589,9 @@ function settingSeg(k, choices) {
 let settingRowSeq = 0;
 const settingRow = (label, control, opts = {}) => {
   const id = "srow-" + ++settingRowSeq;
-  return `<div class="settings-row"><div class="settings-label-row"><span class="settings-label" id="${id}">${label}</span>${opts.value ? `<span class="settings-value">${opts.value}</span>` : ""}</div>${control.replace('<div class="indent-track', `<div role="group" aria-labelledby="${id}" class="indent-track`)}${opts.hint ? `<div class="settings-hint">${opts.hint}</div>` : ""}</div>`;
+  return `<div class="settings-row"><div class="settings-label-row"><span class="settings-label" id="${id}">${label}${opts.dot || ""}</span>${opts.value ? `<span class="settings-value">${opts.value}</span>` : ""}</div>${control.replace('<div class="indent-track', `<div role="group" aria-labelledby="${id}" class="indent-track`)}${opts.hint ? `<div class="settings-hint">${opts.hint}</div>` : ""}</div>`;
 };
-const settingToggle = (k, label, hint) => `<div class="settings-toggle-row"><span class="settings-toggle-name" id="lbl-${k}">${label}</span><button class="settings-toggle ${PREFS[k] ? "on" : ""}" data-toggle="${k}" role="switch" aria-checked="${PREFS[k]}" aria-labelledby="lbl-${k}"></button></div>${hint ? `<div class="settings-hint">${hint}</div>` : ""}`;
+const settingToggle = (k, label, hint, dot) => `<div class="settings-toggle-row"><span class="settings-toggle-name" id="lbl-${k}">${label}${dot || ""}</span><button class="settings-toggle ${PREFS[k] ? "on" : ""}" data-toggle="${k}" role="switch" aria-checked="${PREFS[k]}" aria-labelledby="lbl-${k}"></button></div>${hint ? `<div class="settings-hint">${hint}</div>` : ""}`;
 const settingSub = rows => `<div class="settings-sub">${rows}</div>`;
 const SINGLE_KEYS_HINT = "<kbd>/</kbd> finds files, <kbd>?</kbd> lists the files in this folder, <kbd>[</kbd> hides or shows the panel and <kbd>t</kbd> moves to the file tree. Ctrl+K and Cmd+K find files either way.";
 
@@ -2600,63 +2611,90 @@ const upperFirst = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 const sizeName = v => ["S", "M", "L", "XL"][TEXT_SIZES.indexOf(v)] || settingPct(v);
 const LIST_TAB_NAMES = { folders: "Folders", added: "New", updated: "Updated", authors: "Authors", history: "History" };
 
+// What differs from its default. The default is the registry's own, so there is one list of defaults. A dot marks the row,
+// the group header and the tab, and carries its words for a screen reader. The dot is a graphic, so it has no title.
+const prefChanged = k => PREFS[k] !== PREF_SPEC[k][2];
+const DOT = '<span class="settings-dot" aria-hidden="true"></span>', SR_CHANGED = '<span class="sr-only"> (changed)</span>', SETTING_DOT = DOT + SR_CHANGED;
+const dotOf = keys => keys.some(prefChanged) ? SETTING_DOT : "";
+
+// Quick look sets five settings at once. It is not a setting: nothing of it is stored, and the look shown as pressed is the
+// one whose values the settings hold now. Every one of the five stays available on its own, in its group below.
+const LOOKS = {
+  tidy: { label: "Tidy", about: "Tight rows, with no folder icons, stripes or counts", set: { indent: "compact", density: "compact", folderIcons: false, zebra: false, folderCounts: false } },
+  balanced: { label: "Balanced", about: "Default spacing, with item counts", set: { indent: "default", density: "default", folderIcons: false, zebra: false, folderCounts: true } },
+  detailed: { label: "Detailed", about: "Roomy rows, with folder icons, stripes and counts", set: { indent: "default", density: "comfortable", folderIcons: true, zebra: true, folderCounts: true } }
+};
+const lookNow = () => Object.keys(LOOKS).find(k => Object.entries(LOOKS[k].set).every(([p, v]) => PREFS[p] === v));
+
 // Every row of Settings, by name: the PREF_SPEC keys it sets (its sub-options' too), how it is drawn, and what a closed
 // group says about it. A toggle says nothing while it is off, so a closed group lists only what is on. The Documents
-// rows have no summary, because that tab has one group and so no header to close.
+// rows have no summary, because that tab has one group and so no header to close. A row with sub-options counts as
+// changed through the sub-options it shows (live), so a value left behind by a toggle that is off draws no dot that
+// the reader could not see the cause of. Reset still restores every key, shown or not.
 const SETTING_ITEMS = {
   theme: {
     keys: ["theme"], say: () => upperFirst(PREFS.theme),
-    row: () => settingRow("Theme", settingSeg("theme", [["light", "Light", "", OPT_ICONS.sun], ["dark", "Dark", "", OPT_ICONS.moon], ["system", "System", "", OPT_ICONS.monitor]]), { hint: "System follows your computer. The button beside the build stamp switches between light and dark." })
+    row: () => settingRow("Theme", settingSeg("theme", [["light", "Light", "", OPT_ICONS.sun], ["dark", "Dark", "", OPT_ICONS.moon], ["system", "System", "", OPT_ICONS.monitor]]), { dot: itemDot("theme"), hint: "System follows your computer. The button beside the build stamp switches between light and dark." })
   },
   uiScale: {
     keys: ["uiScale"], say: () => "Text " + sizeName(PREFS.uiScale),
-    row: () => settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab." })
+    row: () => settingRow("Interface text", settingSeg("uiScale", SIZE_CHOICES), { dot: itemDot("uiScale"), value: settingPct(PREFS.uiScale), hint: "Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab." })
   },
-  singleKeys: { keys: ["singleKeys"], say: () => PREFS.singleKeys ? "Single keys on" : "Single keys off", row: () => settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT) },
+  singleKeys: { keys: ["singleKeys"], say: () => PREFS.singleKeys ? "Single keys on" : "Single keys off", row: () => settingToggle("singleKeys", "Single-key shortcuts", SINGLE_KEYS_HINT, itemDot("singleKeys")) },
+  looks: {
+    keys: [], say: () => { const k = lookNow(); return k ? LOOKS[k].label : "Your own mix"; },
+    row: () => {
+      const on = lookNow(), id = "srow-" + ++settingRowSeq;
+      return `<div class="settings-row"><span class="sr-only" id="${id}">Quick look</span><div role="group" aria-labelledby="${id}" class="indent-track">${Object.keys(LOOKS).map(k => `<button class="indent-opt${k === on ? " selected" : ""}" data-look="${k}" aria-pressed="${k === on}" title="${LOOKS[k].about}">${LOOKS[k].label}</button>`).join("")}</div>`
+        + `<div class="settings-hint">${on ? LOOKS[on].about : "Your own mix"}. Each look sets five settings in the groups below, and each of them stays available on its own.</div></div>`;
+    }
+  },
   treeScale: {
     keys: ["treeScale"], say: () => "Text " + sizeName(PREFS.treeScale),
-    row: () => settingRow("Tree text", settingSeg("treeScale", SIZE_CHOICES), { value: settingPct(PREFS.treeScale), hint: "The folder tree and the New, Updated, Authors and History lists." })
+    row: () => settingRow("Tree text", settingSeg("treeScale", SIZE_CHOICES), { dot: itemDot("treeScale"), value: settingPct(PREFS.treeScale), hint: "The folder tree and the New, Updated, Authors and History lists." })
   },
   indent: {
-    keys: ["indent", "indentCustom"], say: () => upperFirst(PREFS.indent) + " indent",
-    row: () => settingRow("Folder indentation", settingSeg("indent", [["compact", "Compact"], ["default", "Default"], ["custom", "Custom"]]) + (PREFS.indent === "custom" ? `<div class="custom-indent-row"><label class="custom-indent-label" for="customIndentInput">Indentation</label><div class="custom-indent-input-wrap"><input type="number" id="customIndentInput" min="0.5" max="4.0" step="0.05" value="${PREFS.indentCustom}" /><span class="custom-indent-unit">rem</span></div></div>` : ""))
+    keys: ["indent", "indentCustom"], live: () => PREFS.indent === "custom" ? ["indent", "indentCustom"] : ["indent"], say: () => upperFirst(PREFS.indent) + " indent",
+    row: () => settingRow("Folder indentation", settingSeg("indent", [["compact", "Compact"], ["default", "Default"], ["custom", "Custom"]]) + (PREFS.indent === "custom" ? `<div class="custom-indent-row"><label class="custom-indent-label" for="customIndentInput">Indentation</label><div class="custom-indent-input-wrap"><input type="number" id="customIndentInput" min="0.5" max="4.0" step="0.05" value="${PREFS.indentCustom}" /><span class="custom-indent-unit">rem</span></div></div>` : ""), { dot: itemDot("indent") })
   },
-  density: { keys: ["density"], say: () => upperFirst(PREFS.density) + " rows", row: () => settingRow("Row density", settingSeg("density", [["compact", "Compact"], ["default", "Default"], ["comfortable", "Comfortable"]])) },
+  density: { keys: ["density"], say: () => upperFirst(PREFS.density) + " rows", row: () => settingRow("Row density", settingSeg("density", [["compact", "Compact"], ["default", "Default"], ["comfortable", "Comfortable"]]), { dot: itemDot("density") }) },
   sort: {
     keys: ["sort"], say: () => PREFS.sort === "name" ? "By name" : "By update",
-    row: () => settingRow("Sort", settingSeg("sort", [["name", "Name", "", OPT_ICONS.byName], ["updated", "Recently updated", "", OPT_ICONS.byDate]]))
+    row: () => settingRow("Sort", settingSeg("sort", [["name", "Name", "", OPT_ICONS.byName], ["updated", "Recently updated", "", OPT_ICONS.byDate]]), { dot: itemDot("sort") })
   },
-  guideLines: { keys: ["guideLines"], say: () => PREFS.guideLines && "Guide lines", row: () => settingToggle("guideLines", "Vertical guide lines") },
+  guideLines: { keys: ["guideLines"], say: () => PREFS.guideLines && "Guide lines", row: () => settingToggle("guideLines", "Vertical guide lines", "", itemDot("guideLines")) },
   zebra: {
-    keys: ["zebra", "zebraSpan", "zebraStrength"], say: () => PREFS.zebra && "Stripes",
-    row: () => settingToggle("zebra", "Alternating row colors") + (PREFS.zebra ? settingSub(settingRow("Stripes", settingSeg("zebraSpan", [["full", "Full row"], ["indent", "From indent"]])) + settingRow("Strength", settingSeg("zebraStrength", [["subtle", "Subtle"], ["medium", "Medium"]]))) : "")
+    keys: ["zebra", "zebraSpan", "zebraStrength"], live: () => PREFS.zebra ? ["zebra", "zebraSpan", "zebraStrength"] : ["zebra"], say: () => PREFS.zebra && "Stripes",
+    row: () => settingToggle("zebra", "Alternating row colors", "", itemDot("zebra")) + (PREFS.zebra ? settingSub(settingRow("Stripes", settingSeg("zebraSpan", [["full", "Full row"], ["indent", "From indent"]]), { dot: dotOf(["zebraSpan"]) }) + settingRow("Strength", settingSeg("zebraStrength", [["subtle", "Subtle"], ["medium", "Medium"]]), { dot: dotOf(["zebraStrength"]) })) : "")
   },
   folderIcons: {
-    keys: ["folderIcons", "iconStyle", "iconColor"], say: () => PREFS.folderIcons && "Folder icons",
-    row: () => settingToggle("folderIcons", "Folder icons", "A closed or open folder beside each folder name.") + (PREFS.folderIcons ? settingSub(settingRow("Style", settingSeg("iconStyle", [["outline", "Outline"], ["filled", "Filled"]])) + settingRow("Color", settingSeg("iconColor", [["muted", "Muted"], ["accent", "Accent"]]))) : "")
+    keys: ["folderIcons", "iconStyle", "iconColor"], live: () => PREFS.folderIcons ? ["folderIcons", "iconStyle", "iconColor"] : ["folderIcons"], say: () => PREFS.folderIcons && "Folder icons",
+    row: () => settingToggle("folderIcons", "Folder icons", "A closed or open folder beside each folder name.", itemDot("folderIcons")) + (PREFS.folderIcons ? settingSub(settingRow("Style", settingSeg("iconStyle", [["outline", "Outline"], ["filled", "Filled"]]), { dot: dotOf(["iconStyle"]) }) + settingRow("Color", settingSeg("iconColor", [["muted", "Muted"], ["accent", "Accent"]]), { dot: dotOf(["iconColor"]) })) : "")
   },
-  typeBadges: { keys: ["typeBadges"], say: () => PREFS.typeBadges && "Badges", row: () => settingToggle("typeBadges", "File type badges") },
-  folderCounts: { keys: ["folderCounts"], say: () => PREFS.folderCounts && "Counts", row: () => settingToggle("folderCounts", "Item counts on folders") },
-  wrapNames: { keys: ["wrapNames"], say: () => PREFS.wrapNames && "Wrap", row: () => settingToggle("wrapNames", "Wrap long names") },
-  reveal: { keys: ["reveal"], say: () => PREFS.reveal && "Reveal", row: () => settingToggle("reveal", "Reveal the open file", "Opens its folders and scrolls the tree to it.") },
+  typeBadges: { keys: ["typeBadges"], say: () => PREFS.typeBadges && "Badges", row: () => settingToggle("typeBadges", "File type badges", "", itemDot("typeBadges")) },
+  folderCounts: { keys: ["folderCounts"], say: () => PREFS.folderCounts && "Counts", row: () => settingToggle("folderCounts", "Item counts on folders", "", itemDot("folderCounts")) },
+  wrapNames: { keys: ["wrapNames"], say: () => PREFS.wrapNames && "Wrap", row: () => settingToggle("wrapNames", "Wrap long names", "", itemDot("wrapNames")) },
+  reveal: { keys: ["reveal"], say: () => PREFS.reveal && "Reveal", row: () => settingToggle("reveal", "Reveal the open file", "Opens its folders and scrolls the tree to it.", itemDot("reveal")) },
   defaultTab: {
     keys: ["defaultTab"], say: () => "Starts on " + LIST_TAB_NAMES[PREFS.defaultTab],
-    row: () => settingRow("Start on tab", settingSeg("defaultTab", [["folders", "Folders"], ["added", "New"], ["updated", "Updated"], ["authors", "Authors"], ["history", "History"]]), { hint: "The tab the panel opens on when you load the site." })
+    row: () => settingRow("Start on tab", settingSeg("defaultTab", [["folders", "Folders"], ["added", "New"], ["updated", "Updated"], ["authors", "Authors"], ["history", "History"]]), { dot: itemDot("defaultTab"), hint: "The tab the panel opens on when you load the site." })
   },
   recentDays: {
     keys: ["recentDays"], say: () => PREFS.recentDays ? `${PREFS.recentDays} days` : "Latest 40 commits",
-    row: () => settingRow("New and Updated show", settingSeg("recentDays", [[0, "Latest"], [7, "7d", "The last 7 days"], [30, "30d", "The last 30 days"], [90, "90d", "The last 90 days"]]), { hint: "Latest is the last 40 commits. 7d is the last 7 days." })
+    row: () => settingRow("New and Updated show", settingSeg("recentDays", [[0, "Latest"], [7, "7d", "The last 7 days"], [30, "30d", "The last 30 days"], [90, "90d", "The last 90 days"]]), { dot: itemDot("recentDays"), hint: "Latest is the last 40 commits. 7d is the last 7 days." })
   },
-  mdText: { keys: ["mdTextScale"], row: () => settingRow("Text size", `<div class="indent-track settings-stepper">${mdTextStepper("settingsTextPct", "indent-opt")}</div>`) },
+  mdText: { keys: ["mdTextScale"], row: () => settingRow("Text size", `<div class="indent-track settings-stepper">${mdTextStepper("settingsTextPct", "indent-opt")}</div>`, { dot: itemDot("mdText") }) },
   mdWidth: {
     keys: ["mdWidth"],
-    row: () => settingRow("Width", settingSeg("mdWidth", [["narrow", "Narrow", "", OPT_ICONS.narrow], ["normal", "Normal", "", OPT_ICONS.normal], ["full", "Full", "", OPT_ICONS.full]]))
+    row: () => settingRow("Width", settingSeg("mdWidth", [["narrow", "Narrow", "", OPT_ICONS.narrow], ["normal", "Normal", "", OPT_ICONS.normal], ["full", "Full", "", OPT_ICONS.full]]), { dot: itemDot("mdWidth") })
   },
   mdTheme: {
     keys: ["mdTheme"],
-    row: () => settingRow("Doc theme", settingSeg("mdTheme", [["match", "Match", "", OPT_ICONS.match], ["light", "Light", "", OPT_ICONS.sun], ["dark", "Dark", "", OPT_ICONS.moon]]))
+    row: () => settingRow("Doc theme", settingSeg("mdTheme", [["match", "Match", "", OPT_ICONS.match], ["light", "Light", "", OPT_ICONS.sun], ["dark", "Dark", "", OPT_ICONS.moon]]), { dot: itemDot("mdTheme") })
   }
 };
+const itemChanged = name => (SETTING_ITEMS[name].live || (() => SETTING_ITEMS[name].keys))().some(prefChanged);
+const itemDot = name => itemChanged(name) ? SETTING_DOT : "";
 
 // Each tab: its introduction, the parts of the window it changes, the map's lit parts, and its groups, in order. A group
 // has a stable id, which is what the viewer remembers when the reader closes it, and the names of its rows. The last two
@@ -2664,12 +2702,13 @@ const SETTING_ITEMS = {
 // rows with no card and no header, because a header would separate nothing.
 const SETTINGS_TABS = {
   general: {
-    intro: "The interface as a whole: its colors, the size of panel text, and single-key shortcuts.", changes: ["Whole window"], lit: "head tabs tree foot bar lines",
+    name: "General", intro: "The interface as a whole: its colors, the size of panel text, and single-key shortcuts.", changes: ["Whole window"], lit: "head tabs tree foot bar lines",
     groups: [{ id: "look", title: "Look", items: ["theme", "uiScale"] }, { id: "keyboard", title: "Keyboard", items: ["singleKeys"] }]
   },
   sidebar: {
-    intro: "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", changes: ["Folder tree", "Lists"], lit: "tabs tree",
+    name: "Sidebar", intro: "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", changes: ["Folder tree", "Lists"], lit: "tabs tree",
     groups: [
+      { id: "looks", title: "Quick look", items: ["looks"] },
       { id: "text", title: "Text and spacing", items: ["treeScale", "indent", "density"] },
       { id: "lines", title: "Lines and stripes", items: ["guideLines", "zebra"] },
       { id: "icons", title: "Icons and badges", items: ["folderIcons", "typeBadges", "folderCounts"] },
@@ -2678,11 +2717,13 @@ const SETTINGS_TABS = {
     ]
   },
   documents: {
-    intro: "How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document.", changes: ["Documents"], lit: "lines",
+    name: "Documents", intro: "How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document.", changes: ["Documents"], lit: "lines",
     groups: [{ id: "reading", title: "Reading", items: ["mdText", "mdWidth", "mdTheme"] }]
   }
 };
 const groupKeys = g => g.items.flatMap(name => SETTING_ITEMS[name].keys); // every preference a group sets, sub-options included
+const groupChanged = g => g.items.some(itemChanged);
+const tabChanges = t => t.groups.flatMap(g => g.items).filter(itemChanged).length; // settings that differ, not keys
 const groupSummary = g => g.items.map(name => SETTING_ITEMS[name].say()).filter(Boolean).join(" \u00b7 ") || "All off";
 // Closed groups are remembered state, not a setting: it has a KEYS entry and no PREF_SPEC entry, so Reset leaves it alone.
 // Only a group with a header can close. A stored name that is not one of those is dropped, whatever else the list holds.
@@ -2691,9 +2732,10 @@ const loadClosedGroups = () => new Set(load(KEYS.settingsClosed, Array.isArray, 
 const closedGroups = loadClosedGroups();
 const GROUP_CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>';
 function renderGroup(g) {
-  const closed = closedGroups.has(g.id), box = "sgroup-" + g.id;
+  const closed = closedGroups.has(g.id), box = "sgroup-" + g.id, changed = groupChanged(g);
   return `<div class="settings-group"><div class="settings-group-head"><button class="settings-group-btn" id="${box}-btn" data-group="${g.id}" aria-expanded="${!closed}" aria-controls="${box}">${GROUP_CHEVRON}`
-    + `<span class="settings-group-text"><span class="settings-group-title" id="${box}-title">${g.title}</span>${closed ? `<span class="settings-group-sum">${groupSummary(g)}</span>` : ""}</span></button></div>`
+    + `<span class="settings-group-text"><span class="settings-group-title" id="${box}-title">${g.title}${changed ? DOT : ""}</span>${changed ? SR_CHANGED : ""}${closed ? `<span class="settings-group-sum">${groupSummary(g)}</span>` : ""}</span></button>`
+    + `${changed ? `<button class="settings-group-reset" data-reset-group="${g.id}" aria-label="Reset ${g.title}">Reset</button>` : ""}</div>`
     + `<div class="settings-group-body" id="${box}" role="group" aria-labelledby="${box}-title"${closed ? " hidden" : ""}>${g.items.map(name => SETTING_ITEMS[name].row()).join("")}</div></div>`;
 }
 const settingsRows = t => t.groups.length === 1 ? `<div class="settings-rows">${t.groups[0].items.map(name => SETTING_ITEMS[name].row()).join("")}</div>` : t.groups.map(renderGroup).join("");
@@ -2710,7 +2752,14 @@ function settingsMap(lit) {
 function renderSettings() {
   const t = SETTINGS_TABS[settingsTab];
   settingRowSeq = 0;
-  settingsTabBtns.forEach(b => { const on = b.dataset.stab === settingsTab; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  settingsTabBtns.forEach(b => {
+    const on = b.dataset.stab === settingsTab, tab = SETTINGS_TABS[b.dataset.stab];
+    b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    b.innerHTML = tab.name + (tabChanges(tab) ? SETTING_DOT : ""); // the same button, so focus stays on it
+  });
+  // A tab with no group headers has nowhere to put a group's Reset, so its own sits in the footer while something on it differs.
+  const n = tabChanges(t); settingsResetTab.hidden = t.groups.length !== 1 || !n;
+  if (!settingsResetTab.hidden) settingsResetTab.textContent = `Reset ${t.name} (${n})`;
   settingsBody.setAttribute("aria-labelledby", "stab-" + settingsTab);
   settingsBody.innerHTML = `<div class="settings-intro"><div class="settings-intro-text"><p>${t.intro.replace(/\S+ \S+$/, '<span class="settings-keep">$&</span>')}</p><div class="settings-changes"><span id="settingsChanges">Changes:</span><ul role="list" aria-labelledby="settingsChanges">${t.changes.map(c => `<li>${c}</li>`).join("")}</ul></div></div>${settingsMap(t.lit)}</div>` + settingsRows(t);
 }
@@ -2778,19 +2827,29 @@ document.addEventListener("keydown", e => {
   e.stopImmediatePropagation(); closeSettings(true);
 });
 settingsBody.addEventListener("click", e => {
-  const b = e.target.closest("[data-pref], [data-toggle], [data-mdtext], [data-group]"); if (!b || !settingsBody.contains(b)) return;
-  if (b.dataset.group) { // a group header; the name is checked against the groups that can close
+  const b = e.target.closest("[data-pref], [data-toggle], [data-mdtext], [data-group], [data-reset-group], [data-look]"); if (!b || !settingsBody.contains(b)) return;
+  // Each branch asks whether its attribute is there at all, so an empty value falls to nothing and not to the last branch.
+  if (b.dataset.look !== undefined) { // a Quick look button; the name must be one of the looks
+    const k = b.dataset.look; if (!own(LOOKS, k)) return;
+    Object.entries(LOOKS[k].set).forEach(([p, v]) => { PREFS[p] = v; savePref(p); });
+    applyPrefs(); refreshSettings(`[data-look="${k}"]`);
+  } else if (b.dataset.resetGroup !== undefined) { // Reset in a group's header; the group must be one of the open tab's
+    const g = SETTINGS_TABS[settingsTab].groups.find(x => x.id === b.dataset.resetGroup); if (!g) return;
+    resetPrefs(groupKeys(g)); refreshSettings(`[data-group="${g.id}"]`);
+  } else if (b.dataset.group !== undefined) { // a group header; the name is checked against the groups that can close
     const id = b.dataset.group; if (!CLOSABLE_GROUPS.has(id)) return;
     if (closedGroups.has(id)) closedGroups.delete(id); else closedGroups.add(id);
     save(KEYS.settingsClosed, [...closedGroups]); refreshSettings(`[data-group="${id}"]`);
-  } else if (b.dataset.mdtext) { // the document text stepper, which shares the doc footer's steps
+  } else if (b.dataset.mdtext !== undefined) { // the document text stepper, which shares the doc footer's steps
     const next = mdTextNext(Number(b.dataset.mdtext)); if (next === undefined) return;
     changeDocPref("mdTextScale", next); refreshSettings();
     focusEnabled(settingsBody, `[data-mdtext="${b.dataset.mdtext}"]`, "[data-mdtext]");
-  } else if (b.dataset.toggle) {
-    const k = b.dataset.toggle; PREFS[k] = !PREFS[k]; savePref(k); applyPrefs(); refreshSettings(`[data-toggle="${k}"]`);
+  } else if (b.dataset.toggle !== undefined) {
+    const k = b.dataset.toggle; if (!own(PREF_SPEC, k) || typeof PREFS[k] !== "boolean") return;
+    PREFS[k] = !PREFS[k]; savePref(k); applyPrefs(); refreshSettings(`[data-toggle="${k}"]`);
   } else {
-    const k = b.dataset.pref, v = SETTING_CHOICES[k].find(([val]) => String(val) === b.dataset.val)[0];
+    const k = b.dataset.pref, choice = own(SETTING_CHOICES, k) && SETTING_CHOICES[k].find(([val]) => String(val) === b.dataset.val); if (!choice) return;
+    const v = choice[0];
     if (DOC_PREF_KEYS.includes(k)) changeDocPref(k, v);
     else { PREFS[k] = v; savePref(k); if (k === "theme") applyTheme(); else applyPrefs(); if (k === "sort") applySortToPage(); }
     refreshSettings(`[data-pref="${k}"][data-val="${b.dataset.val}"]`);
@@ -2802,11 +2861,20 @@ settingsBody.addEventListener("input", e => {
   if (!PREF_SPEC.indentCustom[1](v)) return; // ignored while typing
   PREFS.indentCustom = Math.round(v * 100) / 100; savePref("indentCustom"); applyPrefs();
 });
-$("#settingsReset").onclick = () => {
+// Put these preferences back to their registry defaults and redraw what they touch. Reset all passes every preference, the map's two included.
+function resetPrefs(keys) {
   const sortWas = PREFS.sort;
-  keepMdReadingPosition(() => { Object.entries(PREF_SPEC).forEach(([k, spec]) => { PREFS[k] = spec[2]; savePref(k); }); applyMdReaderPrefs(); });
+  keepMdReadingPosition(() => { keys.filter(k => own(PREF_SPEC, k)).forEach(k => { PREFS[k] = PREF_SPEC[k][2]; savePref(k); }); applyMdReaderPrefs(); });
   renderFooters();
-  applyTheme(); applyPrefs(); if (PREFS.sort !== sortWas) applySortToPage(); if (mapSync) mapSync(); refreshSettings();
+  applyTheme(); applyPrefs(); if (PREFS.sort !== sortWas) applySortToPage(); if (mapSync) mapSync();
+}
+// Remembered state, the dock side and closed groups, is not a preference, so Reset all does not touch it.
+$("#settingsReset").onclick = () => { resetPrefs(Object.keys(PREF_SPEC)); refreshSettings(); };
+// The footer's reset for a tab with no group headers. The button hides itself once nothing differs, so focus goes to the tab.
+settingsResetTab.onclick = () => {
+  const t = SETTINGS_TABS[settingsTab]; if (t.groups.length !== 1) return;
+  resetPrefs(groupKeys(t.groups[0])); refreshSettings();
+  const tab = settingsTabBtns.find(x => x.dataset.stab === settingsTab); if (tab) tab.focus();
 };
 
 /* ───────────── Search index: _viewer/search/*.json, loaded on first use ───────────── */

@@ -110,7 +110,7 @@ const RING = (selector) => {
   return { ok: true };
 };
 
-// What Settings measures for contrast, run in the page: every text at 4.5:1, switches and the map's lit parts at 3:1, and the panel's own color.
+// What Settings measures for contrast, run in the page: every text at 4.5:1, switches, dots and the map's lit parts at 3:1, and the panel's own color.
 const SETTINGS_CONTRAST = () => {
   const parse = c => { const n = (c.match(/[\d.]+/g) || []).map(Number); return n.length < 4 ? [...n, 1] : n; };
   const over = (f, b) => [0, 1, 2].map(i => f[i] * f[3] + b[i] * (1 - f[3]));
@@ -123,6 +123,7 @@ const SETTINGS_CONTRAST = () => {
     const r = ratio(parse(getComputedStyle(el).color), bg(el)); if (r < 4.5) out.push(`"${el.textContent.trim().slice(0, 20)}" ${r.toFixed(2)}`);
   }
   for (const el of dlg.querySelectorAll(".settings-toggle")) { const r = ratio(bg(el), bg(el.parentElement)); if (r < 3) out.push(`switch ${r.toFixed(2)}`); }
+  for (const el of dlg.querySelectorAll(".settings-dot")) { if (!el.getClientRects().length) continue; const r = ratio(bg(el), bg(el.parentElement)); if (r < 3) out.push(`dot ${r.toFixed(2)}`); }
   const lit = dlg.querySelector(".settings-map .lit"), r = lit ? ratio(parse(getComputedStyle(lit).fill), parse(getComputedStyle(dlg.querySelector(".wm-frame")).fill)) : 0; if (r < 3) out.push(`map ${r.toFixed(2)}`);
   if (bg(dlg).join() === bg(document.getElementById("navPanel")).join()) out.push("same color as the file panel");
   return out;
@@ -520,7 +521,7 @@ try {
         if (!(await openAs(form))) return { ok: false, got: "not a " + form };
         got.push([form, await groupsBy("general"), await groupsBy("sidebar"), await groupsBy("documents")]); await shut();
       }
-      const want = ["Look:theme,uiScale|Keyboard:singleKeys", "Text and spacing:treeScale,indent,density|Lines and stripes:guideLines,zebra|Icons and badges:folderIcons,typeBadges,folderCounts|Order and names:sort,wrapNames,reveal|Lists:defaultTab,recentDays", ""];
+      const want = ["Look:theme,uiScale|Keyboard:singleKeys", "Quick look:|Text and spacing:treeScale,indent,density|Lines and stripes:guideLines,zebra|Icons and badges:folderIcons,typeBadges,folderCounts|Order and names:sort,wrapNames,reveal|Lists:defaultTab,recentDays", ""];
       return { ok: got.every(g => g.slice(1).join("\n") === want.join("\n")), got };
     });
     await attempt("Enter and Space close and open a group from its header, focus stays there, and a closed group's settings leave the Tab order", async () => {
@@ -530,7 +531,7 @@ try {
         await settingsTab(page, "sidebar"); await keyFocus(page, "#sgroup-text-btn");
         await press("Enter"); const a = await stateOf(); await press("Tab"); const n = await stateOf();
         await press("Shift+Tab"); await press("Space"); const b = await stateOf(); await press("Tab"); const c = await page.evaluate(() => document.activeElement.dataset.pref);
-        got.push([form, a.open.split(",")[0], a.focus, n.focus, b.open.split(",")[0], b.focus, c]); await shut(); await page.evaluate(() => { closedGroups.clear(); localStorage.removeItem(KEYS.settingsClosed); });
+        const textOf = o => o.split(",").find(x => x.startsWith("text=")); got.push([form, textOf(a.open), a.focus, n.focus, textOf(b.open), b.focus, c]); await shut(); await page.evaluate(() => { closedGroups.clear(); localStorage.removeItem(KEYS.settingsClosed); });
       }
       return { ok: got.every(g => g.slice(1).join() === "text=false,sgroup-text-btn,sgroup-lines-btn,text=true,sgroup-text-btn,treeScale"), got };
     });
@@ -540,12 +541,12 @@ try {
       await reloaded(); await gear(); await settingsTab(page, "sidebar"); const a = await stateOf();
       await keyFocus(page, "#settingsReset"); await page.keyboard.press("Enter"); await page.waitForTimeout(150); const b = await stateOf();
       await reloaded(); await gear(); await settingsTab(page, "sidebar"); const c = await stateOf();
-      const want = "text=true,lines=false,icons=false,order=true,lists=true";
+      const want = "looks=true,text=true,lines=false,icons=false,order=true,lists=true";
       return { ok: [a, b, c].every(x => x.open === want && x.sums === "Guide lines|Badges \u00b7 Counts" && x.stored === '["lines","icons"]'), got: [a, b, c] };
     });
     await attempt("a stored list of closed groups that is damaged or names no group is ignored on a reload, with no page error, and known names still apply", async () => {
       const bad = [], errors = [], note = e => errors.push(e.message); page.on("pageerror", note);
-      const all = "look=true,keyboard=true", side = "text=true,lines=true,icons=true,order=true,lists=true";
+      const all = "look=true,keyboard=true", side = "looks=true,text=true,lines=true,icons=true,order=true,lists=true";
       for (const [raw, want] of [["x", ""], ["{}", ""], ["[1]", ""], ["null", ""], ['"text"', ""], ['["__proto__","constructor","toString"]', ""], ['["reading"]', ""], ['["look","nope"]', "look"], ['["lists","lists",7]', "lists"]]) {
         await page.evaluate(r => localStorage.setItem("rp.settings.closed", r), raw); await reloaded(); await gear();
         const g = await stateOf(); await settingsTab(page, "sidebar"); const s = await stateOf(), docs = await groupsBy("documents");
@@ -565,7 +566,7 @@ try {
       const real = await stateOf(); await keyFocus(page, "#sgroup-text-btn-fake"); await page.keyboard.press("Enter"); await page.keyboard.press("Space"); await page.waitForTimeout(100);
       const after = await stateOf(), fake = await page.evaluate(() => { const f = document.getElementById("sgroup-text-btn-fake"); return [f.getAttribute("aria-expanded"), document.querySelector(".md-body .settings-group-body[data-rp-fake]").hidden]; });
       page.off("pageerror", note); await page.evaluate(() => document.querySelectorAll("[data-rp-fake]").forEach(e => e.remove()));
-      return { ok: real.open.startsWith("text=false") && after.open === real.open && after.stored === real.stored && fake.join() === "true,false" && !errors.length, got: [real.open, after.open, fake, errors] };
+      return { ok: real.open.split(",").includes("text=false") && after.open === real.open && after.stored === real.stored && fake.join() === "true,false" && !errors.length, got: [real.open, after.open, fake, errors] };
     });
     await attempt("on the Documents tab, Tab goes from the tab straight to Text size, where the Sidebar tab goes to a group header, and icon options keep their words as names", async () => {
       await gear(); await settingsTab(page, "sidebar"); await keyFocus(page, "#stab-sidebar"); await page.keyboard.press("Tab"); const header = (await active(page)).id;
@@ -576,7 +577,80 @@ try {
         await settingsTab(page, tab);
         for (const n of list) names.push(await page.locator("#settingsDialog").getByRole("button", { name: n, exact: true }).count());
       }
-      return { ok: header === "sgroup-text-btn" && stops.join() === "mdtext-1,mdtext1,mdWidth:narrow,mdWidth:normal" && names.join() === "1,1,1,1,1,1,1,1,1,1,1", got: [header, stops, names] };
+      return { ok: header === "sgroup-looks-btn" && stops.join() === "mdtext-1,mdtext1,mdWidth:narrow,mdWidth:normal" && names.join() === "1,1,1,1,1,1,1,1,1,1,1", got: [header, stops, names] };
+    });
+    // Changed settings, resets and Quick look (S-03 part 2), with real keys, in both forms. The attempt's cleanup closes Settings, and each check ends with the settings back at their defaults.
+    const resetAllByEnter = async () => { await keyFocus(page, "#settingsReset"); await page.keyboard.press("Enter"); await page.waitForTimeout(100); };
+    const prefsNow = keys => page.evaluate(ks => ks.map(k => PREFS[k]).join(), keys);
+    await attempt("on a changed group, Tab goes from its header to its Reset, Enter or Space restores that group only, and focus lands on the header", async () => {
+      const got = [];
+      for (const [form, key] of [["dock", "Enter"], ["popover", "Space"]]) {
+        if (!(await openAs(form))) return { ok: false, got: "not a " + form };
+        await page.evaluate(() => { Object.assign(PREFS, { density: "comfortable", treeScale: 1.1, zebra: true }); applyPrefs(); refreshSettings(); });
+        await settingsTab(page, "sidebar"); await keyFocus(page, "#sgroup-text-btn"); await page.keyboard.press("Tab");
+        const onReset = await page.evaluate(() => { const a = document.activeElement; return [a.dataset.resetGroup, a.textContent, a.getAttribute("aria-label")].join("|"); });
+        await page.keyboard.press(key); await page.waitForTimeout(100);
+        const after = await page.evaluate(() => ({ focus: document.activeElement.id, text: [PREFS.density, PREFS.treeScale].join(), zebra: PREFS.zebra, textReset: !!document.querySelector('[data-reset-group="text"]'), linesReset: !!document.querySelector('[data-reset-group="lines"]') }));
+        got.push([form, onReset, after.focus, after.text, after.zebra, after.textReset, after.linesReset]); await resetAllByEnter(); await shut();
+      }
+      return { ok: got.every(g => g.slice(1).join() === "text|Reset|Reset Text and spacing,sgroup-text-btn,default,1,true,false,true"), got };
+    });
+    await attempt("on a tab with no group headers, Tab reaches 'Reset <tab> (N)' just before Reset all, Enter restores the tab, and focus lands on the tab", async () => {
+      const got = [];
+      for (const form of ["dock", "popover"]) {
+        if (!(await openAs(form))) return { ok: false, got: "not a " + form };
+        await settingsTab(page, "documents"); const hiddenAt = await page.evaluate(() => document.getElementById("settingsResetTab").getClientRects().length);
+        await keyFocus(page, '#settingsBody [data-pref="mdWidth"][data-val="full"]'); await page.keyboard.press("Enter"); await page.waitForTimeout(100);
+        const text = await page.evaluate(() => document.getElementById("settingsResetTab").textContent);
+        await keyFocus(page, "#settingsResetTab"); await page.keyboard.press("Tab"); const next = (await settingsAt(page)).focus;
+        await keyFocus(page, "#settingsResetTab"); await page.keyboard.press("Enter"); await page.waitForTimeout(100);
+        const after = await page.evaluate(() => ({ focus: document.activeElement.id, width: PREFS.mdWidth, attr: document.documentElement.getAttribute("data-md-width"), shown: document.getElementById("settingsResetTab").getClientRects().length }));
+        got.push([form, hiddenAt, text, next, after.focus, after.width, after.attr, after.shown]); await shut();
+      }
+      return { ok: got.every(g => g.slice(1).join() === "0,Reset Documents (1),settingsReset,stab-documents,normal,normal,0"), got };
+    });
+    await attempt("Quick look buttons press with Enter and Space, show which look is on, keep focus, and set the five settings", async () => {
+      const got = [];
+      for (const form of ["dock", "popover"]) {
+        if (!(await openAs(form))) return { ok: false, got: "not a " + form };
+        await settingsTab(page, "sidebar");
+        const state = () => page.evaluate(() => ({ focus: document.activeElement.dataset.look, pressed: [...document.querySelectorAll("#settingsBody [data-look][aria-pressed=true]")].map(b => b.dataset.look).join(), five: ["indent", "density", "folderIcons", "zebra", "folderCounts"].map(k => PREFS[k]).join(), hint: document.querySelector("#settingsBody .settings-row .settings-hint").textContent.split(".")[0] }));
+        const start = await state();
+        await keyFocus(page, '#settingsBody [data-look="tidy"]'); await page.keyboard.press("Enter"); await page.waitForTimeout(80); const a = await state();
+        await keyFocus(page, '#settingsBody [data-look="detailed"]'); await page.keyboard.press("Space"); await page.waitForTimeout(80); const b = await state();
+        await page.evaluate(() => { PREFS.density = "default"; savePref("density"); applyPrefs(); refreshSettings(); }); const c = await state();
+        got.push([form, start.pressed, a.focus + ":" + a.pressed + ":" + a.five, b.focus + ":" + b.pressed + ":" + b.five, c.pressed === "" && c.hint === "Your own mix"]); await resetAllByEnter(); await shut();
+      }
+      return { ok: got.every(g => g.slice(1).join() === "balanced,tidy:tidy:compact,compact,false,false,false,detailed:detailed:default,comfortable,true,true,true,true"), got };
+    });
+    await attempt("Left and Right never step files from a Quick look button, a group's Reset or the footer's tab reset", async () => {
+      await open(page, "#/p/handbook/policies/office-supplies.md", () => document.getElementById("nextBtn"));
+      await gear(); const was = await routeOf(page), got = [];
+      await page.evaluate(() => { Object.assign(PREFS, { density: "comfortable", mdWidth: "full" }); applyPrefs(); refreshSettings(); });
+      await settingsTab(page, "sidebar");
+      for (const sel of ["#settingsBody [data-look]", "#settingsBody .settings-group-reset"]) { const focused = await keyFocus(page, sel); await press("ArrowRight", "ArrowLeft", "ArrowRight"); got.push(focused && (await routeOf(page)) === was); }
+      await settingsTab(page, "documents");
+      for (const sel of ["#settingsResetTab", "#settingsReset"]) { const focused = await keyFocus(page, sel); await press("ArrowRight", "ArrowLeft", "ArrowRight"); got.push(focused && (await routeOf(page)) === was); }
+      await resetAllByEnter();
+      return { ok: got.every(Boolean), got };
+    });
+    await attempt("a screen reader hears a changed tab, group and row, and the group's Reset by its own name", async () => {
+      await gear(); await page.evaluate(() => { Object.assign(PREFS, { density: "comfortable" }); applyPrefs(); refreshSettings(); }); await settingsTab(page, "sidebar");
+      const dlg = page.locator("#settingsDialog"), n = async (role, name, exact = true) => dlg.getByRole(role, { name, exact }).count();
+      const got = { tab: await n("tab", "Sidebar (changed)"), plainTab: await n("tab", "General"), group: await n("button", "Text and spacing (changed)"), reset: await n("button", "Reset Text and spacing"), row: await n("group", "Row density (changed)"), clean: await n("button", "Lines and stripes") };
+      await resetAllByEnter();
+      return { ok: Object.values(got).every(v => v === 1), got };
+    });
+    await attempt("Reset all keeps the dock side and closed groups, resets the rest, and the button reads Reset all", async () => {
+      if (!(await openAs("dock"))) return { ok: false, got: "not a dock" }; await settingsTab(page, "sidebar");
+      await keyFocus(page, "#settingsDockBtn"); await page.keyboard.press("Enter"); await page.waitForTimeout(100);
+      await keyFocus(page, "#sgroup-icons-btn"); await page.keyboard.press("Enter");
+      await page.evaluate(() => { Object.assign(PREFS, { density: "compact", zebra: true }); applyPrefs(); refreshSettings(); });
+      const label = await page.evaluate(() => document.getElementById("settingsReset").textContent);
+      await resetAllByEnter();
+      const got = await page.evaluate(() => ({ side: document.getElementById("settingsDock").classList.contains("right"), stored: localStorage.getItem("rp.settings.side"), closed: localStorage.getItem("rp.settings.closed"), icons: document.querySelector("#sgroup-icons-btn").getAttribute("aria-expanded"), density: PREFS.density, zebra: PREFS.zebra, dots: document.querySelectorAll("#settingsDialog .settings-dot").length }));
+      await keyFocus(page, "#settingsDockBtn"); await page.keyboard.press("Enter"); await page.waitForTimeout(100); // back to the left
+      return { ok: label === "Reset all" && got.side && got.stored === '"right"' && got.closed === '["icons"]' && got.icons === "false" && got.density === "default" && !got.zebra && !got.dots, got: [label, got] };
     });
     // Contrast of every label, hint and option in each tab, with washes and gradients blended over what is under them.
     await attempt("in both forms and themes, Settings text has 4.5:1 contrast, switches and the map's lit parts 3:1, and the panel is not the file panel's color", async () => {
@@ -612,7 +686,7 @@ try {
       const bad = [];
       for (const [form, w] of [["dock", 1440], ["popover", 1100]]) for (const theme of ["light", "dark"]) {
         await at(w); await page.evaluate(t => { PREFS.theme = t; applyTheme(); }, theme); await gear();
-        for (const [tab, count] of [["general", 2], ["sidebar", 5]]) {
+        for (const [tab, count] of [["general", 2], ["sidebar", 6]]) {
           await settingsTab(page, tab); const shown = await closeAll(); if (shown !== count) bad.push(`${form} ${theme} ${tab}: ${shown} summaries, not ${count}`);
           bad.push(...(await page.evaluate(SETTINGS_CONTRAST)).map(m => `${form} ${theme} ${tab}: ${m}`));
         }
@@ -626,13 +700,52 @@ try {
       for (const [form, w, nav] of [["dock", 1440, 300], ["popover", 1100, 300], ["popover", 1060, 200]]) {
         await at(w); await page.evaluate(n => { Object.assign(PREFS, { uiScale: 1.25, treeScale: 1.25, indent: "custom", density: "comfortable", zebra: true, folderIcons: true, wrapNames: true, defaultTab: "authors", recentDays: 90, sort: "updated" }); applyPrefs(); document.documentElement.style.setProperty("--nav-width", n + "px"); }, nav); await page.waitForTimeout(100);
         if ((await gear()).form !== form) bad.push(`not a ${form}`);
-        for (const [tab, count] of [["general", 2], ["sidebar", 5]]) {
+        for (const [tab, count] of [["general", 2], ["sidebar", 6]]) {
           await settingsTab(page, tab); const shown = await closeAll(); if (shown !== count) bad.push(`${form} ${tab}: ${shown} summaries, not ${count}`);
           bad.push(...(await page.evaluate(() => { const d = document.getElementById("settingsDialog"), b = d.getBoundingClientRect(); return [...d.querySelectorAll(".settings-group, .settings-group-btn, .settings-group-title, .settings-group-sum")].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || r.left < b.left || r.right > b.right + 0.5); }).map(e => e.className + " " + e.textContent.slice(0, 24)); })).map(t => `${form} ${tab}: ${t}`));
         }
         await shut(); await page.evaluate(() => { closedGroups.clear(); });
       }
       await page.evaluate(() => { Object.keys(PREF_SPEC).forEach(k => { PREFS[k] = PREF_SPEC[k][2]; }); applyPrefs(); });
+      return { ok: !bad.length, got: bad };
+    });
+    // The same measures with settings changed, which is when dots, group Reset buttons and the footer's tab reset exist.
+    const CHANGED = { uiScale: 1.1, density: "comfortable", zebra: true, folderIcons: true, singleKeys: false, mdWidth: "full", mdTheme: "dark", mdTextScale: 1.2 };
+    await attempt("with settings changed, dots have 3:1 contrast and Reset links and the footer's tab reset 4.5:1, on the tab bar, on a card and on the Documents rows, in both forms and themes", async () => {
+      const bad = [], seen = [];
+      for (const [form, w] of [["dock", 1440], ["popover", 1100]]) for (const theme of ["light", "dark"]) {
+        await at(w); await page.evaluate(([t, c]) => { PREFS.theme = t; applyTheme(); Object.assign(PREFS, c); applyPrefs(); applyMdReaderPrefs(); }, [theme, CHANGED]); if ((await gear()).form !== form) bad.push(`not a ${form}`);
+        for (const tab of ["general", "sidebar", "documents"]) {
+          await settingsTab(page, tab); await page.waitForTimeout(250);
+          const counts = await page.evaluate(() => ({ dots: document.querySelectorAll("#settingsDialog .settings-dot").length, resets: document.querySelectorAll("#settingsBody .settings-group-reset").length, foot: document.getElementById("settingsResetTab").getClientRects().length }));
+          if (counts.dots < 3 || (tab === "documents" ? !counts.foot : !counts.resets)) bad.push(`${form} ${theme} ${tab}: only ${JSON.stringify(counts)}`);
+          seen.push(counts.dots);
+          bad.push(...(await page.evaluate(SETTINGS_CONTRAST)).map(m => `${form} ${theme} ${tab}: ${m}`));
+        }
+        await resetAllByEnter(); await shut();
+      }
+      await page.evaluate(() => { PREFS.theme = "system"; applyTheme(); });
+      return { ok: !bad.length, got: bad };
+    });
+    await attempt("at XL interface text with settings changed, no tab, group header, Reset or footer button is clipped or runs past the panel, open or closed", async () => {
+      const bad = [];
+      for (const [form, w, nav] of [["dock", 1440, 300], ["popover", 1100, 300], ["popover", 1060, 200]]) {
+        await at(w); await page.evaluate(([n, c]) => { Object.assign(PREFS, c, { uiScale: 1.25, treeScale: 1.25, indent: "custom", wrapNames: true, defaultTab: "authors", recentDays: 90, sort: "updated", theme: "dark" }); applyPrefs(); applyTheme(); applyMdReaderPrefs(); document.documentElement.style.setProperty("--nav-width", n + "px"); }, [nav, CHANGED]); await page.waitForTimeout(100);
+        if ((await gear()).form !== form) bad.push(`not a ${form}`);
+        for (const tab of ["general", "sidebar", "documents"]) for (const closed of [false, true]) {
+          await settingsTab(page, tab); if (closed) await closeAll();
+          bad.push(...(await page.evaluate((tabName) => {
+            const d = document.getElementById("settingsDialog"), b = d.getBoundingClientRect(), body = document.getElementById("settingsBody");
+            // The parts under test must be there, or an empty page would pass.
+            const out = d.querySelectorAll(".settings-dot").length < 3 || (tabName === "documents" ? !document.getElementById("settingsResetTab").getClientRects().length : !body.querySelector(".settings-group-reset")) ? ["no dots or Reset buttons to measure"] : [];
+            out.push(...[...d.querySelectorAll(".settings-tab, .settings-group, .settings-group-head, .settings-group-btn, .settings-group-reset, .settings-modal-footer, .settings-reset-tab, .settings-reset")].filter(e => { const r = e.getBoundingClientRect(); return r.width && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || r.left < b.left - 0.5 || r.right > b.right + 0.5); }).map(e => e.className + " " + e.textContent.slice(0, 24)));
+            if (body.scrollWidth > body.clientWidth + 1) out.push("the body scrolls sideways");
+            return out;
+          }, tab)).map(t => `${form} ${nav}px ${tab}${closed ? " closed" : ""}: ${t}`));
+        }
+        await resetAllByEnter(); await shut(); await page.evaluate(() => { closedGroups.clear(); });
+      }
+      await page.evaluate(() => { Object.keys(PREF_SPEC).forEach(k => { PREFS[k] = PREF_SPEC[k][2]; }); applyPrefs(); applyTheme(); applyMdReaderPrefs(); });
       return { ok: !bad.length, got: bad };
     });
     // The file's links keep their names and lose their words when the header row runs out of room, as beside a docked panel.
@@ -1322,6 +1435,13 @@ try {
     await ring("Settings group header", "#settingsBody .settings-group-btn");
     await ring("Settings tab", "#stab-sidebar"); await ring("selected Settings tab", "#stab-general");
     await ring("Settings Dock button", "#settingsDockBtn"); await ring("Settings close button", "#settingsClose"); await ring("Settings Reset button", "#settingsReset");
+    // The controls that exist only while something differs, or that sit in the Sidebar's Quick look group.
+    await ring("pressed Quick look button", "#settingsBody [data-look].selected", async () => { await settingsTab(page, "sidebar"); });
+    await ring("Quick look button", "#settingsBody [data-look]:not(.selected)");
+    await ring("Settings group Reset button", "#settingsBody .settings-group-reset", async () => { await page.evaluate(() => { PREFS.density = "comfortable"; savePref("density"); applyPrefs(); refreshSettings(); }); });
+    await ring("Settings tab Reset button", "#settingsResetTab", async () => { await settingsTab(page, "documents"); await page.evaluate(() => { PREFS.mdWidth = "full"; savePref("mdWidth"); applyMdReaderPrefs(); refreshSettings(); }); });
+    await page.evaluate(() => { document.getElementById("settingsReset").click(); });
+    await settingsTab(page, "general");
     await page.keyboard.press("Escape");
     await open(page, "#/p/handbook/policies/tps-reports.md", () => document.querySelector(".md-footer button"));
     await ring("doc footer button", ".md-footer button:not([disabled])");
