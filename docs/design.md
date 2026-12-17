@@ -17,7 +17,7 @@ The screenshots use the Initech sample repo, with the demo's bar dismissed. They
 - **Menu items** show the ring on focus. The current item keeps its tint and has no ring, so the two never look the same.
 - **Text inputs** show the outset ring as well as their accent border.
 - **The width handle** shows a 2px accent stripe on focus. In forced-colors mode the stripe disappears, so the handle draws a `Highlight` outline instead.
-- **After a pointer press** in Settings, on the gear or in the doc footer, the focused button has no ring until the next key press. A `pointerdown` inside `#settingsDialog`, on `#settingsBtn` or inside a `.md-footer` adds the class `pointer-pressed` to the root, and any `keydown` removes it. While the class is set, `button:focus-visible` in those places has `outline: none`. Settings opened with a mouse therefore shows no ring on its selected tab, and closing it with a mouse shows none on the gear. Every other ring, and every ring after a key press, is unchanged.
+- **After a pointer press** in Settings, on the gear or in the doc footer, the focused button has no ring until the next key press. A `pointerdown` inside `#settingsDialog`, on `#settingsBtn` or inside a doc footer the viewer built (kept by reference, never found by class) adds the class `pointer-pressed` to the root, and any `keydown` removes it. While the class is set, `button:focus-visible` in those places has `outline: none`. Settings opened with a mouse therefore shows no ring on its selected tab, and closing it with a mouse shows none on the gear. Every other ring, and every ring after a key press, is unchanged.
 
 ## Screenshots
 

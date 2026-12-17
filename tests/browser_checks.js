@@ -527,6 +527,34 @@ window.rpChecks = async function rpChecks() {
           } finally { window.removeEventListener("error", note); made.forEach(e => e.remove()); allDefaults(); }
           return { ok: !got.length, got };
         });
+        grp("a document's element with the doc footer's class takes no clicks, no buttons and no focus, and the real footer still works", () => {
+          allDefaults(); const real = q(".doc-page > .md-footer"); if (!real) return { ok: false, got: "no doc footer on this page" };
+          const fake = document.createElement("div"); fake.className = "md-footer"; fake.dataset.full = "1"; q(".md-body").prepend(fake);
+          const mk = attrs => { const b = document.createElement("button"); Object.entries(attrs).forEach(([k, v]) => { b.dataset[k] = v; }); b.textContent = "x"; fake.append(b); return b; };
+          const snap = () => JSON.stringify([PREFS.mdWidth, PREFS.mdTheme, PREFS.mdTextScale, localStorage.getItem(KEYS.mdWidth), localStorage.getItem(KEYS.mdTheme), localStorage.getItem(KEYS.mdTextScale), document.documentElement.getAttribute("data-md-width")]);
+          try {
+            const before = snap(), made = [mk({ mdwidth: 'huge"]' }), mk({ mdwidth: "full" }), mk({ mdtheme: "dark" }), mk({ mdtext: "1" })], fakeHtml = fake.innerHTML, bad = [];
+            made.forEach(b => b.click()); if (snap() !== before) bad.push("a fake button changed a setting: " + snap());
+            const a = real.querySelector('[data-mdtext="1"]'); a.focus(); a.click();
+            if (PREFS.mdTextScale !== 1.2) bad.push("the real A+ did not step: " + PREFS.mdTextScale);
+            const inReal = document.activeElement && document.activeElement.closest(".md-footer") === real;
+            if (!inReal) bad.push("focus left the real footer for " + (document.activeElement && (document.activeElement.className || document.activeElement.tagName)));
+            if (fake.innerHTML !== fakeHtml) bad.push("the fake footer was filled in");
+            return { ok: !bad.length, got: bad };
+          } finally { fake.remove(); allDefaults(); }
+        });
+        grp("a document setting changed to a value outside its choices stays as it was", () => {
+          allDefaults(); const before = JSON.stringify([PREFS.mdWidth, PREFS.mdTheme, PREFS.mdTextScale]);
+          const results = ["huge", "__proto__", "constructor", ""].map(v => [changeDocPref("mdWidth", v), changeDocPref("mdTheme", v), changeDocPref("mdTextScale", v)].join());
+          const after = JSON.stringify([PREFS.mdWidth, PREFS.mdTheme, PREFS.mdTextScale]), good = changeDocPref("mdWidth", "full");
+          allDefaults();
+          return { ok: before === after && results.every(r => r === "false,false,false") && good === true && PREFS.mdWidth === "normal", got: [before, after, results] };
+        });
+        grp("the Quick look card names its group once: no second group and no hidden label inside it", () => {
+          allDefaults(); tabTo("sidebar"); const h = header("looks"), body = h && q("#settingsBody #" + h.getAttribute("aria-controls")), title = body && q("#" + body.getAttribute("aria-labelledby"));
+          const inner = body ? body.querySelectorAll("[role=group], [aria-labelledby], .sr-only") : [];
+          return { ok: !!body && body.getAttribute("role") === "group" && !!title && title.textContent === "Quick look" && !inner.length && qa("#settingsBody [data-look]").length === 3 && q("#settingsBody").textContent.split("Quick look").length === 2, got: [!!body, inner.length, title && title.textContent] };
+        });
       } finally { clearClosed(); settingsTabTo("sidebar"); }
     }
     const oneLine = k => new Set(qa(`#settingsBody [data-pref="${k}"]`).map(b => b.offsetTop)).size === 1;
@@ -964,7 +992,8 @@ window.rpChecks = async function rpChecks() {
       const dlg = q("#settingsDialog"), tracks = [], unnamed = [];
       for (const name of ["general", "sidebar", "documents"]) { // the labels are redrawn with each tab, so each tab is read while it shows
         settingsTabTo(name);
-        qa("#settingsBody .indent-track").forEach(t => { tracks.push(t); if (t.getAttribute("role") !== "group" || !named(t.getAttribute("aria-labelledby"))) unnamed.push(name); });
+        // The Quick look track is named by its card, whose body is already a group, so it is not a second group.
+        qa("#settingsBody .indent-track").forEach(t => { tracks.push(t); const card = t.querySelector("[data-look]") && t.closest("[role=group]"); if (card ? !named(card.getAttribute("aria-labelledby")) || t.hasAttribute("role") : t.getAttribute("role") !== "group" || !named(t.getAttribute("aria-labelledby"))) unnamed.push(name); });
       }
       settingsTabTo("general");
       check("settings dialog is named by its title", dlg && named(dlg.getAttribute("aria-labelledby")) === "Settings");

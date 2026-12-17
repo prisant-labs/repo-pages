@@ -341,6 +341,7 @@
   .settings-intro { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.65rem; padding: 0.55rem 0.6rem; border: 1px solid var(--nav-border); border-radius: 8px; background: var(--surface); }
   .settings-intro-text { flex: 1 1 9rem; min-width: 0; }
   .settings-intro p { font-size: calc(0.66rem * var(--ui-scale)); line-height: 1.45; color: var(--text); }
+  .settings-nowrap { white-space: nowrap; } /* the last word of a label and its changed dot, so the dot never stands alone on a line */
   .settings-keep { display: inline-block; } /* moves to the next line whole, and still wraps where it is wider than the panel */
   .settings-changes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.4rem; font-size: calc(0.6rem * var(--ui-scale)); color: var(--text-muted); }
   .settings-changes ul { display: contents; list-style: none; }
@@ -379,7 +380,7 @@
   .custom-indent-row[hidden] { display: none; }
   .custom-indent-label { font-size: calc(0.63rem * var(--ui-scale)); font-weight: 600; color: var(--text-muted); }
   .custom-indent-input-wrap { display: flex; align-items: center; gap: 0.25rem; }
-  .custom-indent-input-wrap input { width: 54px; padding: 0.18rem 0.35rem; border: 1px solid var(--nav-border); border-radius: 4px; font-size: calc(0.68rem * var(--ui-scale)); font-family: inherit; background: var(--input-bg); color: var(--text); outline: none; text-align: right; }
+  .custom-indent-input-wrap input { width: calc(3.4rem * var(--ui-scale)); padding: 0.18rem 0.35rem; border: 1px solid var(--nav-border); border-radius: 4px; font-size: calc(0.68rem * var(--ui-scale)); font-family: inherit; background: var(--input-bg); color: var(--text); outline: none; text-align: right; }
   .custom-indent-input-wrap input:focus { border-color: var(--accent); }
   .custom-indent-unit { font-size: calc(0.63rem * var(--ui-scale)); color: var(--text-muted); }
   .settings-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
@@ -2342,11 +2343,14 @@ function docMeta(f) {
 
 // Render a file into the main body. Async: content arrives after the frame is drawn.
 async function renderFile(f, body, token) {
+  docFooters = [];
   if (f.ext === "html") {
     const sandbox = CONFIG.sandboxHtml ? ` sandbox="allow-scripts allow-forms allow-popups"` : "";
-    const notes = f.pair && state.notesMode === "sidebar" ? `<aside class="notes-side ${docThemeClass()}"><div class="notes-inner"><div class="md-body" id="notesSlot"><div class="loading">Loading notes...</div></div></div><div class="md-footer" data-full="0"></div></aside>` : "";
+    const notes = f.pair && state.notesMode === "sidebar" ? `<aside class="notes-side ${docThemeClass()}"><div class="notes-inner"><div class="md-body" id="notesSlot"><div class="loading">Loading notes...</div></div></div><div class="md-footer"></div></aside>` : "";
     body.innerHTML = `<div class="html-split"><div class="html-frame-wrap"><iframe id="htmlFrame" title="${esc(f.name)}"${sandbox}></iframe></div>${notes}</div>`;
     $("#htmlFrame").src = fileUrl(f.path);
+    // The footers are found in the frame the viewer just built, before any file text exists, and kept by reference.
+    docFooters = [...body.querySelectorAll(":scope > .html-split > .notes-side > .md-footer")].map(el => ({ el, full: false }));
     renderFooters();
     if (notes) {
       const pf = BY_PATH[f.pair];
@@ -2377,7 +2381,8 @@ async function renderFile(f, body, token) {
     const r = await renderMd(src, f.dir);
     if (token !== routeToken) return;
     const toc = r.toc.length > 1 ? `<nav class="toc ${state.tocOn ? "" : "hidden"}" aria-label="On this page"><div class="toc-head" aria-hidden="true">On this page</div>${r.toc.map(t => `<a class="l${t.lv}" href="${esc(pageHref(f.path))}#${t.id}" data-anchor="${t.id}">${esc(t.text)}</a>`).join("")}</nav>` : "";
-    body.innerHTML = `<div class="doc-page ${docThemeClass()}"><div class="doc-wrap"><article class="md-body">${docMeta(f)}</article>${toc}</div><div class="md-footer" data-full="1"></div></div>`;
+    body.innerHTML = `<div class="doc-page ${docThemeClass()}"><div class="doc-wrap"><article class="md-body">${docMeta(f)}</article>${toc}</div><div class="md-footer"></div></div>`;
+    docFooters = [...body.querySelectorAll(":scope > .doc-page > .md-footer")].map(el => ({ el, full: true })); // before the file's text is appended
     body.querySelector("article").append(...r.node.childNodes);
     drawDiagrams(body.querySelector("article"));
     renderFooters();
@@ -2435,7 +2440,10 @@ function footerHtml(fullPage) {
     `<button title="Light" aria-label="Light document" aria-pressed="${!dark}" class="${!dark ? "active" : ""}" data-mdtheme="light">&#9788;</button>` +
     `<button title="Dark" aria-label="Dark document" aria-pressed="${dark}" class="${dark ? "active" : ""}" data-mdtheme="dark">&#9790;</button></span>`;
 }
-function renderFooters() { document.querySelectorAll(".md-footer").forEach(el => el.innerHTML = footerHtml(el.dataset.full === "1")); }
+// The doc footers the viewer built for the page on screen. Rendered Markdown can create an element with the same class
+// and data attributes, so the footers are kept here by reference and nothing is found by class at run time.
+let docFooters = [];
+function renderFooters() { docFooters.forEach(f => { if (f.el.isConnected) f.el.innerHTML = footerHtml(f.full); }); }
 // Run a change that reflows the document without losing the reader's place: the block at the top of
 // the view keeps the same fraction of itself above the view, so a growing table does not push the text down.
 function keepMdReadingPosition(change) {
@@ -2449,30 +2457,33 @@ function keepMdReadingPosition(change) {
 }
 // Set a document preference, keep the reader's place, and redraw every doc footer to show it.
 function changeDocPref(k, v) {
+  if (!own(PREF_SPEC, k) || !PREF_SPEC[k][1](v)) return false;
   keepMdReadingPosition(() => { PREFS[k] = v; savePref(k); applyMdReaderPrefs(); applyDocTheme(); });
   renderFooters();
+  return true;
 }
 // Focus the first enabled match. A+ or A− at its limit is disabled, so focus moves to the other one rather than to the page.
 const focusEnabled = (box, selector, fallback) => { const b = [selector, fallback].map(s => s && [...box.querySelectorAll(s)].find(x => !x.disabled)).find(Boolean); if (b) b.focus(); };
 document.addEventListener("click", e => {
-  const b = e.target.closest(".md-footer button"); if (!b) return;
+  const b = e.target.closest("button"), foot = b && docFooters.find(f => f.el.isConnected && f.el.contains(b));
+  if (!foot) return; // only a button inside a footer the viewer built, never a lookalike in a document
   let sel;
   if (b.dataset.mdtext) {
-    const next = mdTextNext(Number(b.dataset.mdtext)); if (next === undefined) return;
-    changeDocPref("mdTextScale", next); sel = `[data-mdtext="${b.dataset.mdtext}"]`;
+    const dir = Number(b.dataset.mdtext), next = mdTextNext(dir); if (!(dir === 1 || dir === -1) || next === undefined) return;
+    changeDocPref("mdTextScale", next); sel = `[data-mdtext="${dir}"]`;
   } else if (b.dataset.mdwidth) {
-    changeDocPref("mdWidth", b.dataset.mdwidth); sel = `[data-mdwidth="${b.dataset.mdwidth}"]`;
+    const pick = b.dataset.mdwidth; if (!changeDocPref("mdWidth", pick)) return; sel = `[data-mdwidth="${pick}"]`;
   } else if (b.dataset.mdtheme) {
     // Picking the theme the interface already has goes back to "match".
-    const pick = b.dataset.mdtheme;
+    const pick = b.dataset.mdtheme; if (!PREF_SPEC.mdTheme[1](pick)) return;
     changeDocPref("mdTheme", pick === (isDarkUi() ? "dark" : "light") ? "match" : pick); sel = `[data-mdtheme="${pick}"]`;
   } else return;
-  focusEnabled(document, ".md-footer " + sel, ".md-footer [data-mdtext]");
+  focusEnabled(foot.el, sel, "[data-mdtext]");
   refreshSettings();
 });
 
 // A pointer press in Settings, on the gear that opens it or in a doc footer: hide the ring on the redrawn control until the next key press.
-document.addEventListener("pointerdown", e => document.documentElement.classList.toggle("pointer-pressed", settingsDialog.contains(e.target) || settingsBtn.contains(e.target) || !!e.target.closest(".md-footer")), true);
+document.addEventListener("pointerdown", e => document.documentElement.classList.toggle("pointer-pressed", settingsDialog.contains(e.target) || settingsBtn.contains(e.target) || docFooters.some(f => f.el.contains(e.target))), true);
 document.addEventListener("keydown", () => document.documentElement.classList.remove("pointer-pressed"), true);
 
 // The page area is the width beside the file panel and a docked Settings panel: the whole window when there is neither.
@@ -2587,11 +2598,12 @@ function settingSeg(k, choices) {
 }
 // Each row of options is a group named by its label, so a screen reader says "Row density, Compact" and not just "Compact".
 let settingRowSeq = 0;
+const labelWithDot = (label, dot) => dot ? label.replace(/(\S+)$/, m => `<span class="settings-nowrap">${m}${dot}</span>`) : label;
 const settingRow = (label, control, opts = {}) => {
   const id = "srow-" + ++settingRowSeq;
-  return `<div class="settings-row"><div class="settings-label-row"><span class="settings-label" id="${id}">${label}${opts.dot || ""}</span>${opts.value ? `<span class="settings-value">${opts.value}</span>` : ""}</div>${control.replace('<div class="indent-track', `<div role="group" aria-labelledby="${id}" class="indent-track`)}${opts.hint ? `<div class="settings-hint">${opts.hint}</div>` : ""}</div>`;
+  return `<div class="settings-row"><div class="settings-label-row"><span class="settings-label" id="${id}">${labelWithDot(label, opts.dot)}</span>${opts.value ? `<span class="settings-value">${opts.value}</span>` : ""}</div>${control.replace('<div class="indent-track', `<div role="group" aria-labelledby="${id}" class="indent-track`)}${opts.hint ? `<div class="settings-hint">${opts.hint}</div>` : ""}</div>`;
 };
-const settingToggle = (k, label, hint, dot) => `<div class="settings-toggle-row"><span class="settings-toggle-name" id="lbl-${k}">${label}${dot || ""}</span><button class="settings-toggle ${PREFS[k] ? "on" : ""}" data-toggle="${k}" role="switch" aria-checked="${PREFS[k]}" aria-labelledby="lbl-${k}"></button></div>${hint ? `<div class="settings-hint">${hint}</div>` : ""}`;
+const settingToggle = (k, label, hint, dot) => `<div class="settings-toggle-row"><span class="settings-toggle-name" id="lbl-${k}">${labelWithDot(label, dot)}</span><button class="settings-toggle ${PREFS[k] ? "on" : ""}" data-toggle="${k}" role="switch" aria-checked="${PREFS[k]}" aria-labelledby="lbl-${k}"></button></div>${hint ? `<div class="settings-hint">${hint}</div>` : ""}`;
 const settingSub = rows => `<div class="settings-sub">${rows}</div>`;
 const SINGLE_KEYS_HINT = "<kbd>/</kbd> finds files, <kbd>?</kbd> lists the files in this folder, <kbd>[</kbd> hides or shows the panel and <kbd>t</kbd> moves to the file tree. Ctrl+K and Cmd+K find files either way.";
 
@@ -2644,8 +2656,9 @@ const SETTING_ITEMS = {
   looks: {
     keys: [], say: () => { const k = lookNow(); return k ? LOOKS[k].label : "Your own mix"; },
     row: () => {
-      const on = lookNow(), id = "srow-" + ++settingRowSeq;
-      return `<div class="settings-row"><span class="sr-only" id="${id}">Quick look</span><div role="group" aria-labelledby="${id}" class="indent-track">${Object.keys(LOOKS).map(k => `<button class="indent-opt${k === on ? " selected" : ""}" data-look="${k}" aria-pressed="${k === on}" title="${LOOKS[k].about}">${LOOKS[k].label}</button>`).join("")}</div>`
+      const on = lookNow();
+      // The card body is already a group named Quick look, so the track adds no second name.
+      return `<div class="settings-row"><div class="indent-track">${Object.keys(LOOKS).map(k => `<button class="indent-opt${k === on ? " selected" : ""}" data-look="${k}" aria-pressed="${k === on}" title="${LOOKS[k].about}">${LOOKS[k].label}</button>`).join("")}</div>`
         + `<div class="settings-hint">${on ? LOOKS[on].about : "Your own mix"}. Each look sets five settings in the groups below, and each of them stays available on its own.</div></div>`;
     }
   },

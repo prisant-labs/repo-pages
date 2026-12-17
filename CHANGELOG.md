@@ -24,6 +24,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 ### Fixed
 
 - **A document can no longer disturb the sidebar's tabs or type filter.** Rendered Markdown can contain an element with the same class as a sidebar tab or a type filter button. The viewer used to search the whole page for those classes each time, so such an element could be marked selected or named as the file list's label. It now reads the real buttons once, from inside the file panel.
+- **A document can no longer take over the doc footer.** Rendered Markdown can contain an element with the footer's class and buttons with its data attributes. The viewer used to find footers by that class each time, so a fake button could store a bad Width value, a fake footer was filled with real buttons, and pressing A+ could move focus into it. The viewer now keeps the footers it built, ignores clicks anywhere else, and checks every document value against its list of choices before storing it.
+- **The Quick look card is named once for a screen reader.** It used to be announced three times, from the card, a hidden label and a second group around its buttons.
+- **A changed dot no longer wraps onto a line by itself.** When a setting's name wraps at large interface text, its last word and the dot move together.
+- **The custom indentation field shows all of "1.25" at large interface text.** Its width now scales with the interface text size instead of staying at 54px.
 
 ## [1.6.0] - 2026-12-12
 

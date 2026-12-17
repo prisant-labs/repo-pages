@@ -748,6 +748,40 @@ try {
       await page.evaluate(() => { Object.keys(PREF_SPEC).forEach(k => { PREFS[k] = PREF_SPEC[k][2]; }); applyPrefs(); applyTheme(); applyMdReaderPrefs(); });
       return { ok: !bad.length, got: bad };
     });
+    await attempt("at XL interface text the custom indentation field shows its whole value, and a changed dot stays on the line of its label's last word when the label wraps", async () => {
+      const bad = [];
+      for (const [w, nav] of [[1440, 300], [1060, 200], [360, 300]]) {
+        await at(w); await page.evaluate(([n, c]) => { Object.assign(PREFS, c, { uiScale: 1.25, indent: "custom", indentCustom: 1.25, zebra: true, folderIcons: true, typeBadges: false, folderCounts: false, guideLines: false, wrapNames: true, singleKeys: false }); applyPrefs(); applyTheme(); applyMdReaderPrefs(); document.documentElement.style.setProperty("--nav-width", n + "px"); }, [nav, CHANGED]); await page.waitForTimeout(100);
+        await page.evaluate(() => { document.getElementById("settingsBtn").click(); });
+        for (const tab of ["general", "sidebar"]) {
+          await settingsTab(page, tab);
+          bad.push(...(await page.evaluate((tabName) => {
+            const out = [], d = document.getElementById("settingsDialog");
+            const input = d.querySelector("#customIndentInput");
+            if (tabName === "sidebar") { if (!input) out.push("no custom indentation field to measure"); else if (input.scrollWidth > input.clientWidth) out.push(`the indentation field clips its value: ${input.scrollWidth} > ${input.clientWidth}`); }
+            // Squeeze each label to the width of its words, so the dot cannot follow on the same line, then see where the dot lands.
+            const labels = [...d.querySelectorAll(".settings-label, .settings-toggle-name")].filter(l => l.querySelector(".settings-dot") && /\S+\s+\S+/.test(l.textContent.replace(/\(changed\)/, "")));
+            if (!labels.length && tabName === "sidebar") out.push("no label with a dot to measure");
+            for (const l of labels) {
+              const own = []; const walk = document.createTreeWalker(l, NodeFilter.SHOW_TEXT);
+              for (let n; (n = walk.nextNode());) if (!n.parentElement.closest(".sr-only") && n.data.trim()) own.push(n);
+              const last = own[own.length - 1], r = document.createRange();
+              const saved = l.getAttribute("style"); l.style.display = "inline-block"; l.style.whiteSpace = "nowrap";
+              r.setStart(own[0], 0); r.setEnd(last, last.data.length); const textWidth = r.getBoundingClientRect().width;
+              l.style.whiteSpace = ""; l.style.maxWidth = Math.ceil(textWidth + 1) + "px";
+              const word = last.data.match(/\S+\s*$/); r.setStart(last, last.data.length - word[0].length); r.setEnd(last, last.data.length);
+              const wr = r.getBoundingClientRect(), dr = l.querySelector(".settings-dot").getBoundingClientRect(), mid = dr.top + dr.height / 2;
+              if (!(mid >= wr.top - 1 && mid <= wr.bottom + 1)) out.push(`the dot after "${own.map(n => n.data).join("").trim()}" is on its own line`);
+              if (saved === null) l.removeAttribute("style"); else l.setAttribute("style", saved);
+            }
+            return out;
+          }, tab)).map(t => `${w}px ${tab}: ${t}`));
+        }
+        await resetAllByEnter(); await shut();
+      }
+      await page.evaluate(() => { Object.keys(PREF_SPEC).forEach(k => { PREFS[k] = PREF_SPEC[k][2]; }); applyPrefs(); applyTheme(); applyMdReaderPrefs(); });
+      return { ok: !bad.length, got: bad };
+    });
     // The file's links keep their names and lose their words when the header row runs out of room, as beside a docked panel.
     await attempt("the second header row never runs past a 600px page area, and its links keep their names", async () => {
       const got = [];
