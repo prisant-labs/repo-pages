@@ -428,6 +428,16 @@ try {
       const next = await press("Tab");
       return { ok: seen.join() === "documents,general,sidebar,documents,general" && route.includes("tps-reports") && stops === 1 && next.inside && !next.focus.startsWith("stab-"), got: [seen, route, stops, next.focus] };
     });
+    await attempt("the keys in the Settings tabs and the sidebar tabs never reach a document's element with the same class", async () => {
+      await page.evaluate(() => { for (const [c, k] of [["settings-tab", "stab"], ["nav-tab", "view"]]) { const b = document.createElement("button"); b.className = c; b.dataset[k] = "bogus"; b.dataset.rpFake = ""; document.querySelector(".md-body").append(b); } });
+      const errors = [], note = e => errors.push(e.message); page.on("pageerror", note);
+      await gear(); const settings = [(await press("ArrowLeft")).focus, (await press("Home", "End")).focus];
+      await page.evaluate(() => { closeSettings(); document.querySelector('.nav-tab[data-view="folders"]').focus(); });
+      const nav = []; for (const k of ["ArrowLeft", "Home", "End"]) { await page.keyboard.press(k); nav.push(await page.evaluate(() => !!document.activeElement.closest(".nav-tabs"))); }
+      page.off("pageerror", note);
+      await page.evaluate(() => { document.querySelectorAll("[data-rp-fake]").forEach(b => b.remove()); settingsTab = "general"; renderSettings(); document.querySelector('.nav-tab[data-view="folders"]').click(); });
+      return { ok: settings.join() === "stab-documents,stab-documents" && nav.every(Boolean) && !errors.length, got: [settings, nav, errors] };
+    });
     await attempt("a docked panel stays open across files, and the tab is kept until the page reloads", async () => {
       await gear(); await press("End");
       await page.evaluate(() => document.querySelector('#navView [data-file="handbook/policies/README.md"]').click()); await page.waitForTimeout(250);

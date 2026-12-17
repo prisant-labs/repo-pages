@@ -3226,8 +3226,9 @@ function syncNavTabs() {
   document.querySelectorAll(".nav-tab").forEach(t => { const on = t.dataset.view === state.view; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; if (on) $("#navView").setAttribute("aria-labelledby", t.id); });
 }
 // A tab list's keys: Left and Right wrap, Home and End go to the ends, and a moved-to tab is selected at once. Left and Right never step files from here.
+// Only tabs inside the list that got the key count, because rendered Markdown can hold the same classes.
 function tabKeys(e, selector, select) {
-  const tabs = [...document.querySelectorAll(selector)], i = tabs.indexOf(document.activeElement);
+  const tabs = [...e.currentTarget.querySelectorAll(selector)], i = tabs.indexOf(document.activeElement);
   if (i < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const n = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
   if (n === undefined) return;
