@@ -34,7 +34,7 @@ The demo bar's "Take the tour" button opens First day at Initech: six counted st
 
 **The build fails on a dead route.** Before it replays a commit, `build_demo.py` checks every `path` against the files in `initech/`, and it checks them again against the files the generator built. A stop that names a file the sample no longer has stops the build with the stop's id and the path. If you rename a sample file, rename it in `tour.json` too. The same check stops the build for a `route` of another form, a folder the sample does not have, and an unknown `spot` or `action`.
 
-To try a change to the stops without touching the real list, build with `--tour <copy of tour.json>`. `node tests/run_tour_checks.mjs` checks the result.
+To try a change to the stops without touching the real list, build with `--tour <copy of tour.json>`. Then run `node tests/run_tour_checks.mjs`, which checks the demo in `_site`. Give an ordinary build's folder as a second argument, as `CONTRIBUTING.md` does, to check that it has no tour as well. A run that passes prints the browser engine, the folder and `{"pass":N,"fail":[]}`, and exits 0. A run that fails names each failed check under `fail`, with the stop it was testing, and exits 1.
 
 ## Changing the sample
 

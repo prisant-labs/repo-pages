@@ -100,7 +100,7 @@ Things to try:
 2. Turn on **Alternating row colors** and **Folder icons**, then open and close some folders.
 3. Open `projects/y2k-remediation/notes/standups/day-03.md` and press `?` to open the jump list.
 4. Open `data/tps-reports-filed.csv` and sort a column.
-5. Press **Take the tour** in the demo bar for a guided walk through six stops. The tour points at each control and clicks nothing for you.
+5. Press **Take the tour** in the demo bar for a guided walk through six stops, an optional extra-credit stop and a last card. The tour points at each control and clicks nothing for you, and Escape closes it.
 
 To build the same page yourself, run these commands in a terminal. They clone this repository and build the page inside the clone. They need `git` and Python 3.10 or later, and nothing else.
 
