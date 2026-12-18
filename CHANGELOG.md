@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- **`marked` is now 18.4.1.** The vendored Markdown library moves up from 18.4.0. Upstream fixes 12 parsing edge cases and four problems outside parsing. Among the parsing fixes, raw HTML blocks and autolinks are read more strictly, lists keep lazy lines that follow indented text, and only an ASCII space or tab after `#` opens a heading, which is how the generator's heading scan already reads it. Upstream does not call the release a security fix. All 78 Markdown files in this repository, including the Initech sample, render the same HTML under both versions, and the heading cases in `tests/heading-cases.json` still match. The license file is unchanged, and no site needs any change.
+
 ## [1.7.0] - 2026-12-17
 
 This release changes how a reader works with Settings. Settings docks beside the file panel, in three tabs, with its rows grouped in cards that open and close. A dot marks every setting that differs from its default, each group has its own Reset, and Quick look sets the tree's look in one click. Two fixes stop a rendered document from disturbing the sidebar's tabs, its type filter or the doc footer. The demo also gains a guided tour, which built sites do not get. No action input or config key changed, and stored reader settings keep their keys and values.
