@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-18
+
+This patch updates the vendored Markdown library, `marked`, from 18.4.0 to 18.4.1. No action input, config key or reader setting changed, and every Markdown file in this repository renders the same HTML as before.
+
 ### Changed
 
 - **`marked` is now 18.4.1.** The vendored Markdown library moves up from 18.4.0. Upstream fixes 12 parsing edge cases and four problems outside parsing. Among the parsing fixes, raw HTML blocks and autolinks are read more strictly, lists keep lazy lines that follow indented text, and only an ASCII space or tab after `#` opens a heading, which is how the generator's heading scan already reads it. Upstream does not call the release a security fix. All 78 Markdown files in this repository, including the Initech sample, render the same HTML under both versions, and the heading cases in `tests/heading-cases.json` still match. The license file is unchanged, and no site needs any change.
