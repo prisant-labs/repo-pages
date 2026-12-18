@@ -119,6 +119,8 @@ A setting is changed when its value differs from its default in the registry, th
 
 Reset does not switch the active tab. Start on tab takes effect on the next page load.
 
+When the viewer looks wrong after a change, Reset all is the way back: it restores every setting, and no setting survives it. A dot that stays after a Reset means a sub-option still differs, so look for the dot on that sub-option's row. A browser that blocks storage shows the defaults on every visit, and the panel still works for that visit.
+
 ### Quick look
 
 Quick look is the Sidebar's first group. It offers three buttons, Tidy, Balanced and Detailed. Each sets five tree settings at once, and every one of the five stays a setting on its own in the groups below.
@@ -299,7 +301,7 @@ These preferences are not rows in Settings. Reset does not touch them.
 | Sidebar collapsed | true, false | false (docked) | `[` toggles it. The viewer restores it without the slide animation |
 | Sidebar width | Pixels, 200 to 550 | 300 | Drag the sidebar edge to resize. Left and Right arrow keys on the focused edge move it 20px a press, and a double-click resets it |
 | Settings side | `left`, `right` | `left` | Where a docked Settings panel sits beside the file panel. The Dock button changes it. Any other stored value gives `left` |
-| Closed Settings groups | List of group names: `look`, `keyboard`, `looks`, `text`, `lines`, `icons`, `order`, `lists` | Empty, so every group is open | The groups the reader closed in Settings. The viewer keeps only names of groups that have a header, so Documents' group, an unknown name or a value that is not a list is dropped, and the groups then open. Reset does not reopen them |
+| Closed Settings groups | List of group names: `look`, `keyboard`, `looks`, `text`, `lines`, `icons`, `order`, `lists` | Empty, so every group is open | The groups the reader closed in Settings. The names stand for the groups Look, Keyboard, Quick look, Text and spacing, Lines and stripes, Icons and badges, Order and names, and Lists, in that order, so `looks` is Quick look. The viewer keeps only names of groups that have a header, so Documents' group, an unknown name or a value that is not a list is dropped, and the groups then open. Reset does not reopen them |
 | Open folders | Set of folder paths | Top-level folders open on first visit | Restored on return visits |
 | Notes mode | `hide`, `sidebar` | `hide` | The default for any file with paired notes |
 | History | List of recently viewed files | Empty | Shown in the History tab, with "Clear history". Each stored entry is checked before use |
