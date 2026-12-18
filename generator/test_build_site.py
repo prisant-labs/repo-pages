@@ -651,7 +651,7 @@ class MarkdownScanTests(unittest.TestCase):
         self.assertEqual(self.heads("﻿---\na: b\n---\n# T\n"), [(1, "T", 4)])
 
     def test_setext_matches_marked(self):
-        # Reference results from marked 18.4.1, which the browser checks compare against.
+        # Reference results from marked 18.4.2, which the browser checks compare against.
         self.assertEqual(self.heads("Foo\n---\nBar\n===\n"), [(2, "Foo", 1), (1, "Bar", 3)])
         self.assertEqual(self.heads("Foo\n--\n"), [(2, "Foo", 1)])
         self.assertEqual(self.heads("   Foo\n   ===\n"), [(1, "Foo", 1)])
