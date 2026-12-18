@@ -26,6 +26,8 @@
     {"md": "Foo\n2. bar\n---\n\n# Next", "headings": [[2, "Foo 2. bar"], [1, "Next"]]},
     {"md": "- Foo\n  2. bar\n  ---", "headings": [[2, "Foo 2. bar"]]},
     {"md": "1. a\n2. b\n---\n\n# Next", "headings": [[1, "Next"]]},
-    {"md": "Foo\n01. bar\n---\n\n# Next", "headings": [[1, "Next"]]}
+    {"md": "Foo\n01. bar\n---\n\n# Next", "headings": [[1, "Next"]]},
+    {"md": "> Foo\n2. bar\n    ---\n\n# Next", "headings": [[2, "bar"], [1, "Next"]]},
+    {"md": "- > Foo\n  2. bar\n      ---", "headings": [[2, "bar"]]}
   ]
 }

@@ -10,7 +10,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Fixed
 
-- **The generator's heading scan reads a numbered line that does not start at 1 the way `marked` 18.4.2 does.** Under a paragraph line, such a line is more of the paragraph, so the scan no longer ends the paragraph there. Heading links and search results then count the same headings as the page. Four new cases in `tests/heading-cases.json` hold the scan and `marked` to this.
+- **The generator's heading scan reads a numbered line that does not start at 1 the way `marked` 18.4.2 does.** Under a paragraph line in the same block quote and list item, such a line is more of the paragraph, so the scan no longer ends the paragraph there. A numbered line that leaves the paragraph's quote or item still starts a new list. Heading links and search results then count the same headings as the page. Six new cases in `tests/heading-cases.json` hold the scan and `marked` to this.
 
 ## [1.7.1] - 2026-12-18
 

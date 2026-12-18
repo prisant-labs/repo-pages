@@ -923,9 +923,10 @@ def scan_markdown(text: str) -> dict:
             continue
         item = LIST_ITEM.match(line)
         body_item = LIST_ITEM.match(body)
-        later = LATER_ITEM.match(body) if block and body_item and indent >= list_col else None
+        # Only in the paragraph's own container: a line that leaves its quote or its list item starts a new list.
+        later = LATER_ITEM.match(body) if block and body_item and indent >= list_col and qd == block_qd else None
         if later and int(later.group(1)) != 1:
-            item = body_item = None  # in the paragraph's own container, "2. text" continues the paragraph
+            item = body_item = None  # "2. text" cannot interrupt a paragraph, so it continues it
         if not block and not body_item and (indent < list_col or lead < list_qd):
             if was_gap and lead >= list_qd and not hold:
                 hold = list_col  # marked keeps the text after a quote's bare ">" in the item, however little it is indented
