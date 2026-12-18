@@ -20,14 +20,23 @@
    Set RP_BROWSER_CHANNEL (for example chrome) to use an installed browser instead, but not msedge: installed
    Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync their browser
    data into it.
-   Set RP_BROWSER_ENGINE (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both. */
+   Set RP_BROWSER_ENGINE (firefox or webkit) to use another engine. tests/browser_engine.mjs reads both.
+   In WebKit, Tab skips links by default, as in Safari, so the runner gives every link tabindex="0" there,
+   scrolls each element it focuses into view, and skips the middle-click check by name.
+   Set RP_VERBOSE=1 to print each check as it runs, which shows where a run stopped. */
 import { createServer } from "node:http";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, normalize, resolve } from "node:path";
 import { engine, launch } from "./browser_engine.mjs";
 
 const target = process.argv[2] || "_site";
 const isUrl = /^https?:\/\//.test(target);
+if (!isUrl && !existsSync(join(target, "index.html"))) {
+  console.error(`${target} has no index.html. Build the demo there first, or name the folder that holds it, such as _site/demo.`);
+  process.exit(2);
+}
+const verbose = process.env.RP_VERBOSE === "1";
 
 function serve(folder) {
   const root = resolve(folder);
@@ -47,12 +56,15 @@ function serve(folder) {
 }
 
 const res = { pass: 0, fail: [], skip: [] };
-const check = (name, ok, detail) => { if (ok) res.pass++; else res.fail.push(detail === undefined ? name : `${name}: ${detail}`); };
+const check = (name, ok, detail) => {
+  if (verbose) console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok || detail === undefined ? "" : `: ${detail}`}`);
+  if (ok) res.pass++; else res.fail.push(detail === undefined ? name : `${name}: ${detail}`);
+};
 
 const server = isUrl ? null : await serve(target);
 const base = isUrl ? target.replace(/\/?$/, "/") : `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
-const pageErrors = [];
+const pageErrors = [], windowErrors = [];
 
 // Helpers that run in the page
 const active = page => page.evaluate(() => { const a = document.activeElement; return { id: a.id, inPanel: !!a.closest("#navPanel"), inPop: !!a.closest("#infoPopover"), inMenu: !!a.closest("#menu"), inView: !!a.closest("#navView"), tag: a.tagName }; });
@@ -66,7 +78,9 @@ async function open(page, hash, ready) {
 async function keyFocus(page, selector) {
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.keyboard.press("Shift");
-  return page.evaluate(s => { const el = document.querySelector(s); if (!el) return false; el.focus(); return document.activeElement === el; }, selector);
+  // WebKit does not scroll an element that focus() moves to into view inside a scrolling box, so its ring reads as clipped.
+  return page.evaluate(([s, scroll]) => { const el = document.querySelector(s); if (!el) return false; el.focus();
+    if (scroll) el.scrollIntoView({ block: "center", inline: "center" }); return document.activeElement === el; }, [selector, engine === "webkit"]);
 }
 // The Tab stop just before the header: the second skip link, or on the demo the demo bar's Dismiss button,
 // because the bar sits between the skip links and the layout.
@@ -131,8 +145,20 @@ const SETTINGS_CONTRAST = () => {
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // An error event that is not an uncaught exception, such as a ResizeObserver loop, raises no page error in Chromium.
+  await ctx.exposeFunction("__rpWindowError", m => windowErrors.push(m));
+  await ctx.addInitScript(() => window.addEventListener("error", e => window.__rpWindowError(String(e.message))));
+  // WebKit's Tab skips links unless they have a tabindex, so the Tab-order checks give every link one there.
+  if (engine === "webkit") await ctx.addInitScript(() => {
+    const mark = a => { if (!a.hasAttribute("tabindex")) a.setAttribute("tabindex", "0"); };
+    const sweep = n => { if (n.nodeType !== 1) return; if (n.matches("a[href]")) mark(n); n.querySelectorAll("a[href]").forEach(mark); };
+    new MutationObserver(ms => { for (const m of ms) {
+      m.addedNodes.forEach(sweep);
+      if (m.type === "attributes" && m.target.matches("a[href]")) mark(m.target);
+    } }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+  });
   const page = await ctx.newPage();
-  page.on("pageerror", e => pageErrors.push(e.message));
+  page.on("pageerror", e => { pageErrors.push(e.message); if (verbose) console.log(`PAGE ERROR ${e.message}`); });
   await page.goto(base + "#/p/handbook/policies/tps-reports.md");
   await page.waitForFunction(() => typeof state !== "undefined" && state.route && document.title.includes("tps-reports"), null, { timeout: 15000 });
   const sample = await page.evaluate(() => {
@@ -995,7 +1021,9 @@ try {
       await page.keyboard.press("Space"); await page.waitForTimeout(250);
       let h = await here();
       check("Space does not follow a list link", h.path === sample.first && h.file === others[0], `${h.path}, focus ${h.file}`);
-      for (const how of [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
+      // Playwright's WebKit opens no tab for a middle-click, so that half skips there by name.
+      if (engine === "webkit") res.skip.push("middle-click on a list link: Playwright's WebKit opens no tab for it");
+      for (const how of engine === "webkit" ? [{ modifiers: ["ControlOrMeta"] }] : [{ modifiers: ["ControlOrMeta"] }, { button: "middle" }]) {
         const popupWait = ctx.waitForEvent("page", { timeout: 4000 }).catch(() => null);
         await page.click(sel(others[1]), how);
         const popup = await popupWait;
@@ -1500,18 +1528,20 @@ try {
   }
   await page.evaluate(() => { PREFS.theme = "system"; applyTheme(); });
 
-  // Forced colors: the width handle and a switch still show focus.
+  // Forced colors: the width handle and a switch still show focus. WebKit matches the media query but forces no
+  // color and has no forced-color-adjust, so its two checks skip by name and the steps still run, keeping the state.
+  const forcedCheck = engine === "webkit" ? (name) => res.skip.push(`${name}: WebKit forces no colors`) : check;
   await page.emulateMedia({ forcedColors: "active" });
   await keyFocus(page, "#navResize");
   const handle = await page.evaluate(() => getComputedStyle(document.getElementById("navResize")).outlineStyle);
   await page.evaluate(() => document.getElementById("settingsBtn").click()); await page.waitForTimeout(100);
   await keyFocus(page, "#settingsBody .settings-toggle");
   const sw = await page.evaluate(() => getComputedStyle(document.querySelector("#settingsBody .settings-toggle")).outlineStyle);
-  check("forced colors keep a focus indicator", handle !== "none" && sw !== "none", `handle ${handle}, switch ${sw}`);
+  forcedCheck("forced colors keep a focus indicator", handle !== "none" && sw !== "none", `handle ${handle}, switch ${sw}`);
   // A dot is a background, which forced colors would otherwise flatten into the card's own color.
   await page.evaluate(() => { PREFS.density = "comfortable"; savePref("density"); applyPrefs(); refreshSettings(); }); await settingsTab(page, "sidebar");
   const dotLook = await page.evaluate(() => { const d = document.querySelector("#settingsBody .settings-dot"), cs = d && getComputedStyle(d); return d ? { bg: cs.backgroundColor, around: getComputedStyle(d.closest(".settings-group")).backgroundColor, adjust: cs.forcedColorAdjust } : null; });
-  check("in forced colors a changed setting's dot still shows against its card", !!dotLook && dotLook.adjust === "none" && dotLook.bg !== dotLook.around && dotLook.bg !== "rgba(0, 0, 0, 0)", JSON.stringify(dotLook));
+  forcedCheck("in forced colors a changed setting's dot still shows against its card", !!dotLook && dotLook.adjust === "none" && dotLook.bg !== dotLook.around && dotLook.bg !== "rgba(0, 0, 0, 0)", JSON.stringify(dotLook));
   await keyFocus(page, "#settingsReset"); await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await page.emulateMedia({ forcedColors: "none" });
@@ -1617,6 +1647,7 @@ try {
     check("Enter on a list link in the drawer closes the drawer and moves focus to the content", !listed.open && listed.path === listPick.file && listed.id === "mainBody", JSON.stringify(listed));
   } else res.skip.push("drawer list link: History holds no other file");
   await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+  check("no page raised an error event during the run", !windowErrors.length, [...new Set(windowErrors)].join("; "));
   await ctx.close();
 } catch (e) {
   res.fail.push("checks stopped early: " + e.message.split("\n")[0]);

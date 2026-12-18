@@ -2823,7 +2823,9 @@ function closeSettings(refocus) {
 function checkDock() {
   if (settingsForm() === "dock" && Math.round(pageAreaWidth()) < DOCK_MIN_PAGE_AREA) closeSettings(settingsDock.contains(document.activeElement));
 }
-if (typeof ResizeObserver === "function") new ResizeObserver(checkDock).observe(PAGE_AREA); else window.addEventListener("resize", checkDock);
+// Closing the dock resizes the page area, so the check waits a frame: closing it inside the observer's own callback
+// makes the browser report a "ResizeObserver loop" error, which WebKit raises as a page error.
+if (typeof ResizeObserver === "function") new ResizeObserver(() => requestAnimationFrame(checkDock)).observe(PAGE_AREA); else window.addEventListener("resize", checkDock);
 // Sort also orders the file counter and an open folder page, which the sidebar redraw does not reach.
 function applySortToPage() {
   const r = state.route; if (!r) return;
