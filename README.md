@@ -100,6 +100,7 @@ Things to try:
 2. Turn on **Alternating row colors** and **Folder icons**, then open and close some folders. A dot marks each setting you changed, and the group's **Reset** puts it back.
 3. Open `projects/y2k-remediation/notes/standups/day-03.md` and press `?` to open the jump list.
 4. Open `data/tps-reports-filed.csv` and sort a column.
+5. Press **Take the tour** in the demo bar for a guided walk through six stops, an optional extra-credit stop and a last card. The tour points at each control and clicks nothing for you, and Escape closes it.
 
 To build the same page yourself, run these commands in a terminal. They clone this repository and build the page inside the clone. They need `git` and Python 3.10 or later, and nothing else.
 
@@ -283,7 +284,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 - **There is nothing to host or copy.** The output is static files, and the viewer and its libraries load from the site itself. Your repository holds one workflow file.
 - **Fixes reach you.** A site that follows `@v1` picks up each release on its next rebuild, and a pinned site can take them as pull requests.
 - **It checks before it publishes.** The action refuses a private repository whose site is public, and it names the exact setting when something is missing.
-- **The demo cannot drift.** Each build uses the viewer and generator from the same commit. It publishes only if the generator tests, the render check, the browser and keyboard checks and the setup page check pass.
+- **The demo cannot drift.** Each build uses the viewer and generator from the same commit. It publishes only if the generator tests, the render check, the browser, keyboard and tour checks and the setup page check pass.
 - **Untrusted content is treated as data.** Rendered Markdown and diagrams pass through DOMPurify, and `sandboxHtml` contains HTML pages inside the viewer, but exclude HTML, XHTML, SVG and XML files you do not trust, because their own addresses run unsandboxed. [SECURITY.md](SECURITY.md) has the details.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -355,7 +356,7 @@ The site was built from a shallow clone. Build with full history.
 
 ### How current is the live demo?
 
-A workflow rebuilds it on every push to `main` that touches the viewer, generator, sample, checks, setup page or template. It publishes only if the tests, browser checks and keyboard checks pass.
+A workflow rebuilds it on every push to `main` that touches the viewer, generator, sample, checks, setup page or template. It publishes only if the tests, browser checks, keyboard checks and tour checks pass.
 
 ### Is there a form that writes the files?
 

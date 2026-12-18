@@ -125,6 +125,13 @@ jobs:
       - name: Run the keyboard checks
         run: node tests/run_keyboard_checks.mjs _site/demo
 
+      # The tour is added to the demo only. The site the action built is an ordinary site, so it proves an ordinary
+      # build has none.
+      - name: Check the demo's guided tour
+        env:
+          SITE: ${{ steps.action.outputs.site_path }}
+        run: node tests/run_tour_checks.mjs _site/demo "$SITE"
+
       - name: Add the setup page to the demo
         run: |
           mkdir -p _site/setup

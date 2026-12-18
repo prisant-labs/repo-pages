@@ -32,6 +32,7 @@ node tests/run_browser_checks.mjs
 node tests/run_keyboard_checks.mjs
 python3 generator/build_site.py --viewer viewer --out /tmp/repo-pages-site
 node tests/run_render_check.mjs /tmp/repo-pages-site
+node tests/run_tour_checks.mjs _site /tmp/repo-pages-site
 node tests/run_setup_checks.mjs
 python3 tests/docs_compare.py
 # the published layout: landing page at the root, demo at demo/, docs at docs/, setup page at setup/
@@ -43,7 +44,7 @@ python3 landing/build_landing.py --out _site/index.html
 node tests/run_landing_checks.mjs _site
 ```
 
-Lines seven and eight build this repository as an ordinary site and check that its Markdown renders with the vendored libraries loaded by URL. The setup check compares the setup page with the generator, the preflight, the template and the sample. The docs check compares the README's input table and example config, and the settings tables, with the code. The last seven lines build the site as the workflow publishes it and check the landing page, the forwarding of old demo links, the links between the demo and the setup page, and the docs site. Use `python` on Windows if `python3` is not found. The checks run in Playwright's own Chromium, which `npx playwright install chromium` downloads. To use installed Google Chrome instead, set `RP_BROWSER_CHANNEL` to `chrome`. Do not use `msedge`: installed Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync their browser data into it, so the checks avoid Edge. To run the checks in Firefox or WebKit, install the engine with `npx playwright install firefox webkit` and set `RP_BROWSER_ENGINE` to `firefox` or `webkit`.
+Lines seven and eight build this repository as an ordinary site and check that its Markdown renders with the vendored libraries loaded by URL. The tour check presses real keys through the demo's guided tour, and checks that the ordinary site has no tour. The setup check compares the setup page with the generator, the preflight, the template and the sample. The docs check compares the README's input table and example config, and the settings tables, with the code. The last seven lines build the site as the workflow publishes it and check the landing page, the forwarding of old demo links, the links between the demo and the setup page, and the docs site. Use `python` on Windows if `python3` is not found. The checks run in Playwright's own Chromium, which `npx playwright install chromium` downloads. To use installed Google Chrome instead, set `RP_BROWSER_CHANNEL` to `chrome`. Do not use `msedge`: installed Microsoft Edge can sign a fresh profile in to the Windows user's Microsoft account and sync their browser data into it, so the checks avoid Edge. To run the checks in Firefox or WebKit, install the engine with `npx playwright install firefox webkit` and set `RP_BROWSER_ENGINE` to `firefox` or `webkit`.
 
 The browser checks cover settings behavior and Referenced by. The keyboard checks press real keys for the focus rules in `docs/settings-spec.md`. A change to another view still needs a look in a browser:
 

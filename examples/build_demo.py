@@ -18,8 +18,11 @@ The demo is always built from the current viewer, so it cannot drift from it.
 Three lines in the viewer are swapped so files load from the page itself
 instead of from the server, and a fourth points the sidebar's GitHub button at
 this project. The build also adds the demo bar, which says the content is
-fictional and links to the setup page, GitHub and the docs. Only the demo has
-the bar. The build stops if any anchor it relies on has changed.
+fictional and links to the setup page, GitHub and the docs, and the guided tour
+that the bar's "Take the tour" button opens. The tour's stops live in
+examples/tour.json, and the build stops if a stop names a file the sample does
+not have. Only the demo has the bar and the tour. The build stops if any anchor
+it relies on has changed.
 
 Uses only the Python standard library and git.
 
@@ -42,11 +45,15 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CORPUS = HERE / "initech"
 DEFAULT_HISTORY = HERE / "initech-history.json"
 DEFAULT_OUT = HERE.parent / "_site" / "index.html"
+DEFAULT_TOUR = HERE / "tour.json"
+TOUR_CSS_FILE = HERE / "tour.css"
+TOUR_JS_FILE = HERE / "tour.js"
 
 SITE_CONFIG = {
     "title": "Initech Intranet",
@@ -61,6 +68,9 @@ REMOTE = "https://example.com/initech/intranet.git"
 # This project. The sample's own remote is fictional, so the sidebar's GitHub button points here instead. Per-file
 # GitHub, History and commit links keep the fictional remote, because the sample lives under examples/initech/.
 PROJECT_URL = "https://github.com/prisant-labs/repo-pages"
+# The demo is published at /repo-pages/demo/ and the setup page at /repo-pages/setup/. The demo bar's "Make a site like
+# this" button and the tour's last card both use this one link, so they cannot point at different places.
+SETUP_HREF = "../setup/#preset=docs"
 
 MIME = {
     "html": "text/html;charset=utf-8", "htm": "text/html;charset=utf-8", "svg": "image/svg+xml",
@@ -125,35 +135,40 @@ DEMO_BAR_CSS = """<style>
   .demo-bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.9rem; padding: 0.35rem 0.75rem; background: var(--accent); color: var(--on-md); font-size: 0.72rem; line-height: 1.35; }
   .demo-bar[hidden] { display: none; }
   .demo-bar p { margin: 0; flex: 1 1 18rem; min-width: 0; }
-  .demo-bar .db-short, .demo-bar .db-more, .demo-bar .db-x { display: none; }
+  .demo-bar .db-short, .demo-bar .db-more, .demo-bar .db-x, .demo-bar .db-tl-short { display: none; }
   .demo-bar nav { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.9rem; }
   .demo-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .demo-bar a.db-primary { padding: 0.15rem 0.65rem; border-radius: 999px; background: var(--on-md); color: var(--accent); font-weight: 600; text-decoration: none; }
   .demo-bar a.db-primary:hover { text-decoration: underline; }
   .demo-bar button { font: inherit; min-height: 26px; min-width: 26px; padding: 0 0.5rem; border: 1px solid currentColor; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
-  .demo-bar button:hover { background: rgba(127, 127, 127, 0.25); }
+  .demo-bar button:hover, .demo-bar .db-tour[aria-expanded="true"] { background: rgba(127, 127, 127, 0.25); }
   .demo-bar a:focus-visible, .demo-bar button:focus-visible { outline: 2px solid var(--on-md); outline-offset: 2px; }
   @media (max-width: 860px) {
-    .demo-bar { flex-wrap: nowrap; padding: 0.3rem 0.5rem; font-size: 0.66rem; gap: 0.35rem; }
+    .demo-bar { flex-wrap: nowrap; padding: 0.3rem 0.5rem; font-size: 0.66rem; gap: 0.3rem; }
     .demo-bar p { flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .demo-bar .db-long, .demo-bar nav, .demo-bar .db-t { display: none; }
-    .demo-bar .db-short { display: inline; }
+    .demo-bar .db-short, .demo-bar .db-tl-short { display: inline; }
     .demo-bar .db-more { display: inline-flex; align-items: center; order: 1; }
     .demo-bar .db-close { order: 2; }
     .demo-bar .db-x { display: inline; font-size: 1rem; line-height: 1; }
+    /* The tour button shows a short label here, so the notice keeps room to read in full. The full label stays in the
+       button's name: it is clipped to nothing and not hidden, so a screen reader still reads it. */
+    .demo-bar .db-tour { position: relative; flex: none; padding: 0 0.3rem; font-size: inherit; line-height: 1.2; white-space: nowrap; }
+    .demo-bar .db-tl-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .demo-bar.open { flex-wrap: wrap; }
     .demo-bar.open nav { display: flex; flex: 1 0 100%; order: 3; padding: 0.2rem 0 0.15rem; }
   }
 </style>
 """
 DEMO_BAR_HTML = f"""<div class="demo-bar" role="region" aria-label="About this demo">
-  <p><b>Repo Pages demo.</b> <span class="db-long">The company, people and memos are fictional.</span><span class="db-short">Everything here is fictional.</span></p>
+  <p><b><span class="db-long">Repo Pages demo.</span><span class="db-short">Demo.</span></b> <span class="db-long">The company, people and memos are fictional.</span><span class="db-short">Everything here is fictional.</span></p>
   <button type="button" class="db-more" aria-expanded="false">Links</button>
   <nav aria-label="Demo links">
-    <a class="db-primary" href="../setup/#preset=docs">Make a site like this</a>
+    <a class="db-primary" href="{SETUP_HREF}">Make a site like this</a>
     <a href="{PROJECT_URL}">Repo Pages on GitHub</a>
     <a href="../docs/#/p/docs/README.md">Docs</a>
   </nav>
+  <button type="button" class="db-tour" aria-haspopup="dialog" aria-expanded="false"><span class="db-tl-long">Take the tour</span><span class="db-tl-short" aria-hidden="true">Tour</span></button>
   <button type="button" class="db-close" aria-label="Dismiss the demo bar"><span class="db-t">Dismiss</span><span class="db-x" aria-hidden="true">&times;</span></button>
 </div>
 """
@@ -182,6 +197,88 @@ DEMO_BAR_JS = """(() => {
   // On a phone, Escape closes the Links row and returns focus to its button. The viewer's own Escape handling stays out.
   bar.addEventListener("keydown", e => { if (e.key === "Escape" && bar.classList.contains("open")) { e.stopPropagation(); collapse(true); } });
 })();"""
+
+
+# The controls a tour stop may outline, and the actions it may offer. The tour script holds the selectors for them, so
+# tour.json names a control and never carries a selector. A name that is not here stops the build.
+TOUR_SPOTS = {"outline", "search", "refs", "switch", "map", "updated"}
+TOUR_ACTIONS = {"showUpdated"}
+TOUR_TEXT_FIELDS = ("id", "feature", "title", "text")
+
+
+def tour_folders(paths: set[str]) -> set[str]:
+    """Every folder that holds a file, as the viewer's map names it."""
+    return {"/".join(p.split("/")[:n]) for p in paths for n in range(1, len(p.split("/")))}
+
+
+def check_tour(tour: object, paths: set[str], where: str, source: str = "examples/tour.json") -> None:
+    """Stop the build if the tour names a file the sample does not have, or is malformed.
+
+    paths are the files the sample has under their final names, after the commit script's renames. A stop opens
+    either a file (path) or one of the viewer's own routes (route): a search, or the map of an existing folder. A
+    route that is none of those could not be proven to work, so it stops the build too."""
+    errors: list[str] = []
+    if not isinstance(tour, dict):
+        raise SystemExit(f"{source}: the tour must be a JSON object")
+    stops = tour.get("stops")
+    if not isinstance(stops, list) or not stops:
+        raise SystemExit(f"{source}: \"stops\" must be a list with at least one stop")
+    final = tour.get("final")
+    if not isinstance(final, dict) or not isinstance(final.get("title"), str) or not isinstance(final.get("recap"), list):
+        errors.append('"final" needs a title and a recap list')
+    if not isinstance(tour.get("title"), str) or not tour["title"].strip():
+        errors.append('"title" must be a non-empty string')
+    every = list(stops) + ([tour["extra"]] if "extra" in tour else [])
+    folders = tour_folders(paths)
+    seen: set[str] = set()
+    for n, stop in enumerate(every, 1):
+        if not isinstance(stop, dict):
+            errors.append(f"stop {n} must be an object")
+            continue
+        name = f'stop "{stop.get("id", n)}"'
+        for field in TOUR_TEXT_FIELDS:
+            if not isinstance(stop.get(field), str) or not stop[field].strip():
+                errors.append(f'{name} needs a "{field}"')
+        if stop.get("id") in seen:
+            errors.append(f"{name} repeats an id")
+        seen.add(stop.get("id"))
+        path, route = stop.get("path"), stop.get("route")
+        if (path is None) == (route is None):
+            errors.append(f'{name} needs exactly one of "path" and "route"')
+        elif path is not None and path not in paths:
+            errors.append(f'{name} opens {path}, which is not in {where}. Rename the stop\'s path to the file\'s new name, or restore the file')
+        elif route is not None:
+            m = re.fullmatch(r"#/map(?:/(.+))?", str(route))
+            if re.fullmatch(r"#/search\?q=[^#]*", str(route)):
+                pass
+            elif m and (m.group(1) is None or unquote(m.group(1)) in folders):
+                pass
+            elif m:
+                errors.append(f"{name} maps {unquote(m.group(1))}, which is not a folder in {where}")
+            else:
+                errors.append(f'{name} has the route "{route}". A route must be #/search?q=..., #/map or #/map/<folder>')
+        if stop.get("spot") is not None and stop["spot"] not in TOUR_SPOTS:
+            errors.append(f'{name} outlines "{stop["spot"]}", which the tour script does not know. Known: {", ".join(sorted(TOUR_SPOTS))}')
+        action = stop.get("action")
+        if action is not None and (not isinstance(action, dict) or action.get("id") not in TOUR_ACTIONS or not isinstance(action.get("label"), str)):
+            errors.append(f'{name} has an action the tour script does not know. Known: {", ".join(sorted(TOUR_ACTIONS))}')
+    if errors:
+        raise SystemExit(f"{source} does not match the sample:\n  " + "\n  ".join(errors))
+
+
+def load_tour(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"Could not read the tour {path}: {e}")
+
+
+def tour_assets(tour: dict) -> tuple[str, str]:
+    """The tour's style and script, ready to add to the page. The stops and the setup link are embedded as a JSON
+    literal, so the page never reads them back from an element."""
+    data = {**tour, "setupHref": SETUP_HREF}
+    css = "<style>\n" + TOUR_CSS_FILE.read_text(encoding="utf-8") + "</style>\n"
+    return css, script_tag(fill(TOUR_JS_FILE.read_text(encoding="utf-8"), {"TOUR": js_literal(data)}))
 
 
 def git(repo: Path, *args: str, env: dict | None = None) -> None:
@@ -336,7 +433,7 @@ def fill(template: str, values: dict[str, str]) -> str:
     return re.sub(r"__([A-Z]+)__", lambda m: values[m.group(1)] if m.group(1) in values else m.group(0), template)
 
 
-def bundle(site: Path, out: Path) -> tuple[int, int]:
+def bundle(site: Path, out: Path, tour: dict) -> tuple[int, int]:
     html = (site / "index.html").read_text(encoding="utf-8")
     data = json.loads((site / "site-data.json").read_text(encoding="utf-8"))
 
@@ -349,10 +446,12 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
     for anchor in (STYLE_END, LAYOUT_START):
         if html.count(anchor) != 1:
             raise SystemExit(f"Viewer anchor not found exactly once, the viewer has changed:\n  {anchor}")
-    html = html.replace(STYLE_END, "</style>\n" + DEMO_BAR_CSS + "</head>", 1)
+    tour_css, tour_js = tour_assets(tour)
+    html = html.replace(STYLE_END, "</style>\n" + DEMO_BAR_CSS + tour_css + "</head>", 1)
     html = html.replace(LAYOUT_START, DEMO_BAR_HTML + script_tag(DEMO_BAR_JS) + LAYOUT_START, 1)
 
     files = {}
+    check_tour(tour, {row["path"] for row in data["files"]}, "the site the generator built from the sample")
     for row in data["files"]:
         p = row["path"]
         raw = (site / p).read_bytes()
@@ -372,7 +471,9 @@ def bundle(site: Path, out: Path) -> tuple[int, int]:
     generated = {p: json.loads((site / p).read_text(encoding="utf-8")) for p in listed}
     # File contents go in last, so no later replacement can touch text inside a file.
     inject += script_tag(fill(EMBED_JS, {"DATA": js_literal(data), "FILES": js_literal(files), "GENERATED": js_literal(generated)}))
-    html = html.replace(MAIN_SCRIPT, inject + MAIN_SCRIPT)
+    # The tour script runs before the viewer's, when only the viewer's own markup is on the page, so it can capture the
+    # containers it needs once, before any rendered Markdown could carry an element with the same id.
+    html = html.replace(MAIN_SCRIPT, inject + tour_js + MAIN_SCRIPT)
     html = html.replace("<title>Repo Pages</title>", f'<title>{SITE_CONFIG["title"]} (demo)</title>', 1)
 
     mermaid_files(site)  # fail before anything is written, so the last good demo stays whole
@@ -388,9 +489,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--generator", required=True, type=Path, help="path to build_site.py")
     ap.add_argument("--corpus", default=DEFAULT_CORPUS, type=Path)
     ap.add_argument("--history", default=DEFAULT_HISTORY, type=Path)
+    ap.add_argument("--tour", default=DEFAULT_TOUR, type=Path, help="the tour's stops; the build stops if one names a file the sample lacks")
     ap.add_argument("--out", default=DEFAULT_OUT, type=Path)
     ap.add_argument("--keep", action="store_true", help="keep the temporary repo and site, and print where")
     args = ap.parse_args(argv)
+
+    # Checked first, against the sample's files, so a dead tour link fails in a second and not after the replay.
+    tour = load_tour(args.tour)
+    check_tour(tour, {p.relative_to(args.corpus).as_posix() for p in args.corpus.rglob("*") if p.is_file() and p.name != ".DS_Store"},
+               f"the sample at {args.corpus}", source=str(args.tour))
 
     work = Path(tempfile.mkdtemp(prefix="repo-pages-demo-"))
     try:
@@ -409,7 +516,7 @@ def main(argv: list[str] | None = None) -> int:
         env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
         subprocess.run([sys.executable, str(args.generator.resolve()), "--repo", str(repo), "--out", str(site)],
                        check=True, env=env)
-        files, commits = bundle(site, args.out)
+        files, commits = bundle(site, args.out, tour)
         size = args.out.stat().st_size / 1024
         print(f"Replayed {n} commits. Wrote {args.out} ({files} files, {commits} commits, {size:.0f} KB)", file=sys.stderr)
         for lib in sorted((args.out.parent / "_viewer" / "vendor").glob("mermaid-*.js")):

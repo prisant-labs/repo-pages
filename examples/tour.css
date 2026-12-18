@@ -1,0 +1,46 @@
+/* The guided tour, added to the demo by examples/build_demo.py. An ordinary build has none of this.
+   Colors come from the viewer's own tokens, so both themes work. Muted text and button borders use --settings-muted,
+   because --text-muted is under 4.5 to 1 on the dark surface. */
+.tour { position: fixed; z-index: 60; right: 14px; bottom: 14px; width: 25rem; max-width: calc(100vw - 28px); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); overflow: auto; background: var(--surface); color: var(--text); border: 1px solid var(--settings-muted); border-top: 4px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); padding: 0.7rem 0.9rem 0.85rem; font: calc(0.78rem * var(--ui-scale, 1))/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
+.tour[hidden], .tour [hidden] { display: none !important; }
+.tour:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tour h2 { font-size: 1.2em; line-height: 1.3; margin: 0.15rem 0 0.35rem; }
+.tour p { margin: 0 0 0.5rem; }
+.tour .tour-kick { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; color: var(--settings-muted); margin: 0; }
+.tour .tour-kick b { color: var(--text); font-weight: 600; }
+.tour .tour-hide { margin-left: auto; }
+.tour .tour-pill { display: inline-block; padding: 0 0.45rem; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; }
+.tour .tour-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.55rem; }
+.tour button, .tour a.tour-btn { font: inherit; display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 0.1rem 0.75rem; border: 1px solid var(--settings-muted); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; text-decoration: none; }
+.tour button:hover, .tour a.tour-btn:hover { background: var(--hover); border-color: var(--text); }
+.tour .tour-primary, .tour a.tour-btn.tour-primary { background: var(--accent); border-color: var(--accent); color: var(--on-md); font-weight: 600; }
+.tour .tour-primary:hover, .tour a.tour-btn.tour-primary:hover { background: var(--accent); border-color: var(--accent); filter: brightness(0.92); }
+.tour a.tour-link { color: var(--accent); text-underline-offset: 2px; }
+.tour button:focus-visible, .tour a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tour ul { margin: 0.2rem 0 0.5rem 1.1rem; }
+.tour li { margin: 0.1rem 0; }
+.tour table { border-collapse: collapse; width: 100%; margin: 0.3rem 0 0.5rem; font-size: 0.95em; }
+.tour th, .tour td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--settings-line); font-weight: 400; }
+.tour th { color: var(--settings-muted); }
+.tour td { font-weight: 600; }
+.tour .tour-fine { color: var(--settings-muted); font-size: 0.9em; margin: 0.5rem 0 0; }
+/* The outline on the control a stop names. It sits on the viewer's own element and is removed when the card moves or
+   closes. The Updated tab sits at the panel's edge, where an outer outline would be clipped, so it is drawn inside. */
+.tour-spot { outline: 3px solid var(--accent) !important; outline-offset: 2px !important; border-radius: 4px; }
+.tour-spot.tour-spot-inset { outline-offset: -3px !important; }
+/* The list that Referenced by opens must stay in front of the card, or the card would hide what stop 3 tells the reader to open. */
+.info-popover { z-index: 61; }
+/* On a phone, with the file panel open over the page, the card shrinks to its counter, the one action it offers and a
+   note, so the panel's list stays readable. */
+.tour .tour-away-note { display: none; margin: 0.4rem 0 0; }
+.tour.tour-away .tour-away-note { display: block; }
+.tour.tour-away :is(h2, .tour-feature, .tour-text, .tour-finale, .tour-row:not(.tour-acts), .tour-acts > :not(.tour-action)) { display: none !important; }
+.tour.tour-away .tour-acts { margin-top: 0.4rem; }
+/* On a desktop window the card sits over the page's bottom right corner, where the Markdown footer keeps its text size and
+   width buttons. While the card is open, the footer moves its buttons to the left of the card. */
+@media (min-width: 861px) { .tour-open .md-footer { padding-right: calc(25rem + 28px); } }
+@media (max-width: 860px) {
+  .tour { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 70vh; max-height: 70dvh; }
+}
+@media (prefers-reduced-motion: reduce) { .tour, .tour * { transition: none !important; animation: none !important; } }
+@media (forced-colors: active) { .tour-spot { outline-color: Highlight !important; } .tour { border-color: CanvasText; } }
