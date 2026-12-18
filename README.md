@@ -299,7 +299,7 @@ The viewer and generator always ship together, so they cannot get out of step. T
 - Mermaid diagrams in Markdown, drawn in the page's theme, with the source a click away.
 - Paired notes, which show `page.md` beside `page.html`.
 - A "Referenced by" button on any file that other documents link to, even a PDF or a CSV, with the sentence that links to it.
-- Settings for the theme, interface text, tree text, row stripes, folder icons, sorting and more.
+- Settings for the theme, interface text, tree text, row stripes, folder icons, sorting and more, in a panel that docks beside the file panel. A dot marks each changed setting, each group has its own Reset, and Quick look sets the tree's look in one click.
 
 | File type | What the reader sees |
 |---|---|
