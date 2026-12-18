@@ -4,12 +4,17 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **The keyboard checks run to the end in WebKit.** WebKit's Tab skips links by default, as in Safari, so the run used to stop at the first popover. In WebKit the runner now gives every link `tabindex="0"` and scrolls each element it focuses into view. The middle-click check and the two forced-colors checks skip by name there, because Playwright's WebKit opens no tab for a middle-click and forces no colors. `RP_VERBOSE=1` prints each check as it runs, and the runner stops at once when its folder has no `index.html`. CI still runs Chromium only.
+
 ### Changed
 
 - **`marked` is now 18.4.2.** The vendored Markdown library moves up from 18.4.1. Upstream fixes 26 problems: 19 parsing edge cases, one slow case when reading text that looks like an email address, three in its command-line tool and three in its extension interface, which the viewer does not use. Among the parsing fixes, paragraph lines and setext headings lose their leading spaces, a link definition's title can no longer span a blank line, and a GFM table ends before an ordered list. Upstream does not call the release a security fix. All 78 Markdown files in this repository render the same HTML under both versions. Of 6,593 other distinct Markdown files checked, 286 differ only in spaces that the viewer does not show, and one renders differently: a link definition whose title spans a blank line now shows as text, as CommonMark specifies. No heading in that sample changes. One rare form does change: under a paragraph line, a numbered line that does not start at 1, such as `2. Next`, no longer starts a list, so an underline below the two lines makes them one heading. The license file is unchanged, and no site needs any change.
 
 ### Fixed
 
+- **Narrowing the page area no longer logs a "ResizeObserver loop" error.** When the page area grew too narrow for the docked Settings panel, the viewer closed the panel inside the observer that measures the area, and the browser reported a loop error in the console. The panel now closes a frame later, and readers see no other change.
 - **The generator's heading scan reads a numbered line that does not start at 1 the way `marked` 18.4.2 does.** Under a paragraph line in the same block quote and list item, such a line is more of the paragraph, so the scan no longer ends the paragraph there. A numbered line that leaves the paragraph's quote or item still starts a new list. Heading links and search results then count the same headings as the page. Six new cases in `tests/heading-cases.json` hold the scan and `marked` to this.
 
 ## [1.7.1] - 2026-12-18
