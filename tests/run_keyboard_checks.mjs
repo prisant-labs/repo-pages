@@ -64,7 +64,7 @@ const check = (name, ok, detail) => {
 const server = isUrl ? null : await serve(target);
 const base = isUrl ? target.replace(/\/?$/, "/") : `http://127.0.0.1:${server.address().port}/`;
 const browser = await launch();
-const pageErrors = [];
+const pageErrors = [], windowErrors = [];
 
 // Helpers that run in the page
 const active = page => page.evaluate(() => { const a = document.activeElement; return { id: a.id, inPanel: !!a.closest("#navPanel"), inPop: !!a.closest("#infoPopover"), inMenu: !!a.closest("#menu"), inView: !!a.closest("#navView"), tag: a.tagName }; });
@@ -145,6 +145,9 @@ const SETTINGS_CONTRAST = () => {
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // An error event that is not an uncaught exception, such as a ResizeObserver loop, raises no page error in Chromium.
+  await ctx.exposeFunction("__rpWindowError", m => windowErrors.push(m));
+  await ctx.addInitScript(() => window.addEventListener("error", e => window.__rpWindowError(String(e.message))));
   // WebKit's Tab skips links unless they have a tabindex, so the Tab-order checks give every link one there.
   if (engine === "webkit") await ctx.addInitScript(() => {
     const mark = a => { if (!a.hasAttribute("tabindex")) a.setAttribute("tabindex", "0"); };
@@ -1644,6 +1647,7 @@ try {
     check("Enter on a list link in the drawer closes the drawer and moves focus to the content", !listed.open && listed.path === listPick.file && listed.id === "mainBody", JSON.stringify(listed));
   } else res.skip.push("drawer list link: History holds no other file");
   await page.evaluate(() => document.querySelector('.nav-tab[data-view="folders"]').click());
+  check("no page raised an error event during the run", !windowErrors.length, [...new Set(windowErrors)].join("; "));
   await ctx.close();
 } catch (e) {
   res.fail.push("checks stopped early: " + e.message.split("\n")[0]);

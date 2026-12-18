@@ -6,7 +6,8 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Added
 
-- **The keyboard checks run to the end in WebKit.** WebKit's Tab skips links by default, as in Safari, so the run used to stop at the first popover. In WebKit the runner now gives every link `tabindex="0"` and scrolls each element it focuses into view. The middle-click check and the two forced-colors checks skip by name there, because Playwright's WebKit opens no tab for a middle-click and forces no colors. `RP_VERBOSE=1` prints each check as it runs, and the runner stops at once when its folder has no `index.html`. CI still runs Chromium only.
+- **The keyboard checks run to the end in WebKit.** WebKit's Tab skips links by default, as in Safari, so the run used to stop at the first popover. In WebKit the runner now gives every link `tabindex="0"` and scrolls each element it focuses into view. The middle-click check and the two forced-colors checks skip by name there, because Playwright's WebKit opens no tab for a middle-click and forces no colors. `RP_VERBOSE=1` prints each check and page error as it happens, and the runner stops at once when its folder has no `index.html`. CI still runs Chromium only.
+- **The keyboard checks fail on any error event.** An error event that is not an uncaught exception, such as a ResizeObserver loop, raises no page error in Chromium, so the runner now records every error event on the window and fails if one fires.
 
 ### Changed
 
@@ -14,7 +15,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Fixed
 
-- **Narrowing the page area no longer logs a "ResizeObserver loop" error.** When the page area grew too narrow for the docked Settings panel, the viewer closed the panel inside the observer that measures the area, and the browser reported a loop error in the console. The panel now closes a frame later, and readers see no other change.
+- **Narrowing the page area no longer raises a "ResizeObserver loop" error.** When the page area grew too narrow for the docked Settings panel, the viewer closed the panel inside the observer that measures the area. Chromium then fired an error event on the window, and WebKit reported it as a page error. The panel now closes a frame later, and readers see no other change.
 - **The generator's heading scan reads a numbered line that does not start at 1 the way `marked` 18.4.2 does.** Under a paragraph line in the same block quote and list item, such a line is more of the paragraph, so the scan no longer ends the paragraph there. A numbered line that leaves the paragraph's quote or item still starts a new list. Heading links and search results then count the same headings as the page. Six new cases in `tests/heading-cases.json` hold the scan and `marked` to this.
 
 ## [1.7.1] - 2026-12-18
