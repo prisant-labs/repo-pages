@@ -220,7 +220,7 @@ window.rpChecks = async function rpChecks() {
       // Each tab holds its own settings, after an introduction: its sentence, the parts it changes and a map with parts lit.
       const want = {
         general: ["theme,uiScale,singleKeys", "The interface as a whole: its colors, the size of panel text, and single-key shortcuts.", "Whole window"],
-        sidebar: ["treeScale,indent,density,sort,guideLines,zebra,folderIcons,typeBadges,folderCounts,wrapNames,reveal,defaultTab,recentDays", "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", "Folder tree,Lists"],
+        sidebar: ["treeScale,indent,density,guideLines,zebra,folderIcons,typeBadges,folderCounts,sort,wrapNames,reveal,defaultTab,recentDays", "The file panel: the folder tree, and the New, Updated, Authors and History lists. Each change shows as you make it.", "Folder tree,Lists"],
         documents: ["mdText,mdWidth,mdTheme", "How rendered Markdown reads. These match the Text, Width and Doc theme controls at the foot of every document.", "Documents"]
       };
       const bad = [], heights = new Set();
@@ -250,9 +250,312 @@ window.rpChecks = async function rpChecks() {
       const fake = document.createElement("button"); fake.className = "settings-tab"; fake.dataset.stab = "sidebar"; q(".md-body").append(fake);
       settingsTabTo("sidebar"); const touched = !q("#settingsTabs") || fake.hasAttribute("aria-selected") || fake.hasAttribute("tabindex"); fake.remove(); settingsTabTo("general");
       check("changing the Settings tab leaves a document's element with the same class alone", !touched);
+      // The sidebar tabs and type filter are read once at boot, so a document's elements with the same classes must stay untouched.
+      const fakeTab = document.createElement("button"); fakeTab.className = "nav-tab"; fakeTab.id = "fake-nav-tab"; fakeTab.dataset.view = "updated";
+      const fakeFilter = document.createElement("button"); fakeFilter.className = "type-filter-btn"; fakeFilter.dataset.g = "md"; q(".md-body").append(fakeTab, fakeFilter);
+      q("#tab-updated").click(); q("#tab-folders").click(); q('#tab-updated').click();
+      const labelled = q("#navView").getAttribute("aria-labelledby"), fakeFilterBefore = fakeFilter.outerHTML; q('.type-filter-btn[data-g="md"]').click(); // the first match is the sidebar's own button
+      const navTouched = fakeTab.hasAttribute("aria-selected") || fakeTab.hasAttribute("tabindex") || fakeTab.classList.contains("active") || fakeFilter.hasAttribute("aria-pressed") || fakeFilter.classList.contains("active") || fakeFilter.outerHTML !== fakeFilterBefore;
+      fakeTab.remove(); fakeFilter.remove(); q("#tab-folders").click(); q('.type-filter-btn[data-g="all"]').click();
+      check("changing the sidebar tab or type filter leaves a document's elements with the same classes alone", !navTouched && labelled === "tab-updated", `${navTouched} ${labelled}`);
       check("the popover offers no Dock button", !!q("#settingsDockBtn") && !q("#settingsDockBtn").getClientRects().length);
       settingsTabTo("sidebar");
       check("a tab takes focus when it is pressed", document.activeElement.id === "stab-sidebar", document.activeElement.id);
+    }
+    {
+      // Groups (S-03 part 1). Closed groups are remembered state, so every check here leaves the set and its storage as it found them.
+      // A check that throws counts as one failure with its own name, so a viewer without groups fails each of them and not the run.
+      const grp = (name, fn) => { try { const r = fn(); check(name, r.ok, JSON.stringify(r.got)); } catch (e) { check(name, false, e.message.split("\n")[0]); } };
+      const clearClosed = () => { if (typeof closedGroups !== "undefined") closedGroups.clear(); localStorage.removeItem(KEYS.settingsClosed); };
+      const header = id => q(`#settingsBody [data-group="${id}"]`);
+      const tabTo = name => { settingsTabTo(name); return q("#settingsBody"); };
+      const label = el => (el.querySelector(".settings-label, .settings-toggle-name") || {}).textContent;
+      const controlsIn = el => [...new Set([...el.querySelectorAll("[data-pref], [data-toggle], [data-mdtext]")].map(b => b.dataset.pref || b.dataset.toggle || "mdText"))].join();
+      clearClosed();
+      try {
+        // Quick look heads the Sidebar's groups. Its buttons set other settings, so it holds no setting of its own.
+        const groups = { general: "Look:theme,uiScale|Keyboard:singleKeys", sidebar: "Quick look:|Text and spacing:treeScale,indent,density|Lines and stripes:guideLines,zebra|Icons and badges:folderIcons,typeBadges,folderCounts|Order and names:sort,wrapNames,reveal|Lists:defaultTab,recentDays", documents: "" };
+        grp("each Settings tab holds its groups and their settings, in order", () => {
+          const got = Object.keys(groups).map(t => { tabTo(t); return qa("#settingsBody .settings-group").map(g => `${g.querySelector(".settings-group-title").textContent}:${controlsIn(g.querySelector(".settings-group-body"))}`).join("|"); });
+          return { ok: got.join("\n") === Object.values(groups).join("\n"), got };
+        });
+        grp("every setting in the registry but the map's two sets one Settings row, and every row sits in one group", () => {
+          const used = Object.values(SETTING_ITEMS).flatMap(i => i.keys), want = Object.keys(PREF_SPEC).filter(k => !k.startsWith("map")).sort();
+          const placed = Object.values(SETTINGS_TABS).flatMap(t => t.groups.flatMap(g => g.items)).sort(), rows = Object.keys(SETTING_ITEMS).sort();
+          return { ok: used.slice().sort().join() === want.join() && placed.join() === rows.join(), got: [used.length, want.length, placed.length, rows.length] };
+        });
+        grp("a group header is a button that names its group, controls the group's body, and the body is a group named by the title", () => {
+          tabTo("sidebar"); const h = header("text"), body = h && q("#settingsBody #" + h.getAttribute("aria-controls")), name = body && q("#" + body.getAttribute("aria-labelledby"));
+          return { ok: !!h && h.tagName === "BUTTON" && h.textContent.startsWith("Text and spacing") && !!body && body.getAttribute("role") === "group" && !!name && name.textContent === "Text and spacing" && h.getAttribute("aria-expanded") === "true" && !body.hidden, got: [h && h.tagName, h && h.textContent, !!body, name && name.textContent] };
+        });
+        grp("pressing a group header hides and shows its settings, sets aria-expanded to match, and keeps focus on the header", () => {
+          tabTo("sidebar"); const got = [];
+          for (const want of [false, true]) {
+            const h = header("text"); h.focus(); h.click(); const now = header("text"), row = q('#settingsBody [data-pref="treeScale"]'), body = q("#settingsBody #" + now.getAttribute("aria-controls"));
+            got.push([now.getAttribute("aria-expanded"), body.hidden, row.getClientRects().length > 0, document.activeElement === now]);
+            if (now.getAttribute("aria-expanded") !== String(want) || body.hidden === want || (row.getClientRects().length > 0) !== want || document.activeElement !== now) return { ok: false, got };
+          }
+          return { ok: true, got };
+        });
+        grp("closing a group saves its name under rp.settings.closed, and Reset all leaves it closed and saved", () => {
+          tabTo("sidebar"); header("lines").click();
+          const saved = () => localStorage.getItem("rp.settings.closed"), first = saved(), again = typeof loadClosedGroups === "function" ? [...loadClosedGroups()].join() : "";
+          q("#settingsReset").click();
+          const h = header("lines"), after = saved(); header("lines").click();
+          return { ok: first === '["lines"]' && again === "lines" && !!h && h.getAttribute("aria-expanded") === "false" && after === '["lines"]' && saved() === "[]" && KEYS.settingsClosed === "rp.settings.closed" && !Object.values(PREF_SPEC).some(s => s[0] === KEYS.settingsClosed), got: [first, again, after, saved()] };
+        });
+        grp("a stored list of closed groups is validated on load: unknown names, the headerless Documents group and other shapes of value are dropped", () => {
+          const table = [["x", ""], ["{}", ""], ["[1]", ""], ["null", ""], ['"text"', ""], ['["__proto__","constructor","toString"]', ""], ['["reading"]', ""], ['["text","nope"]', "text"], ['["lines","lines",7,"icons"]', "lines,icons"]], bad = [];
+          for (const [raw, want] of table) { localStorage.setItem(KEYS.settingsClosed, raw); const got = [...loadClosedGroups()].join(); if (got !== want) bad.push(`${raw} gave "${got}", not "${want}"`); }
+          return { ok: !bad.length, got: bad };
+        });
+        grp("a closed group's header shows its settings' values on one line, separated by middle dots, and an open group's does not", () => {
+          tabTo("sidebar"); const open = q("#settingsBody .settings-group-sum"); header("text").click(); header("lines").click(); header("icons").click();
+          const sums = id => { const s = header(id).querySelector(".settings-group-sum"); return s && s.textContent; }, got = [sums("text"), sums("lines"), sums("icons")];
+          setPrefs({ treeScale: 1.25, indent: "compact", density: "comfortable", guideLines: false, zebra: false }); refreshSettings();
+          const changed = [sums("text"), sums("lines")];
+          setPrefs({ guideLines: true, zebra: true, typeBadges: false, folderCounts: false, folderIcons: true }); refreshSettings();
+          const more = [sums("lines"), sums("icons")];
+          setPrefs({ treeScale: 1, indent: "default", density: "default", guideLines: true, zebra: false, typeBadges: true, folderCounts: true, folderIcons: false }); clearClosed(); refreshSettings();
+          return { ok: !open && got.join() === "Text M \u00b7 Default indent \u00b7 Default rows,Guide lines,Badges \u00b7 Counts" && changed.join() === "Text XL \u00b7 Compact indent \u00b7 Comfortable rows,All off" && more.join() === "Guide lines \u00b7 Stripes,Folder icons", got: [open && open.textContent, got, changed, more] };
+        });
+        grp("the Documents tab shows Text size, Width and Doc theme directly under its introduction, with no group header", () => {
+          const withHeaders = [tabTo("general"), tabTo("sidebar")].every(b => b.querySelector(".settings-group-btn")), body = tabTo("documents"), rows = body.children[1];
+          return { ok: withHeaders && !body.querySelector(".settings-group-btn, .settings-group") && !!rows && rows.classList.contains("settings-rows") && [...rows.querySelectorAll(".settings-label")].map(e => e.textContent).join() === "Text size,Width,Doc theme", got: [withHeaders, body.children.length, rows && rows.className] };
+        });
+        grp("Theme, Doc theme, Width and Sort options have an icon before the word, hidden from screen readers, and no other option row has one", () => {
+          const icons = { general: ["theme"], sidebar: ["sort"], documents: ["mdWidth", "mdTheme"] }, bad = []; let n = 0;
+          for (const [tab, keys] of Object.entries(icons)) {
+            const body = tabTo(tab); if (tab === "sidebar") { setPrefs({ zebra: true, folderIcons: true }); refreshSettings(); }
+            for (const b of body.querySelectorAll("button")) {
+              const svgs = b.querySelectorAll("svg"), k = b.dataset.pref;
+              if (k && keys.includes(k)) { n++; if (svgs.length !== 1 || svgs[0].getAttribute("aria-hidden") !== "true" || b.firstElementChild !== svgs[0] || b.textContent.trim() !== SETTING_CHOICES[k].find(c => String(c[0]) === b.dataset.val)[1]) bad.push(`${k} ${b.dataset.val}`); }
+              else if (svgs.length && !b.classList.contains("settings-group-btn")) bad.push(`${k || b.className} has an icon`);
+            }
+            if (tab === "sidebar") { setPrefs({ zebra: false, folderIcons: false }); refreshSettings(); }
+          }
+          return { ok: n === 11 && !bad.length, got: [n, bad] };
+        });
+        grp("on/off settings sit one per line in one column, and each one's sub-options follow it in its group, only while it is on", () => {
+          tabTo("sidebar"); const bad = [], offSubs = qa("#settingsBody .settings-sub").length;
+          setPrefs({ zebra: true, folderIcons: true }); refreshSettings();
+          const sw = qa("#settingsBody .settings-toggle").map(e => e.getBoundingClientRect()), tops = sw.map(r => Math.round(r.top));
+          if (new Set(tops).size !== tops.length || tops.some((t, i) => i && t <= tops[i - 1]) || new Set(sw.map(r => Math.round(r.left))).size !== 1) bad.push("not one per line in one column");
+          for (const [k, sub] of [["zebra", "zebraSpan"], ["folderIcons", "iconStyle"]]) {
+            const toggle = q(`#settingsBody [data-toggle="${k}"]`).closest(".settings-toggle-row"), box = q(`#settingsBody [data-pref="${sub}"]`).closest(".settings-sub"), above = box.previousElementSibling;
+            if (box.parentElement !== toggle.parentElement || !toggle.parentElement.classList.contains("settings-group-body") || !(above === toggle || (above.classList.contains("settings-hint") && above.previousElementSibling === toggle))) bad.push(`${sub} is not directly under ${k}`);
+            if (box.getBoundingClientRect().top < toggle.getBoundingClientRect().bottom) bad.push(`${sub} is not below ${k}`);
+          }
+          setPrefs({ zebra: false, folderIcons: false }); refreshSettings();
+          const offAgain = qa("#settingsBody .settings-sub").length;
+          return { ok: !offSubs && !offAgain && !bad.length && tops.length >= 6, got: [offSubs, offAgain, tops.length, bad] };
+        });
+        grp("a document's element that imitates a group header or its parts changes nothing in Settings, and Settings never reads it", () => {
+          const md = q(".md-body"); if (!md) return { ok: true, got: "skipped: no Markdown open" };
+          const made = [];
+          const add = (tag, attrs, text) => { const e = document.createElement(tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (text) e.textContent = text; md.append(e); made.push(e); return e; };
+          const fakeBtn = add("button", { class: "settings-group-btn", "data-group": "text", "aria-expanded": "true", id: "sgroup-text-btn" }, "Fake"), fakeBody = add("div", { class: "settings-group-body", id: "sgroup-text" }, "fake body");
+          add("span", { id: "sgroup-text-title", class: "settings-group-title" }, "Fake title");
+          try {
+            tabTo("sidebar"); const real = header("text"); real.click();
+            const closed = header("text").getAttribute("aria-expanded") === "false" && closedGroups.has("text") && fakeBtn.getAttribute("aria-expanded") === "true" && !fakeBody.hidden && !fakeBtn.hasAttribute("aria-controls");
+            const stored = localStorage.getItem(KEYS.settingsClosed); fakeBtn.click();
+            const same = localStorage.getItem(KEYS.settingsClosed) === stored && closedGroups.size === 1 && header("text").getAttribute("aria-expanded") === "false" && qa("#settingsBody .settings-group-btn").length === 6;
+            // A control inside Settings with a name that is no group, or no closable one, does nothing either.
+            const odd = ["__proto__", "constructor", "reading", "nope"].map(n => { const b = document.createElement("button"); b.dataset.group = n; q("#settingsBody").append(b); b.click(); return closedGroups.size === 1 && localStorage.getItem(KEYS.settingsClosed) === stored; });
+            return { ok: closed && same && odd.every(Boolean), got: [closed, same, odd] };
+          } finally { made.forEach(e => e.remove()); clearClosed(); refreshSettings(); }
+        });
+        // Changed settings, resets and Quick look (S-03 part 2). Every check ends with the settings back at their defaults, through the real Reset all.
+        const dotsIn = el => el.querySelectorAll(".settings-dot").length;
+        const allDefaults = () => { q("#settingsReset").click(); };
+        const tabsDots = () => ["general", "sidebar", "documents"].map(n => q("#stab-" + n).querySelector(".settings-dot") ? n : "").filter(Boolean).join();
+        const ctrlOf = k => q(`#settingsBody [data-pref="${k}"], #settingsBody [data-toggle="${k}"]`) || (k === "mdTextScale" ? q("#settingsBody [data-mdtext]") : null);
+        const pick = k => { const [, ok, def] = PREF_SPEC[k]; return [true, false, "light", "dark", "compact", "comfortable", "updated", "indent", "subtle", "outline", "muted", "authors", 7, 1.2, 1.25, "narrow", "full", "match", "name"].find(v => v !== def && ok(v)); };
+        grp("at the defaults no dot, group Reset or tab reset shows, and Balanced is the look that is pressed", () => {
+          allDefaults();
+          const got = ["general", "sidebar", "documents"].map(t => { tabTo(t); return [dotsIn(q("#settingsDialog")), qa("#settingsBody .settings-group-reset").length, q("#settingsResetTab").hidden, q("#settingsResetTab").getClientRects().length]; });
+          return { ok: got.every(g => g.join() === "0,0,true,0") && qa("#settingsTabs [role=tab]").map(t => t.textContent).join() === "General,Sidebar,Documents" && q("#settingsReset").textContent === "Reset all", got };
+        });
+        grp("a changed setting shows a dot on its row, its group header and its tab, each with words for a screen reader, and nothing else shows one", () => {
+          setPrefs({ density: "comfortable" }); tabTo("sidebar");
+          const row = q('#settingsBody [data-pref="density"]').closest(".settings-row"), track = row.querySelector(".indent-track"), hdr = header("text"), tab = q("#stab-sidebar");
+          const others = ["looks", "lines", "icons", "order", "lists"].filter(id => header(id).querySelector(".settings-dot")).join();
+          const info = { row: !!row.querySelector(".settings-label .settings-dot[aria-hidden=true]"), rowName: q("#" + track.getAttribute("aria-labelledby")).textContent, head: !!hdr.querySelector(".settings-dot[aria-hidden=true]"), headName: hdr.textContent, tab: !!tab.querySelector(".settings-dot[aria-hidden=true]"), tabName: tab.textContent, others, otherTabs: tabsDots(), total: dotsIn(q("#settingsDialog")), titled: qa("#settingsDialog .settings-dot[title]").length };
+          allDefaults();
+          return { ok: info.row && info.rowName === "Row density (changed)" && info.head && info.headName === "Text and spacing (changed)" && info.tab && info.tabName === "Sidebar (changed)" && !info.others && info.otherTabs === "sidebar" && info.total === 3 && !info.titled, got: info };
+        });
+        grp("every setting that has a row shows its dot on that row, its group header and its tab when it differs, with the footer's count on a tab with no header", () => {
+          const bad = [], names = { general: "General", sidebar: "Sidebar", documents: "Documents" };
+          for (const [tabName, tab] of Object.entries(SETTINGS_TABS)) for (const g of tab.groups) for (const item of g.items) {
+            const it = SETTING_ITEMS[item]; if (!it.keys.length) continue;
+            const k = it.keys[0], v = pick(k); if (v === undefined) { bad.push(k + " has no other value"); continue; }
+            setPrefs({ [k]: v }); tabTo(tabName);
+            const c = ctrlOf(k), row = c && c.closest(".settings-row, .settings-toggle-row"), dot = row && row.querySelector(".settings-label .settings-dot, .settings-toggle-name .settings-dot");
+            if (!dot) bad.push(`${k}: no dot on its row`);
+            if (tab.groups.length > 1) { if (!header(g.id).querySelector(".settings-dot") || !q(`#settingsBody [data-reset-group="${g.id}"]`)) bad.push(`${k}: header`); }
+            else if (q("#settingsResetTab").hidden || q("#settingsResetTab").textContent !== `Reset ${names[tabName]} (1)`) bad.push(`${k}: footer says ${q("#settingsResetTab").textContent}`);
+            if (!q("#stab-" + tabName).querySelector(".settings-dot") || tabsDots() !== tabName) bad.push(`${k}: tab dots ${tabsDots()}`);
+            setPrefs({ [k]: defaults[k] }); tabTo(tabName);
+          }
+          allDefaults();
+          return { ok: !bad.length, got: bad };
+        });
+        grp("a sub-option's row shows its own dot, its setting's row shows one too, and a value left behind by a switch that is off shows none", () => {
+          const bad = [], subs = [["zebra", "zebraSpan"], ["zebra", "zebraStrength"], ["folderIcons", "iconStyle"], ["folderIcons", "iconColor"]];
+          for (const [parent, k] of subs) {
+            setPrefs({ [parent]: true, [k]: pick(k) }); tabTo("sidebar");
+            const sub = q(`#settingsBody [data-pref="${k}"]`).closest(".settings-row"), main = q(`#settingsBody [data-toggle="${parent}"]`).closest(".settings-toggle-row");
+            if (!sub.querySelector(".settings-label .settings-dot")) bad.push(`${k}: no dot on its row`);
+            setPrefs({ [parent]: defaults[parent] }); tabTo("sidebar");
+            const hidden = dotsIn(q("#settingsDialog")); if (hidden) bad.push(`${k}: ${hidden} dots while ${parent} is off`);
+            allDefaults();
+          }
+          setPrefs({ zebra: true }); tabTo("sidebar");
+          const plain = q('#settingsBody [data-toggle="zebra"]').closest(".settings-toggle-row").querySelector(".settings-dot"), subDots = qa("#settingsBody .settings-sub .settings-dot").length;
+          setPrefs({ zebraSpan: "indent" }); tabTo("sidebar");
+          const main = q('#settingsBody [data-toggle="zebra"]').closest(".settings-toggle-row").querySelector(".settings-dot"), subOnly = qa("#settingsBody .settings-sub .settings-dot").length;
+          setPrefs({ zebra: false, zebraSpan: "full", indent: "default", indentCustom: 2 }); tabTo("sidebar");
+          const custom = dotsIn(q("#settingsDialog"));
+          allDefaults();
+          return { ok: !bad.length && !!plain && subDots === 0 && !!main && subOnly === 1 && custom === 0, got: [bad, !!plain, subDots, !!main, subOnly, custom] };
+        });
+        grp("the defaults the dots compare with come from the registry", () => {
+          const was = PREF_SPEC.density[2], was2 = PREF_SPEC.mdWidth[2]; let on, onDocs;
+          try { PREF_SPEC.density[2] = "compact"; PREF_SPEC.mdWidth[2] = "full"; tabTo("sidebar"); on = !!ctrlOf("density").closest(".settings-row").querySelector(".settings-dot"); tabTo("documents"); onDocs = !!ctrlOf("mdWidth").closest(".settings-row").querySelector(".settings-dot"); }
+          finally { PREF_SPEC.density[2] = was; PREF_SPEC.mdWidth[2] = was2; tabTo("sidebar"); }
+          return { ok: on && onDocs && !dotsIn(q("#settingsDialog")), got: [on, onDocs] };
+        });
+        grp("Reset in a changed group's header restores only that group, keeps focus on the header, and leaves other groups and the remembered state alone", () => {
+          setPrefs({ treeScale: 1.25, indent: "compact", density: "comfortable", zebra: true, zebraSpan: "indent" }); tabTo("sidebar"); header("order").click();
+          const reset = q('#settingsBody [data-reset-group="text"]'), head = header("text").closest(".settings-group-head");
+          const placed = !!reset && reset.parentElement === head && !header("text").contains(reset) && reset.textContent === "Reset" && reset.getAttribute("aria-label") === "Reset Text and spacing" && qa("#settingsBody .settings-group-reset").length === 2;
+          reset.focus(); reset.click();
+          const after = { text: [PREFS.treeScale, PREFS.indent, PREFS.density].join(), lines: [PREFS.zebra, PREFS.zebraSpan].join(), focus: document.activeElement === header("text"), textReset: !!q('#settingsBody [data-reset-group="text"]'), linesReset: !!q('#settingsBody [data-reset-group="lines"]'), textDot: !!header("text").querySelector(".settings-dot"), linesDot: !!header("lines").querySelector(".settings-dot"), tab: tabsDots(), stored: [localStorage.getItem(PREF_SPEC.treeScale[0]), localStorage.getItem(PREF_SPEC.density[0])].join(), closed: [...closedGroups].join(), cssRow: getComputedStyle(document.documentElement).getPropertyValue("--tree-scale").trim() };
+          allDefaults(); clearClosed();
+          return { ok: placed && after.text === "1,default,default" && after.lines === "true,indent" && after.focus && !after.textReset && after.linesReset && !after.textDot && after.linesDot && after.tab === "sidebar" && after.stored === "1,\"default\"" && after.closed === "order" && after.cssRow === "1", got: [placed, after] };
+        });
+        grp("Reset in a closed group's header works from the closed header and leaves the group closed", () => {
+          setPrefs({ guideLines: false }); tabTo("sidebar"); header("lines").click();
+          const sum = header("lines").querySelector(".settings-group-sum").textContent, reset = q('#settingsBody [data-reset-group="lines"]');
+          reset.focus(); reset.click();
+          const h = header("lines"), got = [sum, h.getAttribute("aria-expanded"), h.querySelector(".settings-group-sum").textContent, document.activeElement === h, PREFS.guideLines];
+          clearClosed(); allDefaults();
+          return { ok: got.join() === "All off,false,Guide lines,true,true", got };
+        });
+        grp("Reset in Look restores its two settings and applies them, and leaves Single-key shortcuts and every other tab alone", () => {
+          setPrefs({ uiScale: 1.25, treeScale: 1.1 }); PREFS.theme = "dark"; savePref("theme"); applyTheme(); PREFS.singleKeys = false; savePref("singleKeys"); tabTo("general");
+          q('#settingsBody [data-reset-group="look"]').click();
+          const got = [PREFS.theme, PREFS.uiScale, PREFS.singleKeys, PREFS.treeScale, getComputedStyle(document.documentElement).getPropertyValue("--ui-scale").trim(), document.documentElement.hasAttribute("data-theme"), !!q('#settingsBody [data-reset-group="keyboard"]'), !!q('#settingsBody [data-reset-group="look"]'), document.activeElement === header("look")];
+          allDefaults();
+          return { ok: got.join() === "system,1,false,1.1,1,false,true,false,true", got };
+        });
+        grp("a tab with no group headers shows 'Reset <tab name> (N)' in the footer only while N is above zero, and pressing it restores the tab, hides the button and moves focus to the tab", () => {
+          tabTo("documents"); const none = q("#settingsResetTab").hidden;
+          q('#settingsBody [data-pref="mdWidth"][data-val="full"]').click(); const one = q("#settingsResetTab").textContent + (q("#settingsResetTab").hidden ? " hidden" : "");
+          const sidebar = (tabTo("sidebar"), q("#settingsResetTab").hidden), general = (tabTo("general"), q("#settingsResetTab").hidden), side2 = (tabTo("documents"), q("#settingsResetTab").hidden);
+          PREFS.mdTextScale = 1.2; savePref("mdTextScale"); PREFS.mdTheme = "dark"; savePref("mdTheme"); applyMdReaderPrefs(); tabTo("documents");
+          const three = q("#settingsResetTab").textContent, foot = q(".settings-modal-footer"), order = [...foot.children].filter(e => e.getClientRects().length).map(e => e.id).join();
+          setPrefs({ density: "comfortable" }); tabTo("documents"); const keepsSidebar = q("#settingsResetTab").textContent;
+          q("#settingsResetTab").focus(); q("#settingsResetTab").click();
+          const got = { none, one, sidebar, general, side2, three, order, keepsSidebar, width: PREFS.mdWidth, text: PREFS.mdTextScale, theme: PREFS.mdTheme, attr: document.documentElement.getAttribute("data-md-width"), hidden: q("#settingsResetTab").hidden, focus: document.activeElement.id, density: PREFS.density, stored: localStorage.getItem(PREF_SPEC.mdWidth[0]), tabDots: tabsDots(), dots: dotsIn(q("#settingsBody")) };
+          allDefaults();
+          return { ok: none && one === "Reset Documents (1)" && sidebar && general && !side2 && three === "Reset Documents (3)" && order === "settingsResetTab,settingsReset" && keepsSidebar === "Reset Documents (3)" && got.width === "normal" && got.text === 1 && got.theme === "match" && got.attr === "normal" && got.hidden && got.focus === "stab-documents" && got.density === "comfortable" && got.stored === '"normal"' && got.tabDots === "sidebar" && !got.dots, got };
+        });
+        grp("Reset all resets every setting as it did, leaves the dock side and closed groups alone, and reads 'Reset all'", () => {
+          setPrefs({ density: "compact", zebra: true }); PREFS.mdWidth = "full"; savePref("mdWidth"); PREFS.mapColor = "age"; savePref("mapColor"); const side = settingsSide; settingsSide = "right"; save(KEYS.settingsSide, "right"); tabTo("sidebar"); header("icons").click();
+          const label = q("#settingsReset").textContent; let got;
+          try {
+            q("#settingsReset").click();
+            got = { label, prefs: Object.keys(defaults).filter(k => PREFS[k] !== defaults[k]).join(), side: settingsSide + "/" + localStorage.getItem(KEYS.settingsSide), closed: localStorage.getItem(KEYS.settingsClosed), keys: !!KEYS.settingsSide && !Object.values(PREF_SPEC).some(s => s[0] === KEYS.settingsSide) };
+          } finally { settingsSide = side; save(KEYS.settingsSide, side); clearClosed(); allDefaults(); }
+          return { ok: got.label === "Reset all" && !got.prefs && got.side === 'right/"right"' && got.closed === '["icons"]' && got.keys, got };
+        });
+        grp("Quick look has Tidy, Balanced and Detailed, each sets its five settings and shows as pressed, and its group has no dot and no Reset", () => {
+          const want = { tidy: "compact,compact,false,false,false", balanced: "default,default,false,false,true", detailed: "default,comfortable,true,true,true" }, bad = [], keys = ["indent", "density", "folderIcons", "zebra", "folderCounts"];
+          tabTo("sidebar"); const names = qa('#settingsBody [data-look]').map(b => b.textContent + ":" + b.dataset.look).join();
+          if (names !== "Tidy:tidy,Balanced:balanced,Detailed:detailed") bad.push(names);
+          setPrefs({ treeScale: 1.1, guideLines: false, wrapNames: true });
+          for (const look of ["tidy", "detailed", "balanced", "tidy"]) {
+            const b = q(`#settingsBody [data-look="${look}"]`); b.focus(); b.click();
+            const now = q(`#settingsBody [data-look="${look}"]`), pressed = qa("#settingsBody [data-look][aria-pressed=true]").map(x => x.dataset.look).join();
+            if (keys.map(k => PREFS[k]).join() !== want[look]) bad.push(`${look} set ${keys.map(k => PREFS[k]).join()}`);
+            if (pressed !== look || !now.classList.contains("selected") || document.activeElement !== now) bad.push(`${look}: pressed ${pressed}, focus ${document.activeElement.className}`);
+            if ([PREFS.treeScale, PREFS.guideLines, PREFS.wrapNames].join() !== "1.1,false,true") bad.push(`${look} changed another setting`);
+            if (header("looks").querySelector(".settings-dot") || q('#settingsBody [data-reset-group="looks"]')) bad.push(`${look}: Quick look has a dot or a Reset`);
+            if (!/^Tight|^Default spacing|^Roomy/.test(q("#settingsBody .settings-row .settings-hint").textContent)) bad.push(`${look} hint ${q("#settingsBody .settings-row .settings-hint").textContent}`);
+          }
+          const panel = q("#navPanel");
+          q('#settingsBody [data-look="detailed"]').click(); const applied = panel.classList.contains("zebra") && panel.classList.contains("folder-icons") && getComputedStyle(document.documentElement).getPropertyValue("--tree-row-py").trim() === ROW_PADDING.comfortable;
+          if (!applied) bad.push("detailed did not reach the tree");
+          const stored = Object.keys(localStorage).filter(k => /look/i.test(k)), isPref = Object.keys(PREF_SPEC).filter(k => /look/i.test(k));
+          if (stored.length || isPref.length) bad.push("Quick look is stored: " + stored.concat(isPref));
+          if (!Object.values(LOOKS).every(l => Object.entries(l.set).every(([k, v]) => PREF_SPEC[k][1](v)))) bad.push("a look holds a value the registry rejects");
+          allDefaults();
+          return { ok: !bad.length, got: bad };
+        });
+        grp("when no look matches the hint reads 'Your own mix', no button is pressed and a closed Quick look says so", () => {
+          tabTo("sidebar"); const start = qa("#settingsBody [data-look][aria-pressed=true]").map(b => b.dataset.look).join();
+          const cases = [{ density: "comfortable" }, { indent: "custom" }, { treeScale: 1.25 }, { zebra: true }, { folderCounts: false }], bad = [];
+          for (const c of cases) {
+            setPrefs(c); tabTo("sidebar"); const pressed = qa("#settingsBody [data-look][aria-pressed=true]").length, hint = q("#settingsBody .settings-row .settings-hint").textContent;
+            if (c.treeScale) { if (pressed !== 1) bad.push("a setting outside the five unpressed Balanced"); }
+            else if (pressed || !hint.startsWith("Your own mix")) bad.push(`${JSON.stringify(c)}: pressed ${pressed}, hint ${hint}`);
+            allDefaults();
+          }
+          setPrefs({ density: "comfortable" }); tabTo("sidebar"); header("looks").click(); const sum = header("looks").querySelector(".settings-group-sum").textContent; clearClosed(); allDefaults();
+          return { ok: start === "balanced" && !bad.length && sum === "Your own mix", got: [start, bad, sum] };
+        });
+        grp("a document's element or a stray control with a Quick look or Reset name changes nothing in Settings, and the footer's button is not read from the page", () => {
+          const md = q(".md-body"), made = [], snap = () => JSON.stringify(PREFS) + localStorage.getItem(KEYS.settingsClosed);
+          const add = (host, attrs, text) => { const e = document.createElement("button"); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); e.textContent = text; host.append(e); made.push(e); return e; };
+          setPrefs({ density: "comfortable", zebra: true }); tabTo("sidebar"); const before = snap(); let got;
+          const errors = [], note = e => errors.push(e.message); window.addEventListener("error", note);
+          try {
+            const bad = [];
+            if (md) for (const attrs of [{ "data-look": "tidy" }, { "data-reset-group": "text" }, { id: "settingsResetTab", class: "settings-reset-tab" }]) { add(md, attrs, "Fake").click(); if (snap() !== before) bad.push("page " + JSON.stringify(attrs)); }
+            for (const [attr, names] of [["data-look", ["__proto__", "constructor", "toString", "hasOwnProperty", "nope", ""]], ["data-reset-group", ["__proto__", "constructor", "toString", "reading", "looks", "nope", ""]], ["data-group", ["", "__proto__", "reading"]], ["data-toggle", ["", "__proto__", "constructor", "mapColor", "nope"]], ["data-pref", ["", "__proto__", "constructor", "nope"]]]) for (const n of names) {
+              const b = add(q("#settingsBody"), { [attr]: n }, "x"); b.click(); if (snap() !== before) bad.push(`${attr}=${n}`);
+            }
+            // A page element with the footer button's id, placed before it in the document, must not take its place.
+            const decoy = add(document.body, { id: "settingsResetTab", class: "settings-reset-tab" }, "Decoy"); document.body.prepend(decoy);
+            PREFS.mdWidth = "full"; savePref("mdWidth"); tabTo("documents");
+            if (settingsResetTab === decoy || settingsResetTab.textContent !== "Reset Documents (1)" || decoy.textContent !== "Decoy") bad.push("the footer button is read from the page");
+            settingsResetTab.click(); if (PREFS.mdWidth !== "normal" || !settingsResetTab.hidden) bad.push("the footer button did not reset");
+            if (errors.length) bad.push("page errors: " + errors.join(" | "));
+            got = bad;
+          } finally { window.removeEventListener("error", note); made.forEach(e => e.remove()); allDefaults(); }
+          return { ok: !got.length, got };
+        });
+        grp("a document's element with the doc footer's class takes no clicks, no buttons and no focus, and the real footer still works", () => {
+          allDefaults(); const real = q(".doc-page > .md-footer"); if (!real) return { ok: false, got: "no doc footer on this page" };
+          const fake = document.createElement("div"); fake.className = "md-footer"; fake.dataset.full = "1"; q(".md-body").prepend(fake);
+          const mk = attrs => { const b = document.createElement("button"); Object.entries(attrs).forEach(([k, v]) => { b.dataset[k] = v; }); b.textContent = "x"; fake.append(b); return b; };
+          const snap = () => JSON.stringify([PREFS.mdWidth, PREFS.mdTheme, PREFS.mdTextScale, localStorage.getItem(KEYS.mdWidth), localStorage.getItem(KEYS.mdTheme), localStorage.getItem(KEYS.mdTextScale), document.documentElement.getAttribute("data-md-width")]);
+          try {
+            const before = snap(), made = [mk({ mdwidth: 'huge"]' }), mk({ mdwidth: "full" }), mk({ mdtheme: "dark" }), mk({ mdtext: "1" })], fakeHtml = fake.innerHTML, bad = [];
+            made.forEach(b => b.click()); if (snap() !== before) bad.push("a fake button changed a setting: " + snap());
+            const a = real.querySelector('[data-mdtext="1"]'); a.focus(); a.click();
+            if (PREFS.mdTextScale !== 1.2) bad.push("the real A+ did not step: " + PREFS.mdTextScale);
+            const inReal = document.activeElement && document.activeElement.closest(".md-footer") === real;
+            if (!inReal) bad.push("focus left the real footer for " + (document.activeElement && (document.activeElement.className || document.activeElement.tagName)));
+            if (fake.innerHTML !== fakeHtml) bad.push("the fake footer was filled in");
+            return { ok: !bad.length, got: bad };
+          } finally { fake.remove(); allDefaults(); }
+        });
+        grp("a document setting changed to a value outside its choices stays as it was", () => {
+          allDefaults(); const before = JSON.stringify([PREFS.mdWidth, PREFS.mdTheme, PREFS.mdTextScale]);
+          const results = ["huge", "__proto__", "constructor", ""].map(v => [changeDocPref("mdWidth", v), changeDocPref("mdTheme", v), changeDocPref("mdTextScale", v)].join());
+          const after = JSON.stringify([PREFS.mdWidth, PREFS.mdTheme, PREFS.mdTextScale]), good = changeDocPref("mdWidth", "full");
+          allDefaults();
+          return { ok: before === after && results.every(r => r === "false,false,false") && good === true && PREFS.mdWidth === "normal", got: [before, after, results] };
+        });
+        grp("the Quick look card names its group once: no second group and no hidden label inside it", () => {
+          allDefaults(); tabTo("sidebar"); const h = header("looks"), body = h && q("#settingsBody #" + h.getAttribute("aria-controls")), title = body && q("#" + body.getAttribute("aria-labelledby"));
+          const inner = body ? body.querySelectorAll("[role=group], [aria-labelledby], .sr-only") : [];
+          return { ok: !!body && body.getAttribute("role") === "group" && !!title && title.textContent === "Quick look" && !inner.length && qa("#settingsBody [data-look]").length === 3 && q("#settingsBody").textContent.split("Quick look").length === 2, got: [!!body, inner.length, title && title.textContent] };
+        });
+      } finally { clearClosed(); settingsTabTo("sidebar"); }
     }
     const oneLine = k => new Set(qa(`#settingsBody [data-pref="${k}"]`).map(b => b.offsetTop)).size === 1;
     check("Start on tab stays on one line", oneLine("defaultTab"));
@@ -689,11 +992,12 @@ window.rpChecks = async function rpChecks() {
       const dlg = q("#settingsDialog"), tracks = [], unnamed = [];
       for (const name of ["general", "sidebar", "documents"]) { // the labels are redrawn with each tab, so each tab is read while it shows
         settingsTabTo(name);
-        qa("#settingsBody .indent-track").forEach(t => { tracks.push(t); if (t.getAttribute("role") !== "group" || !named(t.getAttribute("aria-labelledby"))) unnamed.push(name); });
+        // The Quick look track is named by its card, whose body is already a group, so it is not a second group.
+        qa("#settingsBody .indent-track").forEach(t => { tracks.push(t); const card = t.querySelector("[data-look]") && t.closest("[role=group]"); if (card ? !named(card.getAttribute("aria-labelledby")) || t.hasAttribute("role") : t.getAttribute("role") !== "group" || !named(t.getAttribute("aria-labelledby"))) unnamed.push(name); });
       }
       settingsTabTo("general");
       check("settings dialog is named by its title", dlg && named(dlg.getAttribute("aria-labelledby")) === "Settings");
-      check("each settings option row is a named group", tracks.length === 11 && !unnamed.length, `${tracks.length} rows, unnamed in ${unnamed.join()}`);
+      check("each settings option row is a named group", tracks.length === 12 && !unnamed.length, `${tracks.length} rows, unnamed in ${unnamed.join()}`);
       check("gear says the settings are open", gear.getAttribute("aria-expanded") === "true" && gear.getAttribute("aria-controls") === "settingsDialog");
       closeSettings();
       check("gear says the settings are closed", gear.getAttribute("aria-expanded") === "false");
@@ -2396,6 +2700,7 @@ window.rpChecks = async function rpChecks() {
     state.view = savedView; state.open = savedOpen;
     Object.keys(localStorage).filter(k => k.startsWith("rp.")).forEach(k => localStorage.removeItem(k));
     Object.entries(saved).forEach(([k, v]) => localStorage.setItem(k, v));
+    if (typeof closedGroups !== "undefined") { closedGroups.clear(); loadClosedGroups().forEach(id => closedGroups.add(id)); }
     if (typeof closeSettings === "function") closeSettings();
     applyMdReaderPrefs(); applyTheme(); applyPrefs();
     if (location.hash !== savedHash) location.hash = savedHash;
