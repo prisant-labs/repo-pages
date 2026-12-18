@@ -276,6 +276,8 @@ FRONT_MATTER = re.compile(r"^---\r?\n[\s\S]*?\r?\n---\r?\n?")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")  # any indent: a fence in a list item is code too
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s+")
+# An ordered item whose number is not 1 cannot interrupt a paragraph, so marked 18.4.2 reads it as more of the paragraph.
+LATER_ITEM = re.compile(r"^\s*(\d{1,9})[.)]\s")
 SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 THEMATIC = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 # A paragraph that starts like one of these is not one, so an underline below it makes no heading.
@@ -921,6 +923,9 @@ def scan_markdown(text: str) -> dict:
             continue
         item = LIST_ITEM.match(line)
         body_item = LIST_ITEM.match(body)
+        later = LATER_ITEM.match(body) if block and body_item and indent >= list_col else None
+        if later and int(later.group(1)) != 1:
+            item = body_item = None  # in the paragraph's own container, "2. text" continues the paragraph
         if not block and not body_item and (indent < list_col or lead < list_qd):
             if was_gap and lead >= list_qd and not hold:
                 hold = list_col  # marked keeps the text after a quote's bare ">" in the item, however little it is indented
