@@ -4,7 +4,7 @@ Third-party scripts the site viewer loads from the site itself instead of a CDN.
 
 | File | Package | From the tarball | SHA-256 | License |
 |------|---------|------------------|---------|---------|
-| `marked-18.4.0.umd.js` | `marked@18.4.0` | `lib/marked.umd.js` | `ab94b9fb8f0be18b3f0e3e25982653014149e36edde6a16367e327f10e273bdc` | MIT |
+| `marked-18.4.1.umd.js` | `marked@18.4.1` | `lib/marked.umd.js` | `37cbf86d5a315ddec5bfdbe48e4faa381d58f15bd1fc8d2b304d7dd72adff6bb` | MIT |
 | `purify-3.5.1.min.js` | `dompurify@3.5.1` | `dist/purify.min.js` | `a13be6d8a4a810f42894a3112b219d642e403146100afee22d923a0ae9476d64` | Apache-2.0 or MPL-2.0 |
 | `mermaid-12.4.1.tiny.js` | `@mermaid-js/tiny@12.4.1` | `dist/mermaid.tiny.js` | `b600fd4cc8927eb4f8f0b2883bfcd864d3575a983d07a44e243c949bdd3ea27f` | MIT, with bundled libraries under other licenses |
 
