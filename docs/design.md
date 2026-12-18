@@ -17,7 +17,7 @@ The screenshots use the Initech sample repo, with the demo's bar dismissed. They
 - **Menu items** show the ring on focus. The current item keeps its tint and has no ring, so the two never look the same.
 - **Text inputs** show the outset ring as well as their accent border.
 - **The width handle** shows a 2px accent stripe on focus. In forced-colors mode the stripe disappears, so the handle draws a `Highlight` outline instead.
-- **After a pointer press** in Settings, on the gear or in the doc footer, the focused button has no ring until the next key press. A `pointerdown` inside `#settingsDialog`, on `#settingsBtn` or inside a `.md-footer` adds the class `pointer-pressed` to the root, and any `keydown` removes it. While the class is set, `button:focus-visible` in those places has `outline: none`. Settings opened with a mouse therefore shows no ring on its selected tab, and closing it with a mouse shows none on the gear. Every other ring, and every ring after a key press, is unchanged.
+- **After a pointer press** in Settings, on the gear or in the doc footer, the focused button has no ring until the next key press. A `pointerdown` inside `#settingsDialog`, on `#settingsBtn` or inside a doc footer the viewer built (kept by reference, never found by class) adds the class `pointer-pressed` to the root, and any `keydown` removes it. While the class is set, `button:focus-visible` in those places has `outline: none`. Settings opened with a mouse therefore shows no ring on its selected tab, and closing it with a mouse shows none on the gear. Every other ring, and every ring after a key press, is unchanged.
 
 ## Screenshots
 
@@ -31,9 +31,9 @@ The gear is at the lower left and the light/dark button at the lower right. Stri
 
 In a 1440px window, Settings docks left of the file panel and leaves a 780px page area.
 
-![Settings docked left of the file panel, on the General tab](screenshots/02-settings-docked.png)
+![Settings docked left of the file panel, on the General tab, with Theme set to Light so the Look group shows its dot and Reset](screenshots/02-settings-docked.png)
 
-| Sidebar tab, with sub-options under their toggles | Documents tab |
+| Sidebar tab, with Quick look, groups as cards, and dots on changed settings | Documents tab, with no group header |
 |---|---|
 | ![Sidebar tab](screenshots/03-settings-sidebar-suboptions.png) | ![Documents tab](screenshots/04-settings-documents.png) |
 
@@ -73,36 +73,39 @@ The sentence's last two words stay together, so its last line never holds one wo
 
 ### Rows
 
-A dash in the Hint column means the row has no hint. The Sidebar tab has two headings, Tree and Lists. The other two tabs have none, because a heading would separate nothing.
+A dash in the Hint column means the row has no hint. General and Sidebar hold their rows in groups, drawn as cards, and the first column names the tab and the group. Documents has one group, so it shows its rows with no group header.
 
-| Tab and heading | Label | Options, in order | Hint |
+| Tab and group | Label | Options, in order | Hint |
 |---|---|---|---|
-| General | Theme | Light, Dark, System | System follows your computer. The button beside the build stamp switches between light and dark. |
-| General | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab. |
-| General | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
-| Sidebar, Tree | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
-| Sidebar, Tree | Folder indentation | Compact, Default, Custom | - |
-| Sidebar, Tree | Indentation, for Custom only | Number field with the unit `rem` | - |
-| Sidebar, Tree | Row density | Compact, Default, Comfortable | - |
-| Sidebar, Tree | Sort | Name, Recently updated | - |
-| Sidebar, Tree | Vertical guide lines | Toggle | - |
-| Sidebar, Tree | Alternating row colors | Toggle | - |
-| Sidebar, Tree, sub-option | Stripes | Full row, From indent | - |
-| Sidebar, Tree, sub-option | Strength | Subtle, Medium | - |
-| Sidebar, Tree | Folder icons | Toggle | A closed or open folder beside each folder name. |
-| Sidebar, Tree, sub-option | Style | Outline, Filled | - |
-| Sidebar, Tree, sub-option | Color | Muted, Accent | - |
-| Sidebar, Tree | File type badges | Toggle | - |
-| Sidebar, Tree | Item counts on folders | Toggle | - |
-| Sidebar, Tree | Wrap long names | Toggle | - |
-| Sidebar, Tree | Reveal the open file | Toggle | Opens its folders and scrolls the tree to it. |
+| General, Look | Theme | Light (sun icon), Dark (moon icon), System (monitor icon) | System follows your computer. The button beside the build stamp switches between light and dark. |
+| General, Look | Interface text, with the percent at the right | S, M, L, XL (each has its percent as a tooltip) | Panels, header, menus and the doc footer. Document text has its own size, in the Documents tab. |
+| General, Keyboard | Single-key shortcuts | Toggle | / finds files, ? lists the files in this folder, [ hides or shows the panel and t moves to the file tree. Ctrl+K and Cmd+K find files either way. |
+| Sidebar, Quick look | Quick look (the label is read by screen readers only) | Tidy, Balanced, Detailed | The look's description, or "Your own mix", then "Each look sets five settings in the groups below, and each of them stays available on its own." |
+| Sidebar, Text and spacing | Tree text, with the percent at the right | S, M, L, XL | The folder tree and the New, Updated, Authors and History lists. |
+| Sidebar, Text and spacing | Folder indentation | Compact, Default, Custom | - |
+| Sidebar, Text and spacing | Indentation, for Custom only | Number field with the unit `rem` | - |
+| Sidebar, Text and spacing | Row density | Compact, Default, Comfortable | - |
+| Sidebar, Lines and stripes | Vertical guide lines | Toggle | - |
+| Sidebar, Lines and stripes | Alternating row colors | Toggle | - |
+| Sidebar, Lines and stripes, sub-option | Stripes | Full row, From indent | - |
+| Sidebar, Lines and stripes, sub-option | Strength | Subtle, Medium | - |
+| Sidebar, Icons and badges | Folder icons | Toggle | A closed or open folder beside each folder name. |
+| Sidebar, Icons and badges, sub-option | Style | Outline, Filled | - |
+| Sidebar, Icons and badges, sub-option | Color | Muted, Accent | - |
+| Sidebar, Icons and badges | File type badges | Toggle | - |
+| Sidebar, Icons and badges | Item counts on folders | Toggle | - |
+| Sidebar, Order and names | Sort | Name (lines icon), Recently updated (clock icon) | - |
+| Sidebar, Order and names | Wrap long names | Toggle | - |
+| Sidebar, Order and names | Reveal the open file | Toggle | Opens its folders and scrolls the tree to it. |
 | Sidebar, Lists | Start on tab | Folders, New, Updated, Authors, History | The tab the panel opens on when you load the site. |
 | Sidebar, Lists | New and Updated show | Latest, 7d, 30d, 90d | Latest is the last 40 commits. 7d is the last 7 days. |
 | Documents | Text size | A−, A+, then the percent | - |
-| Documents | Width | Narrow, Normal, Full | - |
-| Documents | Doc theme | Match, Light, Dark | - |
+| Documents | Width | Narrow, Normal, Full, each with the footer's shape for it | - |
+| Documents | Doc theme | Match (half-filled circle), Light (sun icon), Dark (moon icon) | - |
 
-The footer holds "Reset to defaults", aligned right.
+Icons appear only in those four rows, because the shape carries meaning there. Folder indentation, Row density and the on/off rows stay as words. An icon is 0.8rem at the interface text size, sits before the word, and is hidden from screen readers.
+
+The footer holds "Reset all", aligned right. While a tab with no group headers has a changed setting, it also holds "Reset <tab name> (N)" at the left, as in [Changed settings](#changed-settings-and-reset-buttons).
 
 ## Settings layout
 
@@ -119,6 +122,30 @@ The three tabs share the width. A label never clips. In a popover too narrow for
 
 The window map is 84 by 52 px and is hidden from screen readers, because the Changes list says the same. It draws Settings where it is now: left or right of the file panel, or over it.
 
+### Settings groups
+
+A group is a card: a 1px border in `--nav-border`, an 8px radius and the `--surface` fill. Its header is a button with a 12px chevron that points down while the group is open and right while it is closed. The title is 0.7rem and bold. The cards sit 0.6rem apart.
+
+| Part | Values |
+|---|---|
+| Header | A button across the card, padded 0.4rem by 0.3rem. Its focus ring is inset, so the card's border does not clip it |
+| Summary | 0.6rem in `--text-muted`, on the title's line when it fits and on the next line when it does not. It wraps and is never cut off, at any interface text size. It shows only while the group is closed |
+| Body | A 1px rule under the header, then 0.55rem above and 0.7rem below the rows and 0.65rem at the sides, with 0.75rem between rows |
+| One group | A tab with one group shows its rows with 0.75rem between them, and no card, rule or header |
+| Quick look | The first group of the Sidebar. Three buttons in the same track and style as other options, with the pressed one in the selected style. Its closed summary is the pressed look's name, or "Your own mix" |
+
+Options with an icon take their own width and share the spare room, so a long word such as "Recently updated" never forces a clip. In a track too narrow for one alone, the word wraps.
+
+### Changed settings and Reset buttons
+
+| Part | Values |
+|---|---|
+| Dot | A 6px circle in `--accent`, 0.35rem after the label, the group title or the tab name, centered on the text. It is a graphic with 3 to 1 contrast against the card (`--surface`) and the tinted panel (`--settings-bg`) in both themes, and the keyboard checks measure it. In forced-colors mode it takes `Highlight`. A visually hidden " (changed)" follows it, and it has no tooltip |
+| Group Reset | In the group's header, after the button that opens the group. Text 0.6rem, bold, underlined, `--accent`, with a 0.1rem by 0.3rem padding. Its focus ring is inset. The header wraps, so where the opening button would get less than 7rem, Reset drops to a line of its own at the right |
+| Footer | The footer is a wrapping flex row with a 0.2rem by 0.75rem gap. "Reset all" is 0.62rem in the muted color, pushed to the right. "Reset <tab name> (N)" is 0.62rem, bold, underlined and in `--accent`, at the left. Accent text on the tinted panel is 4.57 to 1 in light and 6.36 to 1 in dark, so the footer button needs no other color |
+| Hidden state | The tab reset carries the `hidden` attribute, and the stylesheet keeps `display: none` for it, so it cannot show through a `display` rule |
+
+
 ### Settings colors
 
 Settings has its own tokens in all three theme blocks, so it reads as a different panel from the file panel. Inside it, `--text-muted` and `--nav-border` take the Settings values.
@@ -131,7 +158,7 @@ Settings has its own tokens in all three theme blocks, so it reads as a differen
 | `--settings-muted` | Muted text | `#5c5f66` | `#a4a4a4` |
 | `--settings-off` | A switch that is off | `#7c828c` | `#7d828a` |
 
-A selected option lays `--hover-accent` over `--surface`, not over the tint, because accent text on the tinted wash would fall under 4.5 to 1. The keyboard checks measure every text in each tab at 4.5 to 1, and the switches and the map's lit parts at 3 to 1, in both forms and both themes.
+A selected option lays `--hover-accent` over `--surface`, not over the tint, because accent text on the tinted wash would fall under 4.5 to 1. The keyboard checks measure every text in each tab at 4.5 to 1, and the switches, the dots and the map's lit parts at 3 to 1, in both forms and both themes, with settings at their defaults and with settings changed.
 
 | Part | Values |
 |---|---|
@@ -152,7 +179,7 @@ The option rows use flexbox rather than a fixed grid, so they can wrap at large 
 
 - The row wraps, with a `0.25rem` gap.
 - Each button has `flex: 1 0 0`, `min-width: max-content`, `white-space: nowrap` and padding `0.3rem 0.4rem`.
-- A row of five options, which is only Start on tab, adds the class `tight`. It has a `0.15rem` gap and no side padding, and each button has `flex: 1 1 auto`. This keeps the row on one line at default text size in the 300px panel, and the buttons share what is left over.
+- A row of five options, which is only Start on tab, adds the class `tight`. It has a `0.15rem` gap and no side padding, and each button has `flex: 1 1 auto`. This keeps the row on one line at default text size in the 300px panel, and the buttons share what is left over. In the popover the group cards take some of that width, so there the Settings body keeps `0.5rem` of side padding instead of `0.75rem`, a group's body keeps `0.4rem` instead of `0.65rem`, and the row has no gap. At the default 300px file panel that leaves 38px to spare in Windows fonts, against 33px before the cards. Linux fonts set the five labels wider, and the browser checks run on Linux in CI.
 - The date buttons use short labels, `7d`, `30d` and `90d`, and spell out the window in their tooltips.
 - Buttons are equal width while they fit. When they stop fitting, they wrap to a second line and keep their labels whole.
 - The selected style is the existing one: accent border, accent text and the accent hover background.

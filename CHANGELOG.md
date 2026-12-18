@@ -8,6 +8,9 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 - **Settings opens in a panel beside the file panel.** The gear now docks Settings as a 360px panel, the full height of the window, so a reader can change a setting and watch it act on the tree and the document. The panel stays open from file to file. Its Dock button moves it to the other side of the file panel, and the viewer remembers the side under a new storage key, `rp.settings.side`. Settings docks only while the page keeps at least 600px, which takes a 1260px window with the default file panel. In a narrower window, and on a phone, it opens as the popover, as before.
 - **Settings has three tabs.** General, Sidebar and Documents replace one long column of four sections, in both forms. Each tab opens with a sentence, the parts of the window it changes and a small map of them. No setting was added or removed, and stored choices still apply.
+- **Settings groups its rows in cards that open and close.** General holds Look and Keyboard, and Sidebar holds Text and spacing, Lines and stripes, Icons and badges, Order and names and Lists. A closed group's header shows its current values on one line, such as "Text M · Default indent · Default rows", and the line wraps at large interface text instead of being cut off. Documents has one group, so it shows its rows with no header. The viewer remembers the groups a reader closes under a new storage key, `rp.settings.closed`, and Reset all leaves them closed. Theme, Doc theme, Width and Sort now show a small icon before each option's word.
+- **A dot marks every setting that differs from its default.** The dot sits on the setting's row, on its group's header and on its tab, and a screen reader hears "changed" with it. A changed group's header offers Reset, which restores only that group and keeps focus on the header. A tab with no group headers, which is Documents today, offers "Reset Documents (N)" in the footer while N of its settings differ, and focus moves to the tab after it. Defaults come from the settings registry, so the dots and the resets cannot disagree with Reset all.
+- **Quick look sets five Sidebar settings at once.** Tidy, Balanced and Detailed set Folder indentation, Row density, Folder icons, Alternating row colors and Item counts on folders together, and each setting stays available on its own. The look that matches is shown pressed, and when none matches the hint reads "Your own mix". Quick look is not stored: the pressed look is worked out from the five settings each time.
 
 ### Changed
 
@@ -16,6 +19,15 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 - **A switch that is off is easier to see.** Its track now has at least 3 to 1 contrast with the panel in both themes. It had about 1.2 to 1.
 - **The file's links no longer run off the header row.** When the second header row runs out of room, the GitHub, Raw and History links keep their icons and names and drop their words. On a Markdown file paired with an HTML page, History used to run past the edge in a 900px window.
 - **This project's public pages can now be found in search.** The landing page, the demo, the docs site and the setup page no longer carry `noindex`, so search engines can list them. The landing check now fails if any of them carries the tag again. Sites built with Repo Pages never carried it, so no adopter's site changes.
+- **"Reset to defaults" is now "Reset all".** It resets exactly the settings it reset before, and still leaves open folders, the dock side and the closed Settings groups alone.
+
+### Fixed
+
+- **A document can no longer disturb the sidebar's tabs or type filter.** Rendered Markdown can contain an element with the same class as a sidebar tab or a type filter button. The viewer used to search the whole page for those classes each time, so such an element could be marked selected or named as the file list's label. It now reads the real buttons once, from inside the file panel.
+- **A document can no longer take over the doc footer.** Rendered Markdown can contain an element with the footer's class and buttons with its data attributes. The viewer used to find footers by that class each time, so a fake button could store a bad Width value, a fake footer was filled with real buttons, and pressing A+ could move focus into it. The viewer now keeps the footers it built, ignores clicks anywhere else, and checks every document value against its list of choices before storing it.
+- **The Quick look card is named once for a screen reader.** It used to be announced three times, from the card, a hidden label and a second group around its buttons.
+- **A changed dot no longer wraps onto a line by itself.** When a setting's name wraps at large interface text, its last word and the dot move together.
+- **The custom indentation field shows all of "1.25" at large interface text.** Its width now scales with the interface text size instead of staying at 54px.
 
 ## [1.6.0] - 2026-12-12
 

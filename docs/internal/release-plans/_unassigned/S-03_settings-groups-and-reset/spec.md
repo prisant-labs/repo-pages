@@ -2,9 +2,9 @@
 id: S-03
 title: Settings groups and reset
 type: spec
-status: draft
+status: committed
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-17
 linked-effort: "the maintainer's settings panel design review, rounds 1 to 4, 2026-11-06 to 2026-12-04"
 linked-plan: null
 ac-count: 11
@@ -18,25 +18,25 @@ priority: P2
 
 ## Task Summary
 
-**Status:** draft
-**Last updated:** 2026-12-07 (UTC) after the desktop review
-**Linked plan:** not yet planned
+**Status:** committed. Every criterion is met on the branch `feat/settings-groups-reset`
+**Last updated:** 2026-12-17 by the implementation session
+**Linked plan:** none. The spec was implemented directly, in two parts: the groups, then the dots, resets and Quick look
 **Open questions:** 0
-**Revisions:** 2
+**Revisions:** 4
 
 ### Acceptance Criteria Fulfillment
 
-- [ ] **AC-1** - Each tab shows the groups and settings in Requirement 2, in order, in the panel and the popover
-- [ ] **AC-2** - A group header opens and closes its group
-- [ ] **AC-3** - Closed groups are remembered across page loads, and Reset all leaves them closed
-- [ ] **AC-4** - A closed group's header shows a summary of its values
-- [ ] **AC-5** - A tab with one group shows no group header
-- [ ] **AC-6** - A changed setting marks its row, its group header and its tab
-- [ ] **AC-7** - A changed group's header offers Reset for that group only
-- [ ] **AC-8** - A tab with no group headers offers its reset in the footer
-- [ ] **AC-9** - Theme, Doc theme, Width and Sort options show an icon beside the word
-- [ ] **AC-10** - On/off settings sit one per line, with sub-options directly under them
-- [ ] **AC-11** - Quick look sets several Sidebar settings at once
+- [x] **AC-1** - Each tab shows the groups and settings in Requirement 2, in order, in the panel and the popover · met 2026-12-17, browser check "each Settings tab holds its groups and their settings, in order" and keyboard check "in the docked panel and in the popover, each tab shows its groups and their settings in order"
+- [x] **AC-2** - A group header opens and closes its group · met 2026-12-17, browser check "pressing a group header hides and shows its settings, sets aria-expanded to match, and keeps focus on the header" and keyboard check "Enter and Space close and open a group from its header"
+- [x] **AC-3** - Closed groups are remembered across page loads, and Reset all leaves them closed · met 2026-12-17, browser check "closing a group saves its name under rp.settings.closed, and Reset all leaves it closed and saved" and keyboard checks "a closed group stays closed after a reload and after Reset all" and "a stored list of closed groups that is damaged or names no group is ignored"
+- [x] **AC-4** - A closed group's header shows a summary of its values · met 2026-12-17, browser check "a closed group's header shows its settings' values on one line, separated by middle dots"
+- [x] **AC-5** - A tab with one group shows no group header · met 2026-12-17, browser check "the Documents tab shows Text size, Width and Doc theme directly under its introduction, with no group header"
+- [x] **AC-6** - A changed setting marks its row, its group header and its tab · met 2026-12-17, browser checks "a changed setting shows a dot on its row, its group header and its tab, each with words for a screen reader" and "every setting that has a row shows its dot", keyboard checks "a screen reader hears a changed tab, group and row" and "with settings changed, dots have 3:1 contrast"
+- [x] **AC-7** - A changed group's header offers Reset for that group only · met 2026-12-17, browser check "Reset in a changed group's header restores only that group, keeps focus on the header" and keyboard check "on a changed group, Tab goes from its header to its Reset"
+- [x] **AC-8** - A tab with no group headers offers its reset in the footer · met 2026-12-17, browser check "a tab with no group headers shows 'Reset <tab name> (N)' in the footer only while N is above zero" and keyboard check "on a tab with no group headers, Tab reaches 'Reset <tab> (N)' just before Reset all"
+- [x] **AC-9** - Theme, Doc theme, Width and Sort options show an icon beside the word · met 2026-12-17, browser check "Theme, Doc theme, Width and Sort options have an icon before the word, hidden from screen readers"
+- [x] **AC-10** - On/off settings sit one per line, with sub-options directly under them · met 2026-12-17, browser check "on/off settings sit one per line in one column, and each one's sub-options follow it in its group, only while it is on"
+- [x] **AC-11** - Quick look sets several Sidebar settings at once · met 2026-12-17, browser check "Quick look has Tidy, Balanced and Detailed, each sets its five settings and shows as pressed" and keyboard check "Quick look buttons press with Enter and Space"
 
 ### Currently In Progress
 
@@ -192,6 +192,7 @@ A reader closes "Text and spacing". Its header now reads "Text and spacing", the
 | 2026-12-07 | walk follow-up | added | Split from [S-02 (docked settings panel)](../S-02_docked-settings-panel/spec.md) on the maintainer's decision of 2026-12-04. S-02's draft AC-7 to AC-16 became AC-1, AC-2 and AC-4 to AC-11 here, and AC-1 gained the groups half of S-02's draft AC-17. AC-3 is new, from S-02 decision D3 (closed groups remembered) |
 | 2026-12-07 | walk follow-up | clarified | Recorded that the maintainer accepted the prototype details under Unverified Claims as written, on 2026-12-04 |
 | 2026-12-07 | desktop review | clarified | The maintainer reviewed the v3 prototype on a desktop, in a 1798 by 1143 window in light theme, and kept Card groups, Reset in the group header and icons in options. No requirement or criterion changed. The prototype does not implement the dock rules, so this review did not cover the rules S-02 lists as unreviewed |
+| 2026-12-17 | S-03 implementation session | clarified | Settled the points the requirements left open. The Quick look group has a header and can close, so `looks` joins the group names the viewer remembers (Requirement 3), and it holds no setting of its own, so it never shows a dot or a Reset. A setting with sub-options counts as changed through the sub-options it shows, so a value kept while its switch is off draws no dot (Requirement 7). A sub-option row carries its own dot. N in "Reset <tab name> (N)" counts settings and not storage keys (Requirement 9). A dot's words for a screen reader are " (changed)" inside the row's label, the group's header and the tab's name (AC-6). Where a header is too narrow for Reset beside its button, Reset drops to its own line
 
 ## Sources & Evidence
 
