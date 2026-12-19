@@ -944,8 +944,9 @@ def scan_markdown(text: str) -> dict:
             add(h.group(2) or "", n, code)
             flush(None)
             continue
-        # A "---" under a paragraph that sits left of its item's content is a thematic break, as marked reads it.
-        title = None if hold and indent < hold and THEMATIC.match(line) else setext_title(block, line, list_col)
+        # Under text that a quote's bare ">" left in a list item, an underline left of the item's content underlines
+        # nothing: "---" is a thematic break and, since marked 18.4.2, "===" is more of the text.
+        title = None if hold and indent < hold and (SETEXT.match(line) or THEMATIC.match(line)) else setext_title(block, line, list_col)
         if title is not None:
             # An underline turns the paragraph above it into a heading, as marked reads it.
             heading(title[0], title[1][:SCAN_BLOCK_CHARS], block_line, code or any(block_code))

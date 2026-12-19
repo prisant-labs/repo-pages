@@ -35,6 +35,8 @@
     {"md": "Intro\n>     Hidden\n> ---\n\n# Real", "headings": [[1, "Real"]]},
     {"md": "> > > > > > > >     Hidden\n> > > > > > > > ---\n\n# Real", "headings": [[1, "Real"]]},
     {"md": "> - item\n\n    Hidden\n---\n\n# Real", "headings": [[1, "Real"]]},
-    {"md": "- > a\n  >\nb\n---\n\n# Real", "headings": [[1, "Real"]]}
+    {"md": "- > a\n  >\nb\n---\n\n# Real", "headings": [[1, "Real"]]},
+    {"md": "- > a\n  >\nb\n===\n\n# Real", "headings": [[1, "Real"]]},
+    {"md": "- > a\n  >\nb\n  ===\n\n# Real", "headings": [[1, "b"], [1, "Real"]]}
   ]
 }

@@ -1094,11 +1094,16 @@ class PassageScanTests(unittest.TestCase):
         self.assertEqual(links, ["guide.md"])
 
     def test_text_after_a_bare_quote_line_in_a_list_item_is_not_a_setext_heading(self):
-        # marked keeps "b" in the list item and shows "---" as a thematic break. "===" still makes a heading.
+        # marked keeps "b" in the list item and shows "---" as a thematic break. Since marked 18.4.2, "===" left of
+        # the item's content is more of the text, and only an underline at the content column makes a heading.
         heads, _, _, passages = self.scan("- > a\n  >\nb\n---\n")
         self.assertEqual((heads, passages), ([], ["a", "b"]))
-        heads, _, _, _ = self.scan("- > a\n  >\nb\n===\n")
-        self.assertEqual(heads, ["b"])
+        for text in ("- > a\n  >\nb\n===\n", "- > a\n  >\n b\n =\n", "1. > a\n   >\nb\nc\n===\n"):
+            heads, _, _, _ = self.scan(text)
+            self.assertEqual(heads, [], text)
+        for text in ("- > a\n  >\nb\n  ===\n", "- > a\n  >\n  b\n  ===\n"):
+            heads, _, _, _ = self.scan(text)
+            self.assertEqual(heads, ["b"], text)
         # The text still counts as part of the item, so a 4-space line after a blank line is a paragraph there.
         _, links, _, _ = self.scan("- > a\n  >\nb\n\n    [l](x.md)\n")
         self.assertEqual(links, ["x.md"])
