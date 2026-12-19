@@ -9,8 +9,9 @@
 
    It then builds small fixture repositories with the real generator and checks them the same
    way: one with diagrams, including diagrams that name outside resources, one built with a viewer
-   that has no Mermaid library, where each diagram must fall back to its source, and a pair for the
-   search off switch.
+   that has no Mermaid library, where each diagram must fall back to its source, a pair for the
+   search off switch, and one built with the 1.4.0 viewer, which must still read a current search index.
+   That last one reads the old viewer from git history, so the clone needs its full history.
 
    Usage:
      node tests/run_render_check.mjs <site-folder> [<route>] [--search-off]   default route: #/p/README.md
@@ -475,6 +476,96 @@ async function checkSearchOff() {
   }
 }
 
+/* An old page with new data. Search shards stayed at version 1 when passage rows (kind "p" and "r") were added
+   after headings, on the promise that a viewer from before them reads only the heading rows and drops the rest.
+   A reader whose browser kept an old index.html can meet a current index, so this check builds a fixture with
+   the current generator and the 1.4.0 viewer, the last one without passage rows, read from its commit. That viewer
+   drops a row it cannot read and swallows a failed shard without an error, so "no error" alone would prove
+   nothing: the check also needs passage rows on disk, a ready index, and a drawn heading result. */
+const OLD_VIEWER = { tag: "v1.4.0", commit: "eed1755eb6b9112fc7909c5e051197e71b89c148" };
+const HEAD_WORD = "zebrafish", PASSAGE_WORD = "quokka";
+
+// Writes the viewer folder at a commit into dest. The Mermaid library is left out, because the fixture has no diagram.
+function extractViewer(commit, dest) {
+  const git = (args, opts = {}) => execFileSync("git", ["-C", REPO, ...args], { maxBuffer: 64 << 20, ...opts });
+  try { git(["merge-base", "--is-ancestor", commit, "HEAD"], { stdio: "ignore" }); }
+  catch { throw new Error(`commit ${commit} is not in this clone's history; fetch the full history (fetch-depth: 0)`); }
+  const names = git(["ls-tree", "-r", "-z", "--name-only", commit, "viewer"], { encoding: "utf-8" }).split("\0").filter(Boolean);
+  for (const name of names) {
+    if (/^viewer\/vendor\/mermaid-.*\.js$/.test(name)) continue;
+    const file = join(dest, name.slice("viewer/".length));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, git(["show", `${commit}:${name}`]));
+  }
+  if (!existsSync(join(dest, "index.html"))) throw new Error(`commit ${commit} has no viewer/index.html`);
+}
+
+async function checkOldViewer() {
+  const label = `[${OLD_VIEWER.tag} viewer, current index] `;
+  if (!python) { problems.push(`${label}no Python found to build the fixture (set RP_PYTHON)`); return 0; }
+  const scratch = mkdtempSync(join(tmpdir(), "rp-render-old-")), repo = join(scratch, "repo"), viewer = join(scratch, "viewer"), site = join(scratch, "site");
+  let browser, server;
+  try {
+    extractViewer(OLD_VIEWER.commit, viewer);
+    mkdirSync(join(repo, "docs"), { recursive: true });
+    writeFileSync(join(repo, "README.md"), "# Notes\n\nA small repository.\n");
+    writeFileSync(join(repo, "docs/guide.md"), `# Guide\n\n## ${HEAD_WORD[0].toUpperCase() + HEAD_WORD.slice(1)} telemetry\n\nThe ${PASSAGE_WORD} sensor reports once a minute.\n\n- A list item about wombats.\n\n| Animal | Count |\n| --- | --- |\n| Numbat | 4 |\n`);
+    const env = { ...process.env, GIT_AUTHOR_NAME: "Ann", GIT_AUTHOR_EMAIL: "ann@example.com", GIT_COMMITTER_NAME: "Ann", GIT_COMMITTER_EMAIL: "ann@example.com" };
+    for (const args of [["init", "-q", "-b", "main"], ["add", "-A"], ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "Add notes"]]) execFileSync("git", args, { cwd: repo, env, stdio: "ignore" });
+    execFileSync(python, [join(REPO, "generator/build_site.py"), "--repo", repo, "--viewer", viewer, "--out", site], { env, stdio: "pipe" });
+
+    // The index on disk must hold what the old viewer has to skip, or the check never exercises the skip.
+    const data = JSON.parse(await readFile(join(site, "site-data.json"), "utf-8"));
+    const kinds = {};
+    for (const p of listed(data.outputs && data.outputs.search)) {
+      const shard = JSON.parse(await readFile(join(site, p), "utf-8"));
+      for (const [, rows] of shard.docs || []) for (const r of rows) kinds[r[0]] = (kinds[r[0]] || 0) + 1;
+    }
+    if (!kinds.h) problems.push(`${label}vacuous: the current index holds no heading rows`);
+    if (!kinds.p || !kinds.r) problems.push(`${label}vacuous: the current index holds no paragraph or table rows for the old viewer to skip (${JSON.stringify(kinds)})`);
+
+    server = await serve(site);
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    browser = await launch();
+    const results = {};
+    for (const [word, wantHeading] of [[HEAD_WORD, true], [PASSAGE_WORD, false]]) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      const errors = [];
+      // The browser asks for /favicon.ico on its own, and the test server has none, so that one 404 is not the viewer's.
+      const own = url => !/\/favicon\.ico$/.test(new URL(url).pathname);
+      page.on("pageerror", e => errors.push(`page error: ${e.message}`));
+      page.on("console", m => { if (m.type() === "error" && own(m.location().url || base)) errors.push(`console error: ${m.text()}`); });
+      page.on("response", r => { if (r.status() >= 400 && own(r.url())) errors.push(`${r.status()} for ${new URL(r.url()).pathname}`); });
+      await page.goto(base + "#/search?q=" + encodeURIComponent(word));
+      await page.waitForSelector("#searchResults", { state: "attached", timeout: 15000 }); // empty, so not visible, when nothing matches
+      await page.waitForFunction(() => typeof SEARCH !== "undefined" && SEARCH.state !== "idle" && SEARCH.state !== "loading", null, { timeout: 15000 }).catch(() => {});
+      if (wantHeading) await page.waitForSelector("#searchResults .head-hash", { timeout: 5000 }).catch(() => {});
+      await page.waitForLoadState("networkidle");
+      const seen = await page.evaluate(([path, text]) => ({
+        state: SEARCH.state,
+        results: document.querySelectorAll("#searchResults a.result").length,
+        heading: [...document.querySelectorAll("#searchResults a.result")].some(a => a.dataset.file === path && /#h-/.test(a.getAttribute("href")) && a.querySelector(".head-hash") && a.querySelector("mark") && a.textContent.toLowerCase().includes(text)),
+      }), ["docs/guide.md", word]);
+      if (seen.state !== "ready") problems.push(`${label}"${word}": the search index did not load (${seen.state})`);
+      if (wantHeading && !seen.heading) problems.push(`${label}"${word}": no heading result for a word in a heading`);
+      if (!wantHeading && seen.results) problems.push(`${label}"${word}": a word only in a passage drew ${seen.results} result(s), but this viewer reads headings only`);
+      for (const e of errors) problems.push(`${label}"${word}": ${e}`);
+      results[word] = { ...seen, errors: errors.length };
+      await context.close();
+    }
+    console.log(`${label}${JSON.stringify({ rows: kinds, ...results })}`);
+    return 1;
+  } catch (e) {
+    problems.push(`${label}${e.message.split("\n")[0]}`);
+    return 0;
+  } finally {
+    if (browser) await browser.close();
+    if (server) server.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 let routes = await runChecks(root, checks, "");
 for (const fx of fixtures) {
   let built;
@@ -490,6 +581,7 @@ for (const fx of fixtures) {
   }
 }
 routes += await checkSearchOff();
+routes += await checkOldViewer();
 for (const p of problems) console.error(`FAIL: ${p}`);
 beacon.close();
 if (!problems.length) console.log(`PASS: ${routes} routes on ordinary sites made every request they need.`);

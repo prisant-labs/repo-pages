@@ -7,6 +7,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 ### Added
 
 - **The keyboard checks run to the end in WebKit.** WebKit's Tab skips links by default, as in Safari, so the run used to stop at the first popover. In WebKit the runner now gives every link `tabindex="0"` and scrolls each element it focuses into view. The middle-click check and the two forced-colors checks skip by name there, because Playwright's WebKit opens no tab for a middle-click and forces no colors. `RP_VERBOSE=1` prints each check and page error as it happens, and the runner stops at once when its folder has no `index.html`. CI still runs Chromium only.
+- **The render check reads a current search index with the 1.4.0 viewer.** Search shards stayed at version 1 when paragraph and table rows joined the headings in 1.5.0, because an older viewer reads only the heading rows. That had been confirmed once by hand. The render check now builds a small repository with the current generator and the 1.4.0 viewer, taken from its commit, and fails unless that viewer loads the index, finds a word in a heading, shows nothing for a word that is only in a paragraph, and raises no error.
 - **The keyboard checks fail on any error event.** An error event that is not an uncaught exception, such as a ResizeObserver loop, raises no page error in Chromium, so the runner now records every error event on the window and fails if one fires.
 
 ### Changed
