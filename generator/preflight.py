@@ -21,6 +21,23 @@ import urllib.error
 import urllib.request
 from typing import Callable
 
+
+def too_old(version):
+    """The message for a Python older than 3.10, or "" for 3.10 or later. build_site.py holds the same function."""
+    # No annotations here: this must run on an old Python, where check()'s tuple[int, dict] raises a TypeError.
+    if tuple(version[:2]) >= (3, 10):
+        return ""
+    return (
+        "Repo Pages needs Python 3.10 or later, and this is Python %d.%d.%d. Nothing was published. "
+        "On GitHub Actions, add actions/setup-python before the Repo Pages step." % tuple(version[:3])
+    )
+
+
+# Stop before anything that needs 3.10 runs.
+if too_old(sys.version_info):
+    print("::error title=Repo Pages::" + too_old(sys.version_info))
+    raise SystemExit(1)
+
 ENABLE_COMMAND = 'gh api -X POST "repos/{repo}/pages" -f build_type=workflow'
 MAKE_PRIVATE_COMMAND = 'gh api -X PUT "repos/{repo}/pages" -F public=false'
 

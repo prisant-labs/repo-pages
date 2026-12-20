@@ -7,7 +7,7 @@ tags: [security, preflight, privacy, reference]
 
 # What the preflight refuses
 
-Before Repo Pages builds anything, the action asks GitHub about the repository and its GitHub Pages site. It stops the run when publishing could expose a private repository, when an input is invalid, or when a setting is missing that would make the deploy fail. This page lists 17 situations, and the action stops in 13 of them.
+Before Repo Pages builds anything, the action asks GitHub about the repository and its GitHub Pages site. It stops the run when publishing could expose a private repository, when an input is invalid, or when a setting is missing that would make the deploy fail. This page lists 18 situations, and the action stops in 14 of them.
 
 Each message below is the one the action prints, word for word, because a script ran the real check to write this page. `OWNER/REPO` stands for your repository. The rule behind the visibility rows is that only a site GitHub reports as private counts as private. A missing or unexpected answer counts as public, so a change in GitHub's response can only stop a run, never leak one.
 
@@ -28,10 +28,11 @@ Each message below is the one the action prints, word for word, because a script
 
 ## Setup mistakes
 
-These rows use a public repository and the default inputs. The first two rows stop the check before it reads anything else. The `id-token: write` message can appear together with any one of the four GitHub Pages messages above it.
+These rows use a public repository and the default inputs. The first three rows stop the check before it reads anything else. The `id-token: write` message can appear together with any one of the four GitHub Pages messages above it.
 
 | Situation | Result | Message |
 |---|---|---|
+| The runner's `python3` is older than 3.10, here 3.9.18 | **Stops** | Repo Pages needs Python 3.10 or later, and this is Python 3.9.18. Nothing was published. On GitHub Actions, add actions/setup-python before the Repo Pages step. |
 | `require-private-site` is neither true nor false, here `yes` | **Stops** | require-private-site must be "true" or "false", not "yes". Nothing was published. |
 | The token cannot read the repository | **Stops** | Could not read this repository (HTTP 404), so its visibility is unknown. Nothing was published. |
 | GitHub Pages is not turned on | **Stops** | GitHub Pages is not turned on. Set Source to 'GitHub Actions' at https://github.com/OWNER/REPO/settings/pages, or run: gh api -X POST "repos/OWNER/REPO/pages" -f build_type=workflow |
