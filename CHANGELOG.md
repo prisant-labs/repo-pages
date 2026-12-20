@@ -22,6 +22,11 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 - **The generator's heading scan reads a `===` under text that a quote leaves in a list item the way `marked` 18.4.2 does.** When the underline sits left of the item's content, the scan no longer counts a heading there, so heading links and search results below it keep their places. An underline at the item's content column still makes a heading. Two new cases in `tests/heading-cases.json` hold the scan and `marked` to this.
 - **The generator's heading scan reads a numbered line that does not start at 1 the way `marked` 18.4.2 does.** Under a paragraph line in the same block quote and list item, such a line is more of the paragraph, so the scan no longer ends the paragraph there. A numbered line that leaves the paragraph's quote or item still starts a new list. Heading links and search results then count the same headings as the page. Six new cases in `tests/heading-cases.json` hold the scan and `marked` to this.
 
+### Documentation
+
+- Added [decision 0006 (setup preset links)](docs/internal/decisions/0006-setup-preset-links.md), which keeps the setup page's five `#preset=<id>` ids working for links from other pages. The setup check now fails if the page loses one of them.
+- Corrected stale statements in `docs/ideas.md`, `docs/features.md` and `docs/architecture.md`, and split the search index description in `docs/architecture.md` into labeled paragraphs.
+
 ## [1.7.1] - 2026-12-18
 
 This patch updates the vendored Markdown library, `marked`, from 18.4.0 to 18.4.1. No action input, config key or reader setting changed, and every Markdown file in this repository renders the same HTML as before.
