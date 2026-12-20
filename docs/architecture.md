@@ -70,7 +70,7 @@ An adopter adds `templates/repo-pages.yml` and copies nothing. The workflow runs
 
 | Step | What it does |
 |---|---|
-| Preflight | Stops on a private repository whose site is public, and on missing Pages settings or `id-token: write`. It runs first, so nothing is checked out or built on a refusal |
+| Preflight | Stops on a private repository whose site is public, on missing Pages settings or `id-token: write`, and on a `python3` older than 3.10, which the generator also refuses. It runs first, so nothing is checked out or built on a refusal |
 | Checkout | Fetches full history, because authors and dates come from git. It keeps no credentials on disk, because the build does not need them |
 | Build | Runs `build_site.py --viewer` into a temporary folder, and writes the published file list and the broken link report to the run's summary page |
 | Upload and deploy | Publish the folder to GitHub Pages. The `deploy: false` input skips these steps and the preflight |

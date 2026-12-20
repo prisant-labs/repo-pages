@@ -59,6 +59,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+def too_old(version):
+    """The message for a Python older than 3.10, or "" for 3.10 or later. preflight.py holds the same function."""
+    if tuple(version[:2]) >= (3, 10):
+        return ""
+    return (
+        "Repo Pages needs Python 3.10 or later, and this is Python %d.%d.%d. Nothing was published. "
+        "On GitHub Actions, add actions/setup-python before the Repo Pages step." % tuple(version[:3])
+    )
+
+
+# Stop before anything that needs 3.10 runs.
+if too_old(sys.version_info):
+    raise SystemExit(too_old(sys.version_info))
+
+
 SITE_DIR = Path(".github/site")
 CONFIG_FILES = [Path(".github/repo-pages.json"), SITE_DIR / "config.json"]
 VIEWER_DIR = "_viewer"
