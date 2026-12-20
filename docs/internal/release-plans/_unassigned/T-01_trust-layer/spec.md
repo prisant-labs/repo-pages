@@ -173,12 +173,12 @@ These are judgment calls in this draft, not the maintainer's words. Open Questio
 
 | ID | Title | Resolution | Status | Updated |
 |----|-------|------------|--------|---------|
-| D1 | Where the landing page's reader view gets its data | (none) | Open | (none) |
-| D2 | What the setup page's reader view shows | (none) | Open | (none) |
-| D3 | How the counter avoids overclaiming | (none) | Open | (none) |
-| D4 | This spec's identifier | (none) | Open | (none) |
+| D1 | Where the landing page's reader view gets its data | Option A | Decided | 2026-12-19 |
+| D2 | What the setup page's reader view shows | Option A | Decided | 2026-12-19 |
+| D3 | How the counter avoids overclaiming | Option A | Decided | 2026-12-19 |
+| D4 | This spec's identifier | Option B | Decided | 2026-12-19 |
 
-### D1: Where the landing page's reader view gets its data (Open)
+### D1: Where the landing page's reader view gets its data (Decided)
 
 **Summary.** Should the landing page's view read the docs site's data at run time, take counts baked in when the landing page is built, or describe the data in prose?
 
@@ -196,14 +196,15 @@ These are judgment calls in this draft, not the maintainer's words. Open Questio
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-19 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** "D1 a". Fetching the docs site's own data files keeps the counts live and checkable, and a same-host fetch keeps the counter at 0.
+> * **Follow-up:** Requirement 5 and AC-6 already describe option A. Cite this decision in place of [model-inference] there, in this spec.
+> * **Decided by / date:** jprisant / 2026-12-19
 
-### D2: What the setup page's reader view shows (Open)
+### D2: What the setup page's reader view shows (Decided)
 
 **Summary.** Should the setup page's view describe what the adopter's own configuration would publish, repeat the landing page's counts, or be left out?
 
@@ -221,14 +222,15 @@ These are judgment calls in this draft, not the maintainer's words. Open Questio
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-19 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** "d2 a". Only a list of what the adopter's own configuration would publish speaks about their site.
+> * **Follow-up:** Requirement 7 and AC-7 already describe option A. Cite this decision in place of [model-inference] there, in this spec.
+> * **Decided by / date:** jprisant / 2026-12-19
 
-### D3: How the counter avoids overclaiming (Open)
+### D3: How the counter avoids overclaiming (Decided)
 
 **Summary.** Is a counter that reads 0 persuasive on its own, or should the "cannot see" statement be visible without opening the list?
 
@@ -246,14 +248,15 @@ These are judgment calls in this draft, not the maintainer's words. Open Questio
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-19 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option A
+> * **Reasoning:** "d3 a". The footer wording carries the main caveat, and the full limits stay inside the list.
+> * **Follow-up:** Reword Requirement 1 and AC-1 to "Requests to other hosts: N, as this browser reports", with a Revisions row, in this spec.
+> * **Decided by / date:** jprisant / 2026-12-19
 
-### D4: This spec's identifier (Open)
+### D4: This spec's identifier (Decided)
 
 **Summary.** Is `T-01` the right identifier for this effort?
 
@@ -270,9 +273,10 @@ These are judgment calls in this draft, not the maintainer's words. Open Questio
 
 ---
 
-> **Maintainer decision:** _(pending)_
+> **Maintainer decision:** Decided 2026-12-19 by jprisant
 >
-> * **Status:** Open
-> * **Choice:** (none)
-> * **Reasoning:** (none)
-> * **Decided by / date:** (none)
+> * **Status:** Decided
+> * **Choice:** Option B
+> * **Reasoning:** "d4 b". A P- series keeps the public-page specs together, and more are coming.
+> * **Follow-up:** Rename this spec to P-01 (trust layer): its folder, its frontmatter id and its title references, on branch docs/trust-layer-spec.
+> * **Decided by / date:** jprisant / 2026-12-19
