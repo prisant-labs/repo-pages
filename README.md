@@ -408,7 +408,7 @@ The `if:` skips the rebuild when the bot's run fails. A `workflow_run` run build
 
 ### Which runners does it support?
 
-It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on the runner.
+It is tested on `ubuntu-latest`. It needs `python3` 3.10 or later and `bash` on the runner. On an older Python, the action stops with a message that names the version it found.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
@@ -476,6 +477,55 @@ class RefusalTableTests(unittest.TestCase):
         self.assertGreaterEqual(len(stops), 6)
         for messages in stops:
             self.assertIn("Nothing was published.", messages[0])
+
+
+class PythonFloorTests(unittest.TestCase):
+    """The action needs Python 3.10. On an older python3, both scripts stop with one message naming the version."""
+
+    files = {"build_site": SCRIPT, "preflight": SCRIPT.parent / "preflight.py"}
+    OLD = (3, 9, 18, "final", 0)
+
+    def test_the_message_names_the_version_found_and_the_floor(self):
+        for name, mod in (("build_site", module), ("preflight", preflight)):
+            with self.subTest(script=name):
+                message = mod.too_old(self.OLD)
+                self.assertIn("Python 3.10 or later", message)
+                self.assertIn("Python 3.9.18.", message)
+                self.assertIn("Nothing was published.", message)
+                self.assertIn("2.7.18", mod.too_old((2, 7, 18, "final", 0)))
+                for ok in ((3, 10, 0, "final", 0), (3, 13, 1, "final", 0), (4, 0, 0, "alpha", 1)):
+                    self.assertEqual(mod.too_old(ok), "")
+        self.assertEqual(module.too_old(self.OLD), preflight.too_old(self.OLD), "the two scripts must say the same thing")
+
+    def test_the_check_runs_right_after_the_imports(self):
+        # Code after the check may use 3.10 features, such as preflight's tuple[int, dict] annotations.
+        for name, path in self.files.items():
+            with self.subTest(script=name):
+                body = ast.parse(path.read_text(encoding="utf-8")).body
+                rest = [s for s in body if not isinstance(s, (ast.Import, ast.ImportFrom))
+                        and not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))]
+                self.assertIsInstance(rest[0], ast.FunctionDef)
+                self.assertEqual(rest[0].name, "too_old")
+                self.assertIsInstance(rest[1], ast.If)
+                self.assertIn("too_old(sys.version_info)", ast.unparse(rest[1].test))
+                first_other = body.index(rest[0])
+                self.assertTrue(all(isinstance(s, (ast.Import, ast.ImportFrom, ast.Expr)) for s in body[:first_other]))
+
+    def test_each_script_stops_on_an_old_python(self):
+        for name, path in self.files.items():
+            with self.subTest(script=name):
+                spec = importlib.util.spec_from_file_location(f"old_{name}", path)
+                fresh = importlib.util.module_from_spec(spec)
+                out = io.StringIO()
+                with mock.patch.object(sys, "version_info", self.OLD), contextlib.redirect_stdout(out), \
+                        self.assertRaises(SystemExit) as stop:
+                    spec.loader.exec_module(fresh)
+                message = module.too_old(self.OLD)
+                if name == "preflight":
+                    self.assertEqual(stop.exception.code, 1)
+                    self.assertEqual(out.getvalue(), f"::error title=Repo Pages::{message}\n")
+                else:
+                    self.assertEqual(stop.exception.code, message)
 
 
 class PreflightMainTests(unittest.TestCase):

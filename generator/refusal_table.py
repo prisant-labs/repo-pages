@@ -74,6 +74,7 @@ VISIBILITY = [
     ("Private repository, private site", "`require-private-site: true`", run(repo=PRIVATE_REPO, pages=PRIVATE_SITE, require=True)),
 ]
 SETUP = [
+    ("The runner's `python3` is older than 3.10, here 3.9.18", [preflight.too_old((3, 9, 18, "final", 0))]),
     ("`require-private-site` is neither true nor false, here `yes`", run_main("yes")),
     ("The token cannot read the repository", run(repo_status=404, repo={})),
     ("GitHub Pages is not turned on", run(pages=(404, {}))),
@@ -126,7 +127,7 @@ def render() -> str:
         "",
         "## Setup mistakes",
         "",
-        "These rows use a public repository and the default inputs. The first two rows stop the check before it reads anything else. The `id-token: write` message can appear together with any one of the four GitHub Pages messages above it.",
+        "These rows use a public repository and the default inputs. The first three rows stop the check before it reads anything else. The `id-token: write` message can appear together with any one of the four GitHub Pages messages above it.",
         "",
         "| Situation | Result | Message |",
         "|---|---|---|",
