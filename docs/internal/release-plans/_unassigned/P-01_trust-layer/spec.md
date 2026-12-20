@@ -1,5 +1,5 @@
 ---
-id: T-01
+id: P-01
 title: Trust layer on the landing page and the setup page
 type: spec
 status: draft
@@ -8,7 +8,7 @@ updated: 2026-12-19
 linked-effort: "the maintainer's public-experience decision walk of 2026-12-09, decision PD10 (trust layer placement), answer B"
 linked-plan: null
 ac-count: 10
-source-count: 9
+source-count: 10
 requires-human-review: true
 priority: P2
 ---
@@ -18,10 +18,10 @@ priority: P2
 ## Task Summary
 
 **Status:** draft
-**Last updated:** 2026-12-19 by plab-spec
+**Last updated:** 2026-12-19 by plab-spec, after the maintainer's decision walk
 **Linked plan:** not yet planned
-**Open questions:** 4
-**Revisions:** 0
+**Open questions:** 0
+**Revisions:** 3
 
 ### Acceptance Criteria Fulfillment
 
@@ -76,16 +76,16 @@ Repo Pages says that its pages load nothing from other hosts and that adopters s
 
 ### The request counter
 
-1. The landing page and the setup page each show a counter in their footer, worded "Requests to other hosts: N" [S1, S5, S6].
+1. The landing page and the setup page each show a counter in their footer, worded "Requests to other hosts: N, as this browser reports" [S1, S5, S6, S10].
 2. N counts the entries in the browser's resource timing list whose origin differs from the page's own origin. It updates as new entries arrive while the page is open [S5, S6].
 3. The counter opens a list of every request the page made. Each row shows the address, the host, the kind of resource and the size when the browser reports it. The page itself is listed from its navigation entry [S5].
 4. The list states plainly what it cannot see: requests from inside frames, connections such as a WebSocket, sizes from other hosts, entries past the browser's buffer, and what an adopter's Markdown does on their own site. It says that the number is what this browser reports. It points to the browser's Network tab as the real check [S5, S6].
 
 ### The reader view
 
-5. The landing page has a "What a reader can see" view. Its counts come from a real published build of this repository's docs site, read when the view opens, and never typed in by hand: files published, distinct author names, commit subjects, search index headings and passages, and files with a Referenced by list. Each count can expand to real values, and each data file is linked so the visitor can read it raw [S5, S8, model-inference].
+5. The landing page has a "What a reader can see" view. Its counts come from a real published build of this repository's docs site, read when the view opens, and never typed in by hand: files published, distinct author names, commit subjects, search index headings and passages, and files with a Referenced by list. Each count can expand to real values, and each data file is linked so the visitor can read it raw [S5, S8, S10].
 6. When that data cannot load, the view says so and shows no number [model-inference].
-7. The setup page has a "What a reader can see" view. It lists the kinds of data that the configuration being written would publish, and it changes as the choices on the page change. Those kinds are every committed file that no rule excludes, paths and sizes, the author name and subject of each file's last commit, the search index unless search is off, and Referenced by excerpts [S2, S9, model-inference].
+7. The setup page has a "What a reader can see" view. It lists the kinds of data that the configuration being written would publish, and it changes as the choices on the page change. Those kinds are every committed file that no rule excludes, paths and sizes, the author name and subject of each file's last commit, the search index unless search is off, and Referenced by excerpts [S2, S9, S10].
 
 ### Rules every piece follows
 
@@ -96,7 +96,7 @@ Repo Pages says that its pages load nothing from other hosts and that adopters s
 
 ## Acceptance Criteria
 
-AC-1: The landing page and the setup page each show "Requests to other hosts: N" in their footer, as a button. [S1, S5]
+AC-1: The landing page and the setup page each show "Requests to other hosts: N, as this browser reports" in their footer, as a button. [S1, S5, S10]
 
 AC-2: The counter counts only resource entries whose origin differs from the page's origin, and it updates while the page is open. [S5, S6]
   Given: the landing page is open and has loaded only its own files
@@ -109,13 +109,13 @@ AC-4: The list includes a statement of what it cannot see, naming frames, connec
 
 AC-5: A browser check on each page proves that the counter counts. The check loads one resource from a reserved host such as `rp-beacon.invalid` and requires the number to rise. That load is the check's own act, so it is exempt from the "no other host" rule for that test only. The check fails if the counter is removed or always reads 0. [S3, S7, model-inference]
 
-AC-6: The landing page's "What a reader can see" view shows the five counts in Requirement 5, computed when the view opens from the published docs site's own data files, and links each data file. With the data unavailable, the view shows a message and no number. [S5, S8, model-inference]
+AC-6: The landing page's "What a reader can see" view shows the five counts in Requirement 5, computed when the view opens from the published docs site's own data files, and links each data file. With the data unavailable, the view shows a message and no number. [S5, S8, S10, model-inference]
   Given: the landing page is served beside a docs build at `docs/`
   When: the visitor opens the view
   Then: the file count equals the number of entries in `docs/site-data.json`
   And: with `docs/site-data.json` missing, the view says the data could not load
 
-AC-7: The setup page's "What a reader can see" view lists the kinds of data in Requirement 7, and it drops the search index line when search is switched off on the page. [S2, S9, model-inference]
+AC-7: The setup page's "What a reader can see" view lists the kinds of data in Requirement 7, and it drops the search index line when search is switched off on the page. [S2, S9, S10]
 
 AC-8: The counter's list and both views open as dialogs that take focus, keep Tab inside and return focus to their button on Escape and Close. Their text and focus rings meet 4.5 to 1 and 3 to 1 in both themes. [S3]
 
@@ -147,6 +147,9 @@ The adopter picks the "Public docs site" preset and switches search off. The "Wh
 | Date | Author | Type | Description |
 |------|--------|------|-------------|
 | 2026-12-19 | plab-spec | added | Initial draft created |
+| 2026-12-19 | plab-resolve-open-items | clarified | Requirement 1 and AC-1 now give the footer wording "Requests to other hosts: N, as this browser reports", per D3 |
+| 2026-12-19 | plab-resolve-open-items | clarified | Requirements 5 and 7 and AC-6 and AC-7 cite the maintainer's choices in D1 and D2 in place of model inference. No behavior changed |
+| 2026-12-19 | plab-resolve-open-items | clarified | The spec's identifier changed from T-01 to P-01, the first of a public-page series, per D4 |
 
 ## Sources & Evidence
 
@@ -159,14 +162,13 @@ The adopter picks the "Public docs site" preset and switches search off. The "Wh
 - **[S7]** The page checks - `tests/run_landing_checks.mjs` and `tests/run_setup_checks.mjs`, each of which fails on any request to another host. A facts check of 2026-12-04 found that a new sample file also fails the setup check - class A
 - **[S8]** The data contract - `docs/architecture.md`: `site-data.json`, `outputs.refs` and `outputs.search`, which the docs site build writes at `/repo-pages/docs/` - class A
 - **[S9]** The setup page - `setup/index.html`: its presets, the search switch and its exclude choices - class A
+- **[S10]** The maintainer's decision walk of 2026-12-19 on this spec's D1 to D4, recorded under Open Questions / Decisions - class A
 
 ### Unverified Claims
 
-These are judgment calls in this draft, not the maintainer's words. Open Questions D1 to D3 ask about them.
+These are judgment calls in this draft, not the maintainer's words. The maintainer's walk of 2026-12-19 settled the two others that were listed here, in D1 and D2.
 
-- "Its counts come from a real published build of this repository's docs site" - Requirement 5 and AC-6
 - "When that data cannot load, the view says so and shows no number" - Requirement 6 and AC-6
-- The setup page's view as a description of what the configuration would publish - Requirement 7 and AC-7
 - "The check loads one resource from a reserved host" as the proof of AC-5
 
 ## Open Questions / Decisions
