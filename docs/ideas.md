@@ -24,7 +24,7 @@ None of these are commitments. Each idea says what it would give a reader and wh
 |---|---|---|
 | **Full-text search** (built: Markdown headings and text) | Search inside Markdown, CSV and code, with snippets and filters. The built site searches names, paths, descriptions, tags, and the headings, paragraphs, list items and table rows of Markdown files, with snippets, and opens a result at its heading or passage. CSV rows and code lines are not searched yet | A generated index or Pagefind |
 | **Command palette** (built) | Press `/` or Cmd+K from any page to jump to a file | A search box over the file list, which the viewer already has |
-| **Tag pages** | One page per front-matter tag, listing every file that carries it | Group by tag in the generator |
+| **Tag pages** | One page per front-matter tag, listing every file that carries it | The viewer already receives every file's tags in `site-data.json`, so it can group them when the site loads. Issue 107 plans the routes |
 | **Backlinks** (built as Referenced by) | Any file shows which documents link to it, with the sentence and section | The generator's `scan_markdown` pass writes `_viewer/refs.json`. Still to do: reference-style links, a list at the bottom of Markdown pages, and links from HTML files |
 
 ## Keeping up
@@ -77,7 +77,7 @@ Every idea here draws plain SVG in the viewer, so none of them loads anything fr
 | Idea | What it gives | What it takes |
 |---|---|---|
 | **Sample repo and one-file demo** (built) | Develop the viewer, show it, and share screenshots using only sample content | [examples/](../examples/README.md) |
-| **Smoke test on the demo** | A viewer change that breaks a view fails before it ships | A Playwright script that opens each file type in the demo and checks for content and no console errors. [tests/run_browser_checks.mjs](../tests/run_browser_checks.mjs) checks settings behavior and Referenced by, and [tests/run_render_check.mjs](../tests/run_render_check.mjs) renders one Markdown file on an ordinary build. No check opens each file type yet |
+| **Smoke test on the demo** | A viewer change that breaks a view fails before it ships | A Playwright script that opens each file type in the demo and checks for content and no console errors. [tests/run_browser_checks.mjs](../tests/run_browser_checks.mjs) covers settings, search, Referenced by, CSV charts and the map, [tests/run_keyboard_checks.mjs](../tests/run_keyboard_checks.mjs) presses real keys on the demo, and [tests/run_render_check.mjs](../tests/run_render_check.mjs) opens a list of routes on an ordinary build. No check yet opens one file of each type and fails on a console error |
 | **Generator tests on the sample** | The rename, delete and backdated history are tested on a real repo, not a three-file fixture | Point `test_build_site.py` at a replay of `initech-history.json` |
 | **Demo built in CI** (built) | Every push to `main` publishes the current demo, and every pull request tests it | [.github/workflows/demo.yml](../.github/workflows/demo.yml) |
 | **Demo mode in the viewer** | No build-time swaps; the demo needs no anchors | The viewer reads an embedded data object when one is present. Costs a few lines in the real viewer |

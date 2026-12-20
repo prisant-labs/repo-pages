@@ -128,6 +128,9 @@ try {
   // A link may open the page on one of its own presets with #preset=<id>, and on nothing else.
   // Each case loads a fresh page, because a change of hash alone does not reload the page.
   const presets = await page.evaluate(() => window.__setup.PRESETS.map(p => ({ id: p.id, name: p.name, set: p.set })));
+  // Pages outside this repository link to these ids, so decision 0006 (setup preset links) keeps every one.
+  for (const id of ["template", "docs", "team", "gallery", "pinned"])
+    if (!presets.some(p => p.id === id)) problems.push(`The page has no preset "${id}", which decision 0006 promises to links outside this repository`);
   const LINKS = presets.map(p => [p.id, p])
     .concat(["nope", "constructor", "__proto__", "toString", "DOCS", "docs&title=x", "docs%20", "", "%3Cimg%3E"].map(h => [h, null]));
   for (const [hash, want] of LINKS) {

@@ -108,7 +108,7 @@ General and Sidebar hold their settings in groups, each drawn as a card that ope
 - Full-text search of CSV rows and code. Search covers names, paths, descriptions, tags, and the headings and text of Markdown files, but not CSV files, code files or code blocks.
 - `404.html` recovery of old paths and split data files.
 - An automated hash test for the vendored libraries. The hashes are recorded in [viewer/vendor/README.md](../viewer/vendor/README.md).
-- Browser checks beyond settings behavior, such as one per file type.
+- A check that opens one file of each type and fails on a console error. The browser checks cover settings, search, Referenced by, CSV charts and the map, but not every file type.
 
 [settings-spec.md](settings-spec.md#known-gaps) records any known gaps in what is built. [ideas.md](ideas.md) lists other features worth considering.
 
