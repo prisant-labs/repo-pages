@@ -246,6 +246,9 @@ window.rpChecks = async function rpChecks() {
       check("the Settings tabs are a tab list with one Tab stop, and the body is the selected tab's panel", q("#settingsTabs") && q("#settingsTabs").getAttribute("role") === "tablist" && !!q("#settingsTabs").getAttribute("aria-label")
         && tabs.map(t => t.textContent).join() === "General,Sidebar,Documents" && tabs.map(t => t.tabIndex).join() === "0,-1,-1" && tabs.map(t => t.getAttribute("aria-selected")).join() === "true,false,false"
         && tabs.every(t => t.getAttribute("aria-controls") === "settingsBody") && q("#settingsBody").getAttribute("role") === "tabpanel" && q("#settingsBody").getAttribute("aria-labelledby") === "stab-general");
+      // Firefox makes a scroller a Tab stop while it overflows, even when it holds controls, and the modal clips its ring.
+      // CI runs Chromium, which never stops there, so this holds the attribute that keeps Firefox from stopping.
+      check("the Settings body is never a Tab stop of its own", q("#settingsBody").getAttribute("tabindex") === "-1", q("#settingsBody").getAttribute("tabindex"));
       // Rendered Markdown keeps its classes and data attributes, so Settings must only ever touch its own tabs.
       const fake = document.createElement("button"); fake.className = "settings-tab"; fake.dataset.stab = "sidebar"; q(".md-body").append(fake);
       settingsTabTo("sidebar"); const touched = !q("#settingsTabs") || fake.hasAttribute("aria-selected") || fake.hasAttribute("tabindex"); fake.remove(); settingsTabTo("general");

@@ -788,7 +788,7 @@
           <button class="settings-tab" id="stab-sidebar" data-stab="sidebar" role="tab" aria-selected="false" aria-controls="settingsBody" tabindex="-1">Sidebar</button>
           <button class="settings-tab" id="stab-documents" data-stab="documents" role="tab" aria-selected="false" aria-controls="settingsBody" tabindex="-1">Documents</button>
         </div>
-        <div class="settings-modal-body" id="settingsBody" role="tabpanel" aria-labelledby="stab-general"></div><!-- built by renderSettings -->
+        <div class="settings-modal-body" id="settingsBody" role="tabpanel" aria-labelledby="stab-general" tabindex="-1"></div><!-- built by renderSettings. tabindex="-1": Firefox makes an overflowing scroller a Tab stop, and the modal clips its ring -->
         <div class="settings-modal-footer"><button class="settings-reset-tab" id="settingsResetTab" hidden></button><button class="settings-reset" id="settingsReset">Reset all</button></div>
       </div>
     </div>
