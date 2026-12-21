@@ -4,6 +4,10 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-21
+
+This patch makes the action stop with a clear message on a Python older than 3.10, fixes a Firefox keyboard problem in the Settings panel, and updates the vendored Markdown library, `marked`, from 18.4.1 to 18.4.2. No action input, config key or reader setting changed. It also records the setup page's preset links as a promise and corrects stale documentation.
+
 ### Added
 
 - **The action stops with a clear message on a Python older than 3.10.** The preflight and the generator now check the Python version before anything else, and stop with one message that names the version found and says to add `actions/setup-python`. An older Python used to fail with a confusing error partway through. [`docs/preflight-refusals.md`](docs/preflight-refusals.md) lists the new message.

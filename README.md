@@ -19,7 +19,7 @@ repo-pages renders Markdown, runs HTML pages, turns CSV files into sortable tabl
 <p>
   <img src="https://img.shields.io/badge/status-active-success?style=flat-square" alt="Status: Active">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License: MIT"></a>
-  <a href="https://github.com/prisant-labs/repo-pages/releases"><img src="https://img.shields.io/badge/release-v1.7.1-blue?style=flat-square" alt="Latest release v1.7.1"></a>
+  <a href="https://github.com/prisant-labs/repo-pages/releases"><img src="https://img.shields.io/badge/release-v1.7.2-blue?style=flat-square" alt="Latest release v1.7.2"></a>
   <a href="https://projects.prisantlabs.com/repo-pages/demo/"><img src="https://img.shields.io/badge/demo-live-success?style=flat-square" alt="Live demo"></a>
   <a href="https://github.com/prisant-labs/repo-pages/actions/workflows/demo.yml"><img src="https://github.com/prisant-labs/repo-pages/actions/workflows/demo.yml/badge.svg" alt="Demo workflow status"></a>
   <img src="https://img.shields.io/badge/server-none-brightgreen?style=flat-square" alt="Server: none">
@@ -120,7 +120,7 @@ Built 88 files, 41 commits, 1 renames into <temporary folder>/_site/
 Mermaid library copied: 1 published Markdown file holds diagrams.
 Search index: 156 headings and 456 passages from 53 Markdown files, 1 shard, 37.9 KB under _viewer/search/.
 Search index: 1 repeated passages left out as boilerplate.
-Replayed 41 commits. Wrote _site/index.html (88 files, 41 commits, 601 KB)
+Replayed 41 commits. Wrote _site/index.html (88 files, 41 commits, 605 KB)
 Wrote _site/_viewer/vendor/mermaid-12.4.1.tiny.js beside it (2996 KB, fetched only for a page with a diagram)
 ```
 
@@ -464,7 +464,7 @@ The [docs site](https://projects.prisantlabs.com/repo-pages/docs/#/p/docs/README
 
 |  |  |
 |---|---|
-| **Latest release** | [v1.7.1](https://github.com/prisant-labs/repo-pages/releases/tag/v1.7.1) |
+| **Latest release** | [v1.7.2](https://github.com/prisant-labs/repo-pages/releases/tag/v1.7.2) |
 | **Install** | One workflow file, using `prisant-labs/repo-pages@v1` |
 | **Website** | [projects.prisantlabs.com/repo-pages](https://projects.prisantlabs.com/repo-pages/), a landing page built from this README's opening |
 | **Live demo** | [projects.prisantlabs.com/repo-pages/demo](https://projects.prisantlabs.com/repo-pages/demo/), rebuilt from `main` |
