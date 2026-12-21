@@ -24,6 +24,7 @@ All notable changes to repo-pages are documented here. The format follows [Keep 
 
 ### Documentation
 
+- Refreshed the phone-width Settings screenshot in `docs/design.md`, which showed the option rows inside each card with more padding than the shipped viewer has.
 - The README now names three `.gitignore` habits that an `exclude` pattern does not follow: `drafts`, `drafts/` and `/drafts/**` all leave a `drafts` folder published. It gives the forms that work.
 - Added [decision 0006 (setup preset links)](docs/internal/decisions/0006-setup-preset-links.md), which keeps the setup page's five `#preset=<id>` ids working for links from other pages. The setup check now fails if the page loses one of them.
 - Corrected stale statements in `docs/ideas.md`, `docs/features.md` and `docs/architecture.md`, and split the search index description in `docs/architecture.md` into labeled paragraphs.
